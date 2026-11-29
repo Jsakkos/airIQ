@@ -1892,7 +1892,7 @@ print ("Print and assembly guide (airQ)", section 6) is what settles most of the
   - The SEN66 cable's route is about 85 mm (its plug, along the floor in front of the module, up the passage's
     front, over the tongue, up the drawer to J2): its slack has no recorded place and must stay out of the
     R25-tight passage and throat; choose the cable length to fit (review M9).
-  - The tongue's SHT45 faces the SEN66's inlet end about 2.8 mm away: check on the prototype that the module's
+  - The tongue's T/RH sensor (HDC3022 since 2026-11-29, 2.5 × 2.5 × 1.25 mm, was the SHT45) faces the SEN66's inlet end about 2.8 mm away: check on the prototype that the module's
     warmth does not bias it (review M9).
   - The zone wall's hold-down pads touch its top at contact (review I1): check with a feeler at the first print
     that the pads bear and the laps (rail fronts, boss-pocket rises, plenum plate, the right rail and the rear-wall

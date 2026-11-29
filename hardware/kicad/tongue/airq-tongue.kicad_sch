@@ -11,7 +11,7 @@
 		(comment 1 "Generated from hardware/src/tongue/project.yaml by tools/hw/build.py: edit the source, not this file")
 	)
 	(lib_symbols)
-	(text "Sense tongue: SHT45, VEML7700, Qwiic socket"
+	(text "Sense tongue: HDC3022, VEML7700, Qwiic socket"
 		(exclude_from_sim no)
 		(at 26.67 50.8 0)
 		(effects

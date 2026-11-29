@@ -1,18 +1,18 @@
-# Sense tongue sheet: SHT45 reference T/RH sensor, VEML7700 ambient-light sensor, Qwiic socket.
+# Sense tongue sheet: HDC3022 reference T/RH sensor, VEML7700 ambient-light sensor, Qwiic socket.
 # Each part: `at` is the symbol anchor on the A4 page in mm (Y down, on the 1.27 mm grid);
 # `pins` maps every symbol pin number to a net name (NC = no connection), see hardware/README.md.
 # J1's pins 1-4 come from connectors.J_QWIIC_TONGUE in hardware/interface.yaml through its Role
 # field (Qwiic leads are pin 1 to pin 1, so it matches the main board's socket); check_netlist
 # checks the result against hardware/src/tongue/interface.yaml.
-# I2C addresses (hardware/interface.yaml i2c_addresses): SHT45-AD1B 0x44, VEML7700 0x10, both fixed.
+# I2C addresses (hardware/interface.yaml i2c_addresses): HDC3022 0x44 (ADDR and ADDR1 to GND), VEML7700 0x10.
 
-title: "Sense tongue: SHT45, VEML7700, Qwiic socket"
+title: "Sense tongue: HDC3022, VEML7700, Qwiic socket"
 paper: A4
 
 notes:
   - {text: "Qwiic socket J_QWIIC_TONGUE\n(pin order: hardware/interface.yaml)\nNo I2C pull-ups here: the 4.7 k\npull-ups are on the main board", at: [40.64, 63.5], size: 1.8}
-  - {text: "SHT45-AD1B, I2C 0x44\nOn the slotted island: milled slot on 3 sides,\nno copper within 1.5 mm except its own pads and traces", at: [114.3, 63.5], size: 1.8}
-  - {text: "VEML7700-TR (side view), I2C 0x10\nWindow faces out of the front edge,\nat the end opposite the SHT45", at: [114.3, 111.76], size: 1.8}
+  - {text: "HDC3022 (TI, IP67 filter), I2C 0x44: ADDR, ADDR1 to GND\nnRESET to VDD (unused), ALERT open, thermal pad unsoldered\nOn the slotted island: milled slot on 3 sides,\nno copper within 1.5 mm except its own pads and traces", at: [114.3, 63.5], size: 1.8}
+  - {text: "VEML7700-TR (side view), I2C 0x10\nWindow faces out of the front edge,\nat the end opposite the T/RH sensor", at: [114.3, 111.76], size: 1.8}
   - {text: "M2 mounting hole", at: [40.64, 132.08], size: 1.8}
   - {text: "ERC power flags (supply arrives through J1)", at: [40.64, 160.02], size: 1.8}
 
@@ -25,12 +25,17 @@ parts:
     fields: {Role: J_QWIIC_TONGUE}    # pins 1-4: hardware/interface.yaml
     pins: {"5": NC, "6": NC}
 
-  # -- Reference temperature and humidity: Sensirion SHT45-AD1B-R2
+  # -- Reference temperature and humidity: TI HDC3022DEJR (owner decision 2026-11-29: replaces the
+  # SHT45-AD1B, which JLC rates "Assembly Difficulty: High"; +-0.1 C, +-0.5 %RH typical; permanent
+  # IP67 filter). Datasheet SNAS778D, Table 5-1: ADDR and ADDR1 can not float (both GND: 0x44);
+  # nRESET has an internal pull-up and is tied to VDD when unused; ALERT is a push-pull output, left
+  # floating when unused; the thermal pad is left unsoldered (no pad in the footprint) to measure
+  # ambient temperature with the least thermal mass.
   U1:
-    symbol: airq:SHT45-AD1B-R2
+    symbol: airq:HDC3022DEJR
     at: [127.0, 81.28]
-    pins: {"1": I2C_SDA, "2": I2C_SCL, "3": +3V3, "4": GND}
-  C1:                   # SHT45 decoupling, at the island's neck (>= 1.5 mm from the sensor)
+    pins: {"1": I2C_SDA, "2": GND, "3": NC, "4": I2C_SCL, "5": +3V3, "6": +3V3, "7": GND, "8": GND}
+  C1:                   # HDC3022 decoupling (TI: 0.1 uF X7R), at the island's neck (>= 1.5 mm from the sensor)
     symbol: Device:C
     at: [154.94, 81.28]
     value: 100nF

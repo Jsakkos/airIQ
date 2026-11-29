@@ -1,4 +1,4 @@
-# Sensors. SHT45 is the published room temperature/humidity; the SEN66's own
+# Sensors. The HDC3022 (on the sense tongue) is the published room temperature/humidity; the SEN66's own
 # T/RH is diagnostic only (self-heating from the fan and electronics).
 #
 # Every output ends in `timeout: 120s`. esphome's sen6x never publishes NaN on an
@@ -8,8 +8,8 @@
 # TIMEOUT_SCHEMA), published after 120 s without a new reading. 120 s must exceed
 # the ~60 s sen6x startup delay and the forced-recalibration pause.
 sensor:
-  - platform: sht4x
-    address: ${addr_sht45}
+  - platform: hdc302x
+    address: ${addr_hdc3022}
     temperature:
       id: room_t
       name: Temperature

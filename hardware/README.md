@@ -10,10 +10,35 @@
 | `bom/parts.csv` | LCSC parts table: JLC Economic status, stock, boards |
 | `interface.yaml` | GPIOs, I²C addresses and connector pinouts shared with the firmware; board mechanics (`mechanical`) |
 
-Boards: `main` (the main board) and `tongue` (the sense tongue: SHT45 and VEML7700 on a 22 × 13 mm
+Boards: `main` (the main board) and `tongue` (the sense tongue: HDC3022 and VEML7700 on a 22 × 13 mm
 board cabled to the main board's `J_QWIIC_TONGUE`, see below). Both follow the same scheme.
 
 ## Ordering
+
+**Order the panel, not the two boards (owner decision 2026-11-29, option A' of
+`docs/superpowers/specs/2026-11-29-airq-v3-simplification-brief.md`).** `tools/hw/panel.py` joins the
+two built boards into one: the tongue sits behind the main board's rear edge, held by two 3 mm tabs on
+its short ends and two 3 mm arms off the main board's rear edge, with 2.0 mm slots between the pieces.
+Every break line is perforated with a mouse bite (three 0.5 mm non-plated holes at 1.0 mm pitch). One
+order then pays one setup fee, one stencil and one PCB. Upload `hardware/fab/panel/`
+(`airq-panel-gerbers.zip`, `bom.csv`, `cpl.csv`) with the options below; the panel's BOM merges the two
+boards' lines by LCSC part and renumbers the tongue's parts after the main board's (tongue U1, U2, C1,
+C2, J1, H1 → U6, U7, C29, C30, J8, H3: the panel's silkscreen and the JLC preview use these).
+
+```
+uv run --with pyyaml python tools/hw/panel.py     # after rebuilding either board; DRC must be clean
+```
+
+`tests/hardware/test_panel.py` fails if the committed panel no longer holds the two committed boards
+(rebuild it). **Depanelling:** snap the tongue out first: hold the panel by the main board and bend the
+tongue down and back; it breaks along the two perforated tab lines on its short ends. Then snap each
+arm off the main board's rear edge the same way. Or cut along each row of holes with flush cutters,
+which puts less strain on the parts near the edge. File the half-hole scallops smooth. Only the
+tongue's short ends and the main board's rear edge (x 0 … 3 and 29 … 32) carry break lines, and both
+enclosures leave room there. On the panel only, the main board's `ANTENNA_KEEPOUT` is clipped to the board
+and lets in bare holes: the right arm's perforation sits on the rear edge inside it, and that strip
+leaves with the arm. ESD: hold the boards by their edges while snapping. The per-board files below stay as the source of
+the panel and for reference.
 
 Both boards are ordered from JLCPCB as PCB + assembly (PCBA). The owner places the orders; nothing in
 this repository uploads or orders anything.
@@ -87,7 +112,7 @@ the board out (ruling R29).
 
 | Feature | These boards | JLC |
 |---|---|---|
-| Tongue slot round the SHT45 | 1.0 mm wide, drawn on Edge.Cuts (the GM1 file) | "Min. Non-Plated Slots: 1.0mm", outline in GM1/GKO: **at the minimum, no margin**. JLC may query its square corners ("rectangular holes and slots without rounded corners are not supported"): the router bit rounds them, which is fine here |
+| Tongue slot round the HDC3022 | 1.0 mm wide, drawn on Edge.Cuts (the GM1 file) | "Min. Non-Plated Slots: 1.0mm", outline in GM1/GKO: **at the minimum, no margin**. JLC may query its square corners ("rectangular holes and slots without rounded corners are not supported"): the router bit rounds them, which is fine here |
 | Copper to non-plated holes (M2 holes, SW1 guide holes, USB-C pegs) | ≥ 0.25 mm (SW1 and USB-C pads trimmed, no relaxing DRC rule: `kicad/lib/README.md` fixes 18, 19) | "NPTH to Track: 0.2mm" |
 | Copper to plated holes (J6, USB-C shell legs) | ≥ 0.4 mm | "PTH to Track": 0.28 mm minimum, 0.35 mm recommended |
 | Annular ring of plated holes | J6 0.35 mm, USB-C shell legs ≥ 0.25 mm | ≥ 0.18 mm absolute minimum, 0.25 mm recommended |
@@ -294,14 +319,19 @@ uv run python tools/hw/check_bom.py hardware/fab/tongue/bom.csv hardware/bom/par
 
 Tongue layout (`hardware/src/tongue/layout.yaml`; mechanical data for the enclosure in
 `hardware/interface.yaml`, `mechanical.tongue`): the long top edge (−Y) is the front edge, behind the
-intake lip. The SHT45 sits near it at the left end, the VEML7700 looks out of it at the right end, and the
-Qwiic cable leaves the opposite long edge. The SHT45 sits on an island cut free by a 1.0 mm milled
+intake lip. The T/RH sensor (TI HDC3022, since 2026-11-29; it replaced the SHT45, which JLC rates
+"Assembly Difficulty: High") sits near it at the left end, the VEML7700 looks out of it at the right end, and the
+Qwiic cable leaves the opposite long edge. The HDC3022 sits on an island cut free by a 1.0 mm milled
 slot on three sides (JLCPCB's minimum non-plated slot width, so do not narrow it; see "Ordering"),
 joined to the board only by a 2.4 mm neck that carries its four 0.2 mm traces. The
-board-owned rule area `SHT45_ISOLATION` bans vias and pours over the island, slot and neck; a custom DRC
+board-owned rule area `SENSOR_ISOLATION` bans vias and pours over the island, slot and neck; a custom DRC
 rule bans other parts' pads there; `tests/hardware/test_tongue.py` checks that every track within 1.5 mm
 of the sensor is one of its own. The routing, the B.Cu ground pour (body only) and the rule area were
-written into the board file once, like routing done in KiCad, and are kept by every rebuild.
+written into the board file once, like routing done in KiCad, and are kept by every rebuild. On the
+island, the HDC3022 is turned so that its pins 7 (ADDR1) and 6 (nRESET) face the neck, tied to their
+neighbours 8 (GND) and 5 (VDD) and carrying GND and VDD out; SDA and SCL loop round the package; ADDR
+reaches GND by one 0.2 mm trace between the pad rows (its thermal pad is left off the board, as TI allows
+for ambient measurement), so the four neck traces keep their order (SDA, GND, VDD, SCL).
 
 Main board layout (`hardware/src/main/layout.yaml`; mechanical data for the enclosure in
 `hardware/interface.yaml`, `mechanical.main`, checked against the board by

@@ -76,7 +76,8 @@ Table 3-1). The MS5611 answers at I²C 0x77 (CSB low) or 0x76 (CSB high), not th
 | C135276 | SMNR4030-470MT (47 µH, EPD boost) | SMNR4030-470MT | IND-SMD_L4.0-W4.0_SMNR4020 (4030 land pattern) | KiCad stock L_APV_ANR4030, 3.0 mm (fix 20) | main |
 | C20917 | AO3400A (EPD Q1) | AO3400A | SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR | SOT-23-3P_… | main |
 | C8598 | B5819W SL (EPD D1–D3) | B5819W_C8598 | SOD-123_L2.7-W1.6-LS3.7-RD-1 | SOD-123_… | main |
-| C5221601 | SHT45-AD1B-R2 | SHT45-AD1B-R2 | DFN-4_L1.5-W1.5-P0.8-TL-EP (die pad removed, see fixes) | DFN-4_L1.5-W1.5-P0.8 | tongue |
+| C17434731 | HDC3022DEJR (TI, IP67 filter; replaced the SHT45 on 2026-11-29) | HDC3022DEJR | WSON-8_L2.5-W2.5-P0.50_TI-DEJ (TI land pattern, no thermal pad: fix 23) | TDFN-8_L2.5-W2.5-P0.50-BL-EP | tongue |
+| C5221601 | SHT45-AD1B-R2 (no longer placed: JLC rates it "Assembly Difficulty: High") | SHT45-AD1B-R2 | DFN-4_L1.5-W1.5-P0.8-TL-EP (die pad removed, see fixes) | DFN-4_L1.5-W1.5-P0.8 | tongue |
 | C504893 | VEML7700-TR | VEML7700-TR | LED-SMD_4P-L6.8-W2.4_VEML7700-TR | same name | tongue |
 | C18184976 | BMP585 (swap-back only) | BMP585_C18184976 | LGA-9_L3.3-W3.3-P1.10-TL | same name | — |
 
@@ -239,6 +240,18 @@ Its stock is only 308 (enough for 10 boards plus attrition).
     ovals), printed over the slot, so reflow solders the legs with the SMD pins. On the main board the "J1
     ground: solid to the pours" rule (`hardware/src/main/layout.yaml`) covers only J1's SMD ground pads; the legs
     keep thermal reliefs, so the pours do not sink the heat the paste in the slots needs.
+23. **HDC3022 (owner decision 2026-11-29: replaces the SHT45-AD1B on the sense tongue)**, fetched with
+    `easyeda2kicad --full --lcsc_id=C17434731` and checked against TI's datasheet (SNAS778D, July 2024):
+    - **Land pattern:** EasyEDA's pads were 0.25 × 0.7 mm on rows 2.6 mm apart. They now follow TI's
+      example board layout for the DEJ package: 8 × 0.25 × 0.6 mm, 0.5 mm pitch, rows 2.3 mm apart
+      (centre to centre). The footprint is renamed `WSON-8_L2.5-W2.5-P0.50_TI-DEJ`; its courtyard
+      covers the pads (± 1.5 × ± 1.7 mm).
+    - **Thermal pad removed** (pad 9, and symbol pin 9). TI: "To minimize thermal mass for maximum
+      heater efficiency or to measure ambient temperature, however, the thermal pad can be left
+      unconnected to the PCB" (Table 5-1). This is the same choice as the SHT45's die pad (fix 5).
+    - **Pin types** as fix 10: SDA `bidirectional`; SCL, ADDR, ADDR1 and nRESET `input`; ALERT
+      `output`; VDD and GND `power_in`. The `LCSC Part` field is renamed `LCSC` (fix 8).
+    - **STEP model:** EasyEDA's `TDFN-8_L2.5-W2.5-P0.50-BL-EP.step`, referenced as in fix 1.
 
 ## Pad maps checked by hand
 
@@ -249,6 +262,7 @@ Each check compares the footprint's pad numbers and positions (from the `.kicad_
 | ESP32-C6-WROOM-1 | Pin names 1–28 and EPAD; pad rows 17.5 mm apart, 1.27 mm pitch, pads 1.5 × 0.9 mm; pin 1 centre 7.49 mm from the antenna-end edge; EPAD centre 7.495 mm from the pin-1 side and 12.29 mm from the bottom edge; antenna strip 6.0 mm; numbering 1–14 down the left, 15–28 up the right | Espressif *ESP32-C6-WROOM-1 & WROOM-1U Datasheet* v1.4: Table 3-1, Fig. 10-1, Fig. 11-1 | **OK** (silkscreen body 25.58 mm vs 25.5 nominal) |
 | MS5611-01BA03 | Pin table (1 VDD, 2 PS, 3 GND, 4 CSB, 5 CSB internal, 6 SDO, 7 SDI/SDA, 8 SCLK); top-view counter-clockwise numbering with a pin-1 mark; 1.25 mm pitch; pad rows | TE *MS5611-01BA03* datasheet 06/2017, pin configuration p. 15, recommended pad layout p. 16 | **OK**. The pads are 1.5 mm long on 2.6 mm centres vs the datasheet's 1.1 mm on 2.2 mm: same inner gap, longer outer toe. Kept, and noted. |
 | SHT45-AD1B-R2 | Pins 1 SDA, 2 SCL, 3 VDD, 4 VSS; pin 1 top-left, counter-clockwise (transparent top view, Fig. 14); land pattern | Sensirion *SHT4x* datasheet v3, April 2022, §5.3–5.4 | **OK after fix 5** |
+| HDC3022DEJR | Pins 1 SDA, 2 ADDR, 3 ALERT, 4 SCL, 5 VDD, 6 nRESET, 7 ADDR1, 8 GND, thermal pad 9; pins 1–4 along one side, 5–8 back along the other (pin 8 opposite pin 1); 0.5 mm pitch; land pattern | TI *HDC302x* datasheet SNAS778D: Table 5-1 (pin functions), Fig. 5-1 (top view), DEJ0008A example board layout | **OK after fix 23** |
 | VEML7700-TR | Pins 1 SCL, 2 VDD, 3 GND, 4 SDA; 1.27 mm pitch; pad 0.8 × 1.8 mm vs proposed 0.7 × 1.4 mm (side view); the sensitive face is on the side opposite the terminals' toe, i.e. toward footprint **−y**. Pin 1 is at footprint +x, so facing the window, pin 1 is on the left, as in the datasheet photo | Vishay doc. 84286 Rev. 1.4/1.5 p. 1 (pinning, photo) and p. 8 (package dimensions, proposed pad layouts) | **OK**. When placing it, the footprint's −y side faces the board edge. |
 | USB-C (C2765186) | Pad names A1B12, A4B9, B8, A5, B7, A6, A7, B6, A8, B5, B4A9, B1A12 against the vendor's pin-assignment table; outer pads 6.40 apart, VBUS pads 4.80, signal pads 3.50, 0.5 mm pitch; shell legs 8.64 apart; pegs 5.78 apart | SHOU HAN *TYPE-C 16PIN 2MD(073)* drawing p. 1 (recommended PCB layout, pin assignments) | **OK**. A front/back mirror would only swap CC1↔CC2 and D+/D− pairs that are both used, so it would be harmless. |
 | FPC-05FB-24PH20 | Insertion side and pin 1 (see below) | XUNPU series drawing *FPC 0.5PH H2.0 后翻双面接* (part FPC-05FB-NPH20; dimension table includes 24P) | **OK**, read from the series drawing; the 24-pin part's own PDF is corrupt |
