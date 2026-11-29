@@ -49,15 +49,18 @@ script:
   - id: co2_frc
     mode: single
     then:
-      # Refuse unless the sensor has been measuring >= 3 min (uptime is a proxy:
-      # the sen6x starts measuring at boot). Do not touch the sensor when refused.
+      # Refuse unless the sensor has been measuring >= 3 min since its last start
+      # (boot, or the restart at the end of the previous FRC). This also keeps every
+      # FRC restart well past the SEN69C's 24 s CO2 conditioning window, in which
+      # start_measurement() is refused and the sensor would stay stopped
+      # (airq::kSen6xCo2ConditioningMs). Do not touch the sensor when refused.
       - if:
           condition:
             lambda: |-
-              return !airq::frc_allowed(millis());
+              return !airq::frc_allowed(millis() - id(sen_started_ms));
           then:
             - lambda: |-
-                ESP_LOGW("airq", "FRC refused, needs >= 3 min of measurement after power-on");
+                ESP_LOGW("airq", "FRC refused, needs >= 3 min of measurement since the sensor started");
             - script.execute:
                 id: light_blink
                 ok: false
@@ -90,6 +93,7 @@ script:
       - lambda: |-
           ESP_LOGI("airq", "FRC: restarting SEN6x measurement");
           id(sen).start_measurement();
+          id(sen_started_ms) = millis();
       - delay: 1s
       - lambda: id(sen).start_measurement();
       - component.resume: sen

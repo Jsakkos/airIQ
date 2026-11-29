@@ -21,7 +21,6 @@ i2c_addresses:
   sht45: 0x44
   ms5611: 0x77  # TE MS5611-01BA03, CSB low -> 0x77 (the board ties CSB to GND)
   veml7700: 0x10
-  sfa40: 0x5D  # verified: ESPHome sfa40 component default (i2c_device_schema(0x5D)), esphome 2026.11.1
 
 # Net name on each pin, in pin order. NC = not connected.
 connectors:

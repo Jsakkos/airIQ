@@ -188,7 +188,24 @@ inline Refresh decide_refresh(uint32_t now_ms, uint32_t last_ms, bool ever_refre
 }
 
 // Forced CO2 recalibration is only valid after the sensor has been measuring for
-// at least 3 minutes (SCD4x-class requirement, R19).
-inline bool frc_allowed(uint32_t uptime_ms) { return uptime_ms >= 180000u; }
+// at least 3 minutes (SCD4x-class requirement, R19). The argument is the time since
+// the SEN6x last started measuring (boot, or the restart at the end of the previous FRC),
+// so unsigned wrap-around of millis() is harmless.
+constexpr uint32_t kFrcMinMeasuringMs = 180000u;
+inline bool frc_allowed(uint32_t measuring_ms) { return measuring_ms >= kFrcMinMeasuringMs; }
+
+// SEN63C/SEN69C condition their CO2 sensor for 24 s after every start and must not be
+// restarted in that window (SEN6x datasheet 4.8.1; esphome sen6x CO2_CONDITIONING_DELAY).
+// esphome's start_measurement() just logs "Device busy" and returns if called too early, so
+// the sensor would stay stopped. Keep every restart (FRC) and reboot past this window.
+constexpr uint32_t kSen6xCo2ConditioningMs = 24000u;
+static_assert(kFrcMinMeasuringMs > kSen6xCo2ConditioningMs,
+              "FRC's stop/start must never fall inside the SEN69C CO2 conditioning window");
+// The firmware's start timestamp is taken a little before the sensor actually starts
+// (setup steps, FRC retry), hence the margin.
+constexpr uint32_t kSen6xRestartMarginMs = 2000u;
+inline bool sen6x_restart_ok(uint32_t since_start_ms) {
+  return since_start_ms >= kSen6xCo2ConditioningMs + kSen6xRestartMarginMs;
+}
 
 }  // namespace airq

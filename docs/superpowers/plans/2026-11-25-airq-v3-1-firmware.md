@@ -68,7 +68,7 @@
   - BUTTON = GPIO9 (the BOOT strap, so the button doubles as the download button)
   - AUX UART TX = GPIO16, RX = GPIO17
   - Reserved: GPIO12/13 (USB)
-  - Addresses: sen6x 0x6B, sht45 0x44, bmp585 0x46, veml7700 0x10, sfa40 per the SFA40 datasheet (SFA30 used 0x5D)
+  - Addresses: sen6x 0x6B, sht45 0x44, bmp585 0x46, veml7700 0x10, sfa40 per the SFA40 datasheet (SFA30 used 0x5D) (sfa40 removed 2026-11-29, see Task 6)
   - Connector pinouts come from each part's datasheet. The Qwiic order is `GND`, `+3V3`, `I2C_SDA`, `I2C_SCL`.
 
 - [ ] **Step 1: Write failing tests** in `tests/test_interface.py`. Load the YAML with `yaml.safe_load`. Copy the module's exposed GPIO list from the datasheet into `MODULE_GPIOS`.
@@ -271,6 +271,14 @@
 - [ ] **Step 5: Commit** with the message `feat(firmware): e-ink CO2/PM2.5 display with 180 s refresh policy`.
 
 ### Task 6: HCHO option, full compiles, CI and docs
+
+> **Superseded 2026-11-29 (owner decision, simplification brief):** the SFA40 breakout is dropped.
+> Formaldehyde now comes from a **SEN69C fitted instead of the SEN66** (same body, connector, I²C
+> 0x6B and `sen6x` component), in both models. `hcho.yaml` now sets `sen6x_model: SEN69C` and
+> `!extend`s `sen` with a `formaldehyde:` output (id `hcho`); `sfa40` is gone from
+> `interface.yaml` and `pins.yaml`. FRC is gated on 3 min since the last sensor start and the
+> ASC-switch reboot waits 26 s after it, keeping clear of the SEN69C's 24 s CO₂ conditioning.
+> The SFA40 steps below are kept as the original record.
 
 **Files:**
 - Create:
