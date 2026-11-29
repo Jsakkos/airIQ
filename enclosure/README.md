@@ -54,6 +54,7 @@ assembly guide (airQ mini)". The airQ mini (69.5 × 50 × 42, the owner's decisi
 | `src/airq.py` | The airQ enclosure's generator: `airq.sc` |
 | `src/airq_check.py` | The airQ check design: every reference placed, cable keep-outs, air-path probes, the shell's sweep; interference, sections, gasket contact, distances |
 | `src/board_sources.py` | Board positions read from their sources (R27): `interface.yaml` values and comment sizes, and `layout.yaml` placements with footprint courtyards (U2, U4) |
+| `src/assembly_view.py` | Clean assembly views for looking at, not checking: the printed parts plus the electronics references, none of the check design's keep-out, air and sweep bodies. Writes `.build/airq-assembly.sc`, `.build/airq-assembly-open.sc` (shell lifted 45 mm) and the same for `airq-mini` (40 mm), each over the 5 MB limit and so uncommitted: `uv run --with pyyaml python enclosure/src/assembly_view.py [airq\|airq-mini]` |
 | `airq.sc` | The airQ enclosure design (committed) |
 | `src/airq_mini.py` | The airQ mini's generator: `airq-mini.sc` (the airQ's construction, the sensor zone mirrored) |
 | `src/airq_mini_face.py` | The airQ mini's face (Task 4b): the split light band (slots, two guides, ribs, `guide_stop`) and the labels |
