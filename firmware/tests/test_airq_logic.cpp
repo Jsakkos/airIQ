@@ -173,6 +173,16 @@ int main() {
 
   // forced recalibration needs >= 3 min of measurement
   CHECK(!frc_allowed(0)); CHECK(!frc_allowed(179999)); CHECK(frc_allowed(180000));
+  // measured from the last sensor start, so a millis() wrap between start and press still works
+  { const uint32_t start = 4294900000u, now = 200000u;  // started before the wrap, 267 s ago
+    CHECK(frc_allowed(now - start)); }
+  { const uint32_t start = 4294967000u, now = 1000u;    // started 1.3 s ago, across the wrap
+    CHECK(!frc_allowed(now - start)); }
+
+  // SEN63C/SEN69C: no restart within 24 s of a start (CO2 conditioning)
+  CHECK(!sen6x_restart_ok(0)); CHECK(!sen6x_restart_ok(24000)); CHECK(!sen6x_restart_ok(25999));
+  CHECK(sen6x_restart_ok(26000));
+  CHECK(sen6x_restart_ok(kFrcMinMeasuringMs));
 
   if (g_failures != 0) {
     std::printf("%d of %d checks FAILED\n", g_failures, g_checks);

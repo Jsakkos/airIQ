@@ -19,7 +19,7 @@ source gives a price, the cell says "—". Recheck every price on the day you or
 
 | When | What | Why then |
 |---|---|---|
-| **Now** | A. Long-lead parts (SEN66, e-ink, cables, SFA40, adapter) | The SEN66 can take up to 17 weeks |
+| **Now** | A. Long-lead parts (SEN66 or SEN69C, e-ink, cables, adapter) | The SEN66 can take up to 17 weeks |
 | **Now** | B. JLCPCB boards (after its checklist) | 1–3 weeks fab + assembly + shipping |
 | **Now** | C. Filament and D. hardware, foams, tapes | Needed for the coupons and the first print |
 | **After the coupons pass** | E. The 73 mm FFC (airQ only) | Its length depends on the coupon results |
@@ -33,12 +33,14 @@ source gives a price, the cell says "—". Recheck every price on the day you or
 | **SEN6x cable**, JST GH 6-pin | 2 | 11 | both | — | Only if not included with the module. The mini's route is about 85 mm, so choose the length to fit with no slack |
 | **GoodDisplay GDEY029T94** 2.9″ e-ink panel | 1–2 | 5 (+1 spare) | airQ | ≈ $8.3 | The overview also suggests 1–2 Waveshare 2.9″ V2 bare panels for evaluation (optional) |
 | **24-pin 0.5 mm FPC adapter**, both ZIFs on the panel side, pins 1:1 | 1 (+1 spare) | 5 | airQ | — | The enclosure models it as 12 × 20 mm, a placeholder: check the one you buy against the holder |
-| **SparkFun SFA40 Qwiic breakout** (SEN-31669) | 1 | 0–5 (optional) | airQ | ≈ $50 | Optional formaldehyde add-on, outside the $100 cap. It must have **two** Qwiic sockets |
-| **Qwiic cable**, JST SH 4-pin | 3 (2 airQ, 1 mini) | 15 | both | — | airQ: tongue → SFA40 → J4. Mini: tongue → J4. Modelled ⌀ 2.4 |
+| **Sensirion SEN69C** (optional, instead of a SEN66) | 0–1 | 0–10 (optional) | both | — | Formaldehyde option (owner decision 2026-11-29): same body, connector and I²C address as the SEN66, so it replaces one SEN66 one-for-one in either model. Its CO₂ is the weaker thermal-conductivity type, ±(100 ppm + 10 %). Each one bought cuts the SEN66 count by one. Firmware: the `hcho.yaml` package (`firmware/README.md`). Price it when ordering |
+| **Qwiic cable**, JST SH 4-pin | 2 (1 airQ, 1 mini) | 10 | both | — | Tongue → J4. Mini: as modelled. airQ: route not confirmed without the SFA40 (see below). Modelled ⌀ 2.4. TODO(hardware revision): goes away when the SHT45 and VEML7700 move onto the main board |
 | **USB-C cable + 5 V / ≥ 1 A supply** | 2 | 10 | both | — | A thin or long cable that sags at 1 A browns the board out |
 
-If an airQ is built **without** the SFA40, the tongue cable has no breakout to chain through. J3
-cannot take a plug in the airQ. Confirm the cabling before skipping it.
+The SFA40 breakout is dropped (2026-11-29). The airQ's tongue cable used to chain through its second
+socket because J3 cannot take a plug in the airQ. TODO(hardware/enclosure revision): the SHT45 and
+VEML7700 move onto the main board, which removes the tongue and its cable. Until that revision
+lands, confirm the airQ's tongue cabling before ordering.
 
 ## B. PCBs from JLCPCB (PCB + Economic assembly)
 
@@ -73,7 +75,7 @@ Spec estimate for the whole prototype round, fees included: **≈ $60–70**.
 |---|---|---|
 | **Warm-white matte** shell material: ASA if the printer is enclosed, PETG otherwise | 1 spool | Both shells and bases, the mini's `tongue_mount`, and the coupons. Use the **same** filament and slicer settings for the coupons and the enclosures, or the coupon results don't carry over |
 | **Orange** (an AMS colour region of the shell job) | a few grams | `orange_dot`, both models |
-| **Opaque black or dark grey** (same kind as the shell material) | small spool or partial | Both `zone_wall`s and the airQ `hcho_lid`. They are light barriers, so they must be opaque |
+| **Opaque black or dark grey** (same kind as the shell material) | small spool or partial | Both `zone_wall`s and the airQ `hcho_lid` (TODO(enclosure revision): the lid goes with the SFA40 pocket). They are light barriers, so they must be opaque |
 | **Clear or natural PETG** | small spool or partial | The airQ `light_guide`, the mini's `light_guide_co2` and `light_guide_pm`, and the coupon's three bars. Print them bare: no paint or coating |
 | **TPU 95A, black** | small spool or partial | Gaskets and grommets (both models). Dry it before printing |
 
@@ -88,7 +90,7 @@ the shell faces and the grille coupon, and a **smooth plate** for the light guid
 |---|---|---|---|---|
 | M2 heat-set insert, 4.0 deep | 3 | 3 | **6, plus 3 for the coupon and spares** | Boss hole 3.1, 3.2 or 3.3 mm: the insert coupon decides. Note the brand and length |
 | M2 × 5 machine screw, pan head, head ⌀ ≤ 4.4 | 3 | 3 | **6** | Shell to base. Use M2 × 4 if the rear one bottoms out. To confirm at the first print |
-| M2 × 6 self-tapping screw, pan head | 4 | 1 | **5** | airQ: 2 clamp the board and the zone wall, 2 hold the SFA40 and its lid. Mini: H1 |
+| M2 × 6 self-tapping screw, pan head | 4 | 1 | **5** | airQ: 2 clamp the board and the zone wall, 2 hold the HCHO pocket's lid (TODO(enclosure revision): the SFA40 pocket goes away). Mini: H1 |
 | **M2 × 3** self-tapping screw, pan head | — | 1 | **1** | Mini H2 only. **Nothing longer**: an M2 × 4 reaches the SEN66's housing |
 | Felt feet, ⌀ 7.5, ≥ 2.0 thick | 4 | 4 | **8** | The front two cover the screw heads. ⌀ 7.5 on both models (the airQ's were ⌀ 10 until the final review, I2; the mini guide's "the airQ's are ⌀ 10" note is stale) |
 
@@ -155,5 +157,5 @@ Then order:
 - **Panels, adapters, FFCs and Qwiic cables** for 4 more airQs.
 - **Hardware and foams** for 8 more units.
 
-Spec targets per unit (production order): **airQ ≈ $91, mini ≈ $82**, and ≈ $141 for an airQ with
-the SFA40. Recompute from the real invoices before the production order (spec §7).
+Spec targets per unit (production order): **airQ ≈ $91, mini ≈ $82**. A SEN69C instead of the SEN66
+adds the price difference between the two modules. Recompute from the real invoices before the production order (spec §7).

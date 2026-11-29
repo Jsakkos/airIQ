@@ -1,10 +1,24 @@
-# Optional formaldehyde (HCHO) sensor, Sensirion SFA40. airQ only (never in the mini).
-# Address 0x5D is the sfa40 component default (esphome 2026.11.1 i2c_device_schema(0x5D)).
+# Optional formaldehyde (HCHO): a Sensirion SEN69C fitted instead of the SEN66.
+# Same body, connector and I2C address (0x6B) and the same esphome sen6x component,
+# so it works in both the airQ and the airQ mini. Include it AFTER the model package:
+# a later package's substitutions win over board.yaml's SEN66 default (a value set in
+# the device file's own substitutions still wins over both).
+#
+# The sen6x component accepts a formaldehyde output for any type but, at boot, logs
+# "Formaldehyde requires SEN68 or SEN69C" and leaves it empty on the others, hence this
+# package sets the type and the output together. (SEN68, no CO2: also set
+# sen6x_model: SEN68 and sen6x_has_co2: "false" in the device file.)
+# Trade-off: the SEN69C's CO2 is the thermal-conductivity type, +-(100 ppm + 10 %),
+# weaker than the SEN66's photoacoustic one. Like the SEN63C it conditions its CO2 sensor
+# for 24 s after every start; the FRC and ASC-switch restarts wait that out
+# (airq::sen6x_restart_ok, sensors.yaml / button.yaml).
+substitutions:
+  sen6x_model: SEN69C
+
 sensor:
-  - platform: sfa40
-    id: hcho
-    i2c_id: i2c_bus
-    address: ${addr_sfa40}
-    update_interval: 60s
+  - id: !extend sen
     formaldehyde:
-      name: "Formaldehyde"
+      id: hcho
+      name: Formaldehyde
+      filters:
+        - timeout: 120s

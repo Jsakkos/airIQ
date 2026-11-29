@@ -136,11 +136,18 @@ esphome:
         - lambda: |-
             id(sen).set_automatic_self_calibration(id(co2_asc_sw).state);
             id(asc_armed) = true;
+            id(sen_started_ms) = millis();
 
 globals:
   - id: asc_armed
     type: bool
     initial_value: "false"
+  # millis() of the SEN6x's last measurement start: set here just before sen6x setup
+  # starts it at boot, and by the FRC script (button.yaml) when it restarts it.
+  # SEN63C/SEN69C must not be restarted within 24 s of a start (airq::sen6x_restart_ok).
+  - id: sen_started_ms
+    type: uint32_t
+    initial_value: "0"
 
 switch:
   - platform: template
@@ -157,6 +164,11 @@ switch:
           then:
             - logger.log: "CO2 auto-calibration ON: applies after restart, restarting in 2 s"
             - delay: 2s
+            # The reboot resets and restarts the sensor: wait out a SEN69C's CO2
+            # conditioning if it started less than 24 s ago.
+            - wait_until:
+                condition:
+                  lambda: return airq::sen6x_restart_ok(millis() - id(sen_started_ms));
             - lambda: App.safe_reboot();
     on_turn_off:
       - if:
@@ -165,4 +177,9 @@ switch:
           then:
             - logger.log: "CO2 auto-calibration OFF: applies after restart, restarting in 2 s"
             - delay: 2s
+            # The reboot resets and restarts the sensor: wait out a SEN69C's CO2
+            # conditioning if it started less than 24 s ago.
+            - wait_until:
+                condition:
+                  lambda: return airq::sen6x_restart_ok(millis() - id(sen_started_ms));
             - lambda: App.safe_reboot();

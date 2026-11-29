@@ -256,7 +256,6 @@ def test_entity_names_are_bare():
     }
     assert switch("status_light")["name"] == "Status light"
     assert switch("night_mode")["name"] == "Night mode"
-    assert load_yaml(PKG / "hcho.yaml")["sensor"][0]["formaldehyde"]["name"] == "Formaldehyde"
 
 
 def test_band_substitutions(board):
@@ -368,19 +367,55 @@ def test_display_globals():
 
 
 def test_hcho_package():
-    pkg = PKG / "hcho.yaml"
-    assert pkg.exists()
-    sensors = load_yaml(pkg)["sensor"]
-    assert any(s.get("platform") == "sfa40" and s.get("id") == "hcho" for s in sensors)
-    # airQ-only: nothing in the mini's merged package tree is an sfa40 sensor or mentions hcho.yaml
-    assert "hcho.yaml" not in (PKG / "model-mini.yaml").read_text(encoding="utf-8")
-    for d in load_merged(PKG / "model-mini.yaml"):
-        assert not any(s.get("platform") == "sfa40" for s in (d or {}).get("sensor", []))
-    # airq-example.yaml mentions hcho.yaml only in comments
-    for line in (ESPHOME_DIR / "airq-example.yaml").read_text(encoding="utf-8").splitlines():
-        if "hcho.yaml" in line:
-            assert line.lstrip().startswith("#"), line
+    """Formaldehyde comes from a SEN69C fitted instead of the SEN66 (owner decision 2026-11-29),
+    not from a separate SFA40 breakout: the package sets the type and adds the output together."""
+    pkg = load_yaml(PKG / "hcho.yaml")
+    assert pkg["substitutions"] == {"sen6x_model": "SEN69C"}
+    (ext,) = pkg["sensor"]
+    assert ext["id"] == "sen"  # `!extend sen` loads as the raw id
+    assert set(ext) == {"id", "formaldehyde"}
+    hcho = ext["formaldehyde"]
+    assert hcho["id"] == "hcho" and hcho["name"] == "Formaldehyde"
+    assert hcho["filters"][-1] == {"timeout": "120s"}
+    # formaldehyde is only ever enabled through this package, never by default
+    sen = next(s for s in load_yaml(PKG / "sensors.yaml")["sensor"] if s["platform"] == "sen6x")
+    assert "formaldehyde" not in sen
+    assert load_yaml(PKG / "board.yaml")["substitutions"]["sen6x_model"] == "SEN66"
+    # both examples offer it as a commented-out line, after the model package
+    for name in ("airq-example.yaml", "airq-mini-example.yaml"):
+        lines = (ESPHOME_DIR / name).read_text(encoding="utf-8").splitlines()
+        hits = [i for i, l in enumerate(lines) if "hcho.yaml" in l]
+        assert hits, name
+        model = next(i for i, l in enumerate(lines) if "model: !include" in l)
+        for i in hits:
+            assert lines[i].lstrip().startswith("#"), lines[i]
+            assert i > model, name
 
 
-def test_frc_gated_on_uptime():
-    assert "airq::frc_allowed(millis())" in (PKG / "button.yaml").read_text(encoding="utf-8")
+def test_no_sfa40():
+    """The SFA40 option is dropped: no sensor, address or package mentions it."""
+    for f in list(PKG.glob("*.yaml")) + list(ESPHOME_DIR.glob("*.yaml")):
+        assert "sfa40" not in f.read_text(encoding="utf-8").lower(), f.name
+    iface = yaml.safe_load(IFACE_PATH.read_text(encoding="utf-8"))
+    assert "sfa40" not in iface["i2c_addresses"]
+
+
+def test_frc_gated_on_time_since_sensor_start():
+    # measured from the SEN6x's last start (boot or the previous FRC's restart), so a
+    # second FRC can never restart a SEN69C inside its 24 s CO2 conditioning window
+    text = (PKG / "button.yaml").read_text(encoding="utf-8")
+    assert "airq::frc_allowed(millis() - id(sen_started_ms))" in text
+    assert re.search(r"id\(sen\)\.start_measurement\(\);\s*id\(sen_started_ms\) = millis\(\);", text)
+    sensors = load_yaml(PKG / "sensors.yaml")
+    assert any(g["id"] == "sen_started_ms" for g in sensors["globals"])
+    assert "id(sen_started_ms) = millis();" in sensors["esphome"]["on_boot"][0]["then"][0]["lambda"]
+
+
+def test_asc_reboot_waits_out_co2_conditioning(sensors):
+    sw = next(x for x in sensors["switch"] if x["id"] == "co2_asc_sw")
+    for key in ("on_turn_on", "on_turn_off"):
+        steps = sw[key][0]["if"]["then"]
+        i_wait = next(i for i, st in enumerate(steps) if "wait_until" in st)
+        i_boot = next(i for i, st in enumerate(steps) if "safe_reboot" in str(st))
+        assert i_wait < i_boot, key
+        assert "airq::sen6x_restart_ok(millis() - id(sen_started_ms))" in str(steps[i_wait])

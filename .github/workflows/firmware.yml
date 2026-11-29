@@ -49,13 +49,17 @@ jobs:
           cp secrets.example.yaml secrets.yaml
           KEY=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
           sed -i "s|^api_key:.*|api_key: \"$KEY\"|" secrets.yaml
-      - name: Validate the HCHO option
+      - name: Validate the HCHO (SEN69C) option
         working-directory: firmware/esphome
         run: |
-          sed 's|# hcho: !include|hcho: !include|' airq-example.yaml > airq-hcho-ci.yaml
-          grep -q '^  hcho: !include' airq-hcho-ci.yaml
-          esphome config airq-hcho-ci.yaml
-          rm airq-hcho-ci.yaml
+          for m in airq airq-mini; do
+            sed 's|# hcho: !include|hcho: !include|' "$m-example.yaml" > "$m-hcho-ci.yaml"
+            grep -q '^  hcho: !include' "$m-hcho-ci.yaml"
+            esphome config "$m-hcho-ci.yaml" > "$m-hcho-ci.out"
+            grep -q 'type: SEN69C' "$m-hcho-ci.out"
+            grep -q 'name: Formaldehyde' "$m-hcho-ci.out"
+            rm "$m-hcho-ci.yaml" "$m-hcho-ci.out"
+          done
       - name: Validate and compile
         working-directory: firmware/esphome
         run: |
