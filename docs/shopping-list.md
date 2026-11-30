@@ -48,10 +48,13 @@ Follow the "Before each order" checklist in `hardware/README.md`.
 
 | Board | Upload files | Prototype | Production | Parts on the BOM (LCSC est.) |
 |---|---|---|---|---|
-| Main, 60 × 30 mm | `hardware/fab/main/`: `airq-main-gerbers.zip`, `bom.csv`, `cpl.csv` | fab **5**, assemble **2** | fab 10, assemble 8 | 28 lines (14 Extended): ≈ $13.40 per board |
-| Tongue, 22 × 13 mm | `hardware/fab/tongue/`: `airq-tongue-gerbers.zip`, `bom.csv`, `cpl.csv` | fab **5**, assemble **2** | fab 10, assemble 8 | 4 lines (3 Extended): ≈ $7.10 per board |
+| **Panel: main board + sense tongue**, 60 × 45 mm, one order (2026-11-29) | `hardware/fab/panel/`: `airq-panel-gerbers.zip`, `bom.csv`, `cpl.csv` | fab **5**, assemble **5** (the owner's 2026-11-29 quote) | fab 10, assemble 8 | 30 lines (16 Extended) |
 
-Spec estimate for the whole prototype round, fees included: **≈ $60–70**.
+The main board and the tongue are no longer ordered separately: `tools/hw/panel.py` joins them with
+snap tabs (`hardware/README.md`, "Ordering"). Live JLC quote of the **main board alone**, 5 assembled,
+Economic, 2026-11-29: **$131.42** plus shipping (MS5611 U4 included: JLC flags it "difficult" and may
+add a review fee). The panel adds the tongue's parts and two Extended fees (≈ $3.09 each: $43.26 for the main board's 14); re-quote it
+before ordering.
 
 **Options for both boards:**
 

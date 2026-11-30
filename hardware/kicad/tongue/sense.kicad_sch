@@ -5,7 +5,7 @@
 	(uuid "4296ace8-98e0-5a9b-bf06-26db34cb86dc")
 	(paper "A4")
 	(title_block
-		(title "airQ v3 sense tongue: Sense tongue: SHT45, VEML7700, Qwiic socket")
+		(title "airQ v3 sense tongue: Sense tongue: HDC3022, VEML7700, Qwiic socket")
 		(rev "3.0-dev")
 		(company "airQ open hardware (CC BY-SA 4.0)")
 		(comment 1 "Generated from hardware/src/tongue/sense.yaml by tools/hw/build.py: edit the source, not this file")
@@ -265,14 +265,14 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "airq:SHT45-AD1B-R2"
+		(symbol "airq:HDC3022DEJR"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "U"
-				(at 0 10.16 0)
+				(at 0 12.7 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -281,18 +281,18 @@
 					)
 				)
 			)
-			(property "Value" "SHT45-AD1B-R2"
-				(at 0 -7.62 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" "airq:DFN-4_L1.5-W1.5-P0.8-TL-EP"
+			(property "Value" "HDC3022DEJR"
 				(at 0 -10.16 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" "airq:WSON-8_L2.5-W2.5-P0.50_TI-DEJ"
+				(at 0 -12.7 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -302,8 +302,8 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://www.lcsc.com/datasheet/C5221601.pdf"
-				(at 0 -12.7 0)
+			(property "Datasheet" "https://www.lcsc.com/datasheet/C17434731.pdf"
+				(at 0 -15.24 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -324,18 +324,7 @@
 					)
 				)
 			)
-			(property "Manufacturer" "Sensirion(瑞士盛思锐)"
-				(at 0 -15.24 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "MPN" "SHT45-AD1B-R2"
+			(property "Manufacturer" "TI(德州仪器)"
 				(at 0 -17.78 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -346,7 +335,7 @@
 					)
 				)
 			)
-			(property "LCSC" "C5221601"
+			(property "MPN" "HDC3022DEJR"
 				(at 0 -20.32 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -357,7 +346,18 @@
 					)
 				)
 			)
-			(property "ki_keywords" "Temperature Sensors"
+			(property "LCSC" "C17434731"
+				(at 0 -22.86 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "Temperature and Humidity Sensor"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -368,10 +368,10 @@
 					)
 				)
 			)
-			(symbol "SHT45-AD1B-R2_0_1"
+			(symbol "HDC3022DEJR_0_1"
 				(rectangle
-					(start -6.35 2.54)
-					(end 6.35 -5.08)
+					(start -11.43 5.08)
+					(end 11.43 -7.62)
 					(stroke
 						(width 0)
 						(type default)
@@ -381,7 +381,7 @@
 					)
 				)
 				(circle
-					(center -5.08 1.27)
+					(center -10.16 3.81)
 					(radius 0.38)
 					(stroke
 						(width 0)
@@ -392,7 +392,7 @@
 					)
 				)
 				(pin bidirectional line
-					(at -8.89 0 0)
+					(at -13.97 2.54 0)
 					(length 2.54)
 					(name "SDA"
 						(effects
@@ -410,9 +410,9 @@
 					)
 				)
 				(pin input line
-					(at -8.89 -2.54 0)
+					(at -13.97 0 0)
 					(length 2.54)
-					(name "SCL"
+					(name "ADDR"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -427,10 +427,10 @@
 						)
 					)
 				)
-				(pin power_in line
-					(at 8.89 -2.54 180)
+				(pin output line
+					(at -13.97 -2.54 0)
 					(length 2.54)
-					(name "VDD"
+					(name "ALERT"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -445,10 +445,10 @@
 						)
 					)
 				)
-				(pin power_in line
-					(at 8.89 0 180)
+				(pin input line
+					(at -13.97 -5.08 0)
 					(length 2.54)
-					(name "VSS"
+					(name "SCL"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -456,6 +456,78 @@
 						)
 					)
 					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 13.97 2.54 180)
+					(length 2.54)
+					(name "VDD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at 13.97 -2.54 180)
+					(length 2.54)
+					(name "~{RESET}"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at 13.97 0 180)
+					(length 2.54)
+					(name "ADDR1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 13.97 -5.08 180)
+					(length 2.54)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1254,7 +1326,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "SHT45-AD1B, I2C 0x44\nOn the slotted island: milled slot on 3 sides,\nno copper within 1.5 mm except its own pads and traces"
+	(text "HDC3022 (TI, IP67 filter), I2C 0x44: ADDR, ADDR1 to GND\nnRESET to VDD (unused), ALERT open, thermal pad unsoldered\nOn the slotted island: milled slot on 3 sides,\nno copper within 1.5 mm except its own pads and traces"
 		(exclude_from_sim no)
 		(at 114.3 63.5 0)
 		(effects
@@ -1276,7 +1348,7 @@
 		)
 		(uuid "9455f10a-82c0-5ae3-99f5-cdfc01704d71")
 	)
-	(text "VEML7700-TR (side view), I2C 0x10\nWindow faces out of the front edge,\nat the end opposite the SHT45"
+	(text "VEML7700-TR (side view), I2C 0x10\nWindow faces out of the front edge,\nat the end opposite the T/RH sensor"
 		(exclude_from_sim no)
 		(at 114.3 111.76 0)
 		(effects
@@ -1314,18 +1386,12 @@
 		(uuid "03f78615-675a-5981-ab37-e9858bf3ee58")
 	)
 	(no_connect
+		(at 113.03 83.82)
+		(uuid "32b93b90-9e07-58e9-9d78-6881f2c61def")
+	)
+	(no_connect
 		(at 67.31 87.63)
 		(uuid "a9ac5b37-6d68-5b91-86c6-d3f64f24da75")
-	)
-	(label "I2C_SCL"
-		(at 118.11 83.82 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "10122eee-5e53-536f-8fbb-bf1708aee52f")
 	)
 	(label "I2C_SDA"
 		(at 67.31 97.79 0)
@@ -1348,7 +1414,7 @@
 		(uuid "1ad407b2-7a07-5359-bc0a-b41d15f5b991")
 	)
 	(label "I2C_SDA"
-		(at 118.11 81.28 180)
+		(at 113.03 78.74 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -1377,6 +1443,94 @@
 		)
 		(uuid "f38fdf88-cde6-503f-b370-5d0638adc898")
 	)
+	(label "I2C_SCL"
+		(at 113.03 86.36 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fd7b90e1-2bc3-5f10-af3e-03570fcf4712")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 140.97 81.28 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "0817e98c-aa8c-5361-a6be-b3b00605be83")
+		(property "Reference" "#PWR006"
+			(at 147.32 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 144.78 81.28 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 140.97 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 140.97 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 140.97 81.28 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "20e491a4-bdcb-53d7-8857-20cf9d01731b")
+		)
+		(instances
+			(project "airq-tongue"
+				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
+					(reference "#PWR006")
+					(unit 1)
+				)
+			)
+		)
+	)
 	(symbol
 		(lib_id "power:+3V3")
 		(at 53.34 175.26 0)
@@ -1388,7 +1542,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "111f6093-e853-5191-a97d-7dacd038e79d")
-		(property "Reference" "#PWR011"
+		(property "Reference" "#PWR014"
 			(at 53.34 179.07 0)
 			(hide yes)
 			(show_name no)
@@ -1449,7 +1603,7 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR011")
+					(reference "#PWR014")
 					(unit 1)
 				)
 			)
@@ -1457,7 +1611,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 135.89 81.28 90)
+		(at 113.03 81.28 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -1465,9 +1619,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "1c4d4b91-787f-5dfc-9018-631824e4c1b6")
-		(property "Reference" "#PWR004"
-			(at 142.24 81.28 0)
+		(uuid "18028a5a-f8b5-553f-ab27-43898b328c78")
+		(property "Reference" "#PWR003"
+			(at 106.68 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1478,7 +1632,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 139.7 81.28 90)
+			(at 109.22 81.28 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -1489,7 +1643,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 135.89 81.28 0)
+			(at 113.03 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1500,7 +1654,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 135.89 81.28 0)
+			(at 113.03 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1511,7 +1665,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 135.89 81.28 0)
+			(at 113.03 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1522,12 +1676,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "29fa840d-972b-5b20-8faa-8d2ca7845439")
+			(uuid "935087ce-98c6-5140-883f-e1d233b29349")
 		)
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR004")
+					(reference "#PWR003")
 					(unit 1)
 				)
 			)
@@ -1714,7 +1868,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "26720fd9-e9c4-550c-b329-09465e0a8db7")
-		(property "Reference" "#PWR005"
+		(property "Reference" "#PWR008"
 			(at 154.94 81.28 0)
 			(hide yes)
 			(show_name no)
@@ -1775,7 +1929,7 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR005")
+					(reference "#PWR008")
 					(unit 1)
 				)
 			)
@@ -2024,7 +2178,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "32ba1248-07ac-5696-9b71-829063d770e9")
-		(property "Reference" "#PWR010"
+		(property "Reference" "#PWR013"
 			(at 154.94 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -2085,7 +2239,7 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR010")
+					(reference "#PWR013")
 					(unit 1)
 				)
 			)
@@ -2220,7 +2374,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "5e0b01e6-de81-5eb2-b6fb-1f2b5de73a86")
-		(property "Reference" "#PWR006"
+		(property "Reference" "#PWR009"
 			(at 154.94 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -2281,7 +2435,7 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR006")
+					(reference "#PWR009")
 					(unit 1)
 				)
 			)
@@ -2298,7 +2452,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "64e036e2-8fa9-5eef-ad70-a1bffb51374d")
-		(property "Reference" "#PWR012"
+		(property "Reference" "#PWR015"
 			(at 68.58 176.53 0)
 			(hide yes)
 			(show_name no)
@@ -2359,7 +2513,85 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR012")
+					(reference "#PWR015")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 140.97 83.82 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "72f16037-a466-5276-9d7f-ead0fcb3cb78")
+		(property "Reference" "#PWR005"
+			(at 137.16 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 144.526 83.82 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 140.97 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 140.97 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 140.97 83.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f42fb582-52d6-54cb-a215-5625bb05ebdc")
+		)
+		(instances
+			(project "airq-tongue"
+				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
+					(reference "#PWR005")
 					(unit 1)
 				)
 			)
@@ -2376,7 +2608,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "b2b9e03f-7dc6-533d-a90b-c08162964d43")
-		(property "Reference" "#PWR009"
+		(property "Reference" "#PWR012"
 			(at 154.94 129.54 0)
 			(hide yes)
 			(show_name no)
@@ -2437,7 +2669,7 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR009")
+					(reference "#PWR012")
 					(unit 1)
 				)
 			)
@@ -2454,7 +2686,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "baeb0210-86c6-5bfd-8f68-de8f15ff4069")
-		(property "Reference" "#PWR007"
+		(property "Reference" "#PWR010"
 			(at 130.81 128.27 0)
 			(hide yes)
 			(show_name no)
@@ -2515,7 +2747,7 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR007")
+					(reference "#PWR010")
 					(unit 1)
 				)
 			)
@@ -2656,84 +2888,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:+3V3")
-		(at 135.89 83.82 270)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "ccb27231-82d1-549b-bc41-829d3a0132ff")
-		(property "Reference" "#PWR003"
-			(at 132.08 83.82 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+3V3"
-			(at 139.446 83.82 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 135.89 83.82 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 135.89 83.82 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 135.89 83.82 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a7c9c2e3-28b6-57b9-997e-ec203b6fd85f")
-		)
-		(instances
-			(project "airq-tongue"
-				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR003")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:GND")
 		(at 127 130.81 270)
 		(unit 1)
@@ -2744,7 +2898,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "d287fc6a-3eac-5521-bedd-e293f844a218")
-		(property "Reference" "#PWR008"
+		(property "Reference" "#PWR011"
 			(at 120.65 130.81 0)
 			(hide yes)
 			(show_name no)
@@ -2805,7 +2959,163 @@
 		(instances
 			(project "airq-tongue"
 				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
-					(reference "#PWR008")
+					(reference "#PWR011")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 140.97 78.74 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "d7133a1e-c275-5cef-b94d-6eade76f7e61")
+		(property "Reference" "#PWR004"
+			(at 137.16 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 144.526 78.74 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 140.97 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 140.97 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 140.97 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ee57f19a-4229-591b-8312-8003b63a8ed0")
+		)
+		(instances
+			(project "airq-tongue"
+				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
+					(reference "#PWR004")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 140.97 86.36 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "de2e9f14-366f-510c-b624-8d5f428df31b")
+		(property "Reference" "#PWR007"
+			(at 147.32 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 144.78 86.36 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" ""
+			(at 140.97 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 140.97 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 140.97 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "475dabd0-4a3b-56d0-a2df-b3da170de778")
+		)
+		(instances
+			(project "airq-tongue"
+				(path "/2cbd4646-61bc-5006-8a5d-c23c3120ae8a/3ce4e155-a923-523a-8d88-102e6cb35965"
+					(reference "#PWR007")
 					(unit 1)
 				)
 			)
@@ -2885,7 +3195,7 @@
 		)
 	)
 	(symbol
-		(lib_id "airq:SHT45-AD1B-R2")
+		(lib_id "airq:HDC3022DEJR")
 		(at 127 81.28 0)
 		(unit 1)
 		(body_style 1)
@@ -2896,7 +3206,7 @@
 		(dnp no)
 		(uuid "f14f2b08-7711-59cd-9aa5-67f1721482bb")
 		(property "Reference" "U1"
-			(at 127 71.12 0)
+			(at 127 68.58 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2905,18 +3215,18 @@
 				)
 			)
 		)
-		(property "Value" "SHT45-AD1B-R2"
-			(at 127 88.9 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "airq:DFN-4_L1.5-W1.5-P0.8-TL-EP"
+		(property "Value" "HDC3022DEJR"
 			(at 127 91.44 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "airq:WSON-8_L2.5-W2.5-P0.50_TI-DEJ"
+			(at 127 93.98 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2926,8 +3236,8 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/C5221601.pdf"
-			(at 127 93.98 0)
+		(property "Datasheet" "https://www.lcsc.com/datasheet/C17434731.pdf"
+			(at 127 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2948,18 +3258,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Sensirion(瑞士盛思锐)"
-			(at 127 96.52 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MPN" "SHT45-AD1B-R2"
+		(property "Manufacturer" "TI(德州仪器)"
 			(at 127 99.06 0)
 			(hide yes)
 			(show_name no)
@@ -2970,8 +3269,19 @@
 				)
 			)
 		)
-		(property "LCSC" "C5221601"
+		(property "MPN" "HDC3022DEJR"
 			(at 127 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17434731"
+			(at 127 104.14 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -2992,6 +3302,18 @@
 		)
 		(pin "4"
 			(uuid "af35a775-0641-541c-863e-4a8d895fd05b")
+		)
+		(pin "5"
+			(uuid "9d8da4e2-02b4-51b8-aa40-84575c97e479")
+		)
+		(pin "6"
+			(uuid "e60faf1b-bbc9-500a-8b08-a41289bfd989")
+		)
+		(pin "7"
+			(uuid "b9f976f4-4081-5191-ac89-3e6d5913b070")
+		)
+		(pin "8"
+			(uuid "02a4f451-d747-5e72-bd9c-697ee879c0a4")
 		)
 		(instances
 			(project "airq-tongue"

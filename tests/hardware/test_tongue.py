@@ -1,9 +1,9 @@
-"""Sense tongue: the mechanical record, the milled slot and the SHT45's copper clearance.
+"""Sense tongue: the mechanical record, the milled slot and the T/RH sensor's copper clearance.
 
 Pure Python on the committed files (no KiCad needed): hardware/src/tongue/layout.yaml,
 hardware/interface.yaml `mechanical.tongue` and hardware/kicad/tongue/airq-tongue.kicad_pcb.
 DRC enforces most of the isolation (a rule area bans vias and pours, a custom rule bans other
-parts' pads); what DRC cannot say, that every track near the SHT45 is one of its own, is checked here.
+parts' pads); what DRC cannot say, that every track near the T/RH sensor is one of its own, is checked here.
 """
 import math
 from pathlib import Path
@@ -20,7 +20,7 @@ MECH = yaml.safe_load((REPO / "hardware/interface.yaml").read_text(encoding="utf
 PCB = REPO / "hardware/kicad/tongue/airq-tongue.kicad_pcb"
 PLACE = {ref: list(placement_entry(v)[:3]) for ref, v in LAYOUT["placement"].items()}  # x, y, rot
 OX, OY = LAYOUT["board"]["origin"]
-SHT45_HALF = 0.75          # SHT45 body: 1.5 x 1.5 mm
+SENSOR_HALF = 1.25         # HDC3022 body: 2.5 x 2.5 mm
 CLEAR = 1.5                # global constraint: no other copper within 1.5 mm of it
 VEML_FRONT = 1.85          # VEML7700 footprint: window face at footprint y = -1.85 (lib README)
 JLC_MIN_SLOT = 1.0         # "Min. Non-Plated Slots", jlcpcb.com/capabilities/pcb-capabilities
@@ -41,8 +41,8 @@ def test_mechanical_record_matches_the_layout():
     assert MECH["outline"][0] <= 22.0 and MECH["outline"][1] <= 14.0
     assert MECH["thickness"] == board["thickness"]
     assert MECH["mounting_hole"]["center"] == PLACE["H1"][:2]
-    assert MECH["sht45"]["center"] == PLACE["U1"][:2]
-    assert MECH["sht45"]["slot"] == board["cutouts"][0]
+    assert MECH["hdc3022"]["center"] == PLACE["U1"][:2]
+    assert MECH["hdc3022"]["slot"] == board["cutouts"][0]
     x, y, rot = PLACE["U2"]
     assert rot == 0 and MECH["veml7700"]["faces"] == "-Y"       # footprint -Y (window) kept as -Y
     assert MECH["veml7700"]["window_center"][:2] == [x, round(y - VEML_FRONT, 3)]
@@ -53,19 +53,19 @@ def test_mechanical_record_matches_the_layout():
 
 def test_arrangement_follows_the_front_edge():
     """Ruling R34: the front edge is the long edge opposite the cable entry (-Y, the top edge).
-    The VEML7700 looks out of it at the end opposite the SHT45, and the SHT45 sits near it."""
+    The VEML7700 looks out of it at the end opposite the T/RH sensor, and the T/RH sensor sits near it."""
     w, h = MECH["outline"]
     assert w > h and MECH["front_edge"] == "-Y" and MECH["qwiic"]["cable_entry"] == "+Y"
     assert MECH["veml7700"]["faces"] == MECH["front_edge"]
-    sht_x, sht_y = MECH["sht45"]["center"]
+    s_x, s_y = MECH["hdc3022"]["center"]
     veml_x = MECH["veml7700"]["window_center"][0]
-    assert sht_x < w / 2 < veml_x                               # opposite ends
-    assert sht_y < h / 2                                        # front half, behind the intake lip
+    assert s_x < w / 2 < veml_x                               # opposite ends
+    assert s_y < h / 2                                        # front half, behind the intake lip
 
 
 @pytest.mark.parametrize("direction", [(-1, 0), (0, -1), (0, 1)], ids=["left", "top", "bottom"])
-def test_slot_surrounds_the_sht45_on_three_sides(direction):
-    """Walking out from the SHT45 to the left, top and bottom crosses the slot, at least JLCPCB's
+def test_slot_surrounds_the_sensor_on_three_sides(direction):
+    """Walking out from the T/RH sensor to the left, top and bottom crosses the slot, at least JLCPCB's
     minimum non-plated slot width of 1.0 mm wide; toward the neck (+X) there is no slot."""
     slot = [tuple(p) for p in LAYOUT["board"]["cutouts"][0]]
     cx, cy = PLACE["U1"][:2]
@@ -107,7 +107,7 @@ def _pads(tree):
 
 def _keepout():
     cx, cy = PLACE["U1"][:2]
-    r = SHT45_HALF + CLEAR
+    r = SENSOR_HALF + CLEAR
     return cx - r, cy - r, cx + r, cy + r
 
 
@@ -115,7 +115,7 @@ def _overlaps(box, x0, y0, x1, y1) -> bool:
     return box[0] < x1 and x0 < box[2] and box[1] < y1 and y0 < box[3]
 
 
-def test_no_other_pad_via_or_pour_within_1_5_mm_of_the_sht45():
+def test_no_other_pad_via_or_pour_within_1_5_mm_of_the_sensor():
     tree, k = _board(), _keepout()
     for ref, num, _, x, y, w, h in _pads(tree):
         if ref != "U1":
@@ -138,8 +138,8 @@ def _segment_hits_box(seg, box) -> bool:
                for x, y in ((x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1)))
 
 
-def test_tracks_near_the_sht45_are_its_own():
-    """Every track within 1.5 mm of the SHT45 is on F.Cu and reaches one of its pads through other
+def test_tracks_near_the_sensor_are_its_own():
+    """Every track within 1.5 mm of the T/RH sensor is on F.Cu and reaches one of its pads through other
     such tracks (so no other net's trace, and no trace of a shared net, merely passes by)."""
     tree, k = _board(), _keepout()
     segs = []
@@ -149,7 +149,7 @@ def test_tracks_near_the_sht45_are_its_own():
                      (round(float(b[1]) - OX, 4), round(float(b[2]) - OY, 4)),
                      float(atom(s, "width")) / 2, str(atom(s, "layer"))))
     near = [s for s in segs if _segment_hits_box(s[:3], k)]
-    assert near, "the SHT45 has no traces"
+    assert near, "the T/RH sensor has no traces"
     assert all(s[3] == "F.Cu" for s in near)
     reached = {(round(x, 4), round(y, 4)) for ref, _, _, x, y, _, _ in _pads(tree) if ref == "U1"}
     todo, done = set(range(len(near))), set()

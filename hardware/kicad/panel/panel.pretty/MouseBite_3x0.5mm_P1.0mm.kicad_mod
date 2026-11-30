@@ -1,0 +1,88 @@
+(footprint "MouseBite_3x0.5mm_P1.0mm"
+	(version 20260206)
+	(generator "airq_panel")
+	(layer "F.Cu")
+	(descr "Mouse bite: 3 non-plated 0.5 mm holes at 1.0 mm pitch on a break line")
+	(property "Reference" "MB"
+		(at 0 -1 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "8837fbfd-8620-5ab8-b678-75b09c54f304")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "MouseBite_3x0.5mm_P1.0mm"
+		(at 0 1 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ed9a559c-468a-50f6-9ada-11cf8b4bf2a3")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b442db6f-5d45-5e19-b7e2-f819a782e310")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "178e6200-5662-5d21-8b0f-a36b848d903c")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr board_only exclude_from_pos_files exclude_from_bom allow_missing_courtyard)
+	(fp_rect
+		(start -1.35 -0.35)
+		(end 1.35 0.35)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "a8fc901d-57b3-54eb-b8a0-0ae4aff3084a")
+	)
+	(pad "" np_thru_hole circle
+		(at -1 0)
+		(size 0.5 0.5)
+		(drill 0.5)
+		(layers "*.Cu" "*.Mask")
+		(uuid "e4184a62-3b58-5c1f-9e16-7c686cd9a758")
+	)
+	(pad "" np_thru_hole circle
+		(at 0 0)
+		(size 0.5 0.5)
+		(drill 0.5)
+		(layers "*.Cu" "*.Mask")
+		(uuid "befb618a-4641-5d6f-9f6d-ff975d18693e")
+	)
+	(pad "" np_thru_hole circle
+		(at 1 0)
+		(size 0.5 0.5)
+		(drill 0.5)
+		(layers "*.Cu" "*.Mask")
+		(uuid "c6dab67d-ce5e-5bf8-8699-44f3d3bfa083")
+	)
+	(embedded_fonts no)
+)

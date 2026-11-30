@@ -6,7 +6,7 @@
 THIS SCRIPT HARD-CODES THE TONGUE'S LAYOUT (hardware/src/tongue/layout.yaml, Task 4): every coordinate
 is a pad of that placement. It is an authoring record (how the committed routing was made), not part of
 the build. Equivalent to routing by hand in KiCad: the items it writes (tracks, vias, the B.Cu ground pour
-and the SHT45_ISOLATION rule area) are board-owned, so tools/hw/build.py keeps them on every rebuild.
+and the SENSOR_ISOLATION rule area) are board-owned, so tools/hw/build.py keeps them on every rebuild.
 Re-runnable: it first removes what it wrote before (boarditems.Items, uuid5 namespace below).
 Coordinates: mm from the board's top-left corner.
 """
@@ -27,15 +27,19 @@ def track(net: str, pts, layer: str = "F.Cu") -> None:
     out.track(net, pts, W, layer)
 
 
-# ---- SHT45 island (U1 at 4.5, 4.5; rot 0): pads 1 SDA (3.85, 4.1), 2 SCL (3.85, 4.9),
-# 3 VDD (5.15, 4.9), 4 VSS (5.15, 4.1). VSS/VDD leave straight toward the neck, SDA/SCL loop round
-# the top/bottom. Neck lines: SDA 3.75, VSS 4.25, VDD 4.75, SCL 5.25 (neck y 3.3..5.7).
-track(SDA, [(3.85, 4.1), (3.3, 4.1), (3.3, 3.3), (6.1, 3.3), (6.55, 3.75), (8.75, 3.75), (10.1, 2.4),
-            (14.3, 2.4)])
+# ---- T/RH island (U1 = HDC3022 at 4.5, 4.5; rot 270): far column 1 SDA (3.35, 3.75), 2 ADDR (3.35,
+# 4.25, GND), 3 ALERT (3.35, 4.75, open), 4 SCL (3.35, 5.25); neck column 8 GND (5.65, 3.75), 7 ADDR1
+# (5.65, 4.25, GND), 6 nRESET (5.65, 4.75, VDD), 5 VDD (5.65, 5.25). Pads 0.6 x 0.25 (x by y).
+# GND leaves pad 7 and VDD pad 6 straight for the neck; SDA and SCL loop round the top and bottom of
+# the package; ADDR reaches GND by a single trace between the pad rows (no thermal pad there: the
+# footprint has none). Neck lines, as before: SDA 3.75, GND 4.25, VDD 4.75, SCL 5.25 (neck y 3.3..5.7).
+track(SDA, [(3.35, 3.75), (3.35, 2.95), (6.4, 2.95), (6.4, 3.75), (8.75, 3.75), (10.1, 2.4), (14.3, 2.4)])
 track(SDA, [(14.3, 2.4), (16.15, 2.4), (16.45, 2.1)])            # to U2 pad 4 (SDA)
-track(GND, [(5.15, 4.1), (5.5, 4.1), (5.65, 4.25), (9.5, 4.25), (9.73, 4.02), (10.0, 4.02)])  # to C1-2
-track(VDD, [(5.15, 4.9), (5.5, 4.9), (5.65, 4.75), (9.5, 4.75), (9.73, 4.98), (10.0, 4.98)])  # to C1-1
-track(SCL, [(3.85, 4.9), (3.3, 4.9), (3.3, 5.7), (6.1, 5.7), (6.55, 5.25), (8.75, 5.25), (9.0, 5.5),
+track(GND, [(3.35, 4.25), (9.5, 4.25), (9.73, 4.02), (10.0, 4.02)])  # ADDR, ADDR1 to C1-2
+track(GND, [(5.65, 3.75), (5.65, 4.25)])                         # pad 8 (GND) to pad 7 (ADDR1)
+track(VDD, [(5.65, 4.75), (9.5, 4.75), (9.73, 4.98), (10.0, 4.98)])  # nRESET to C1-1
+track(VDD, [(5.65, 5.25), (5.65, 4.75)])                         # pad 5 (VDD) to pad 6 (nRESET)
+track(SCL, [(3.35, 5.25), (3.35, 6.05), (6.4, 6.05), (6.4, 5.25), (8.75, 5.25), (9.0, 5.5),
             (9.0, 9.3), (9.5, 9.8), (16.0, 9.8), (16.5, 9.3), (16.5, 7.91)])  # under J1's body to J1-4
 
 # ---- body: C1 (10.0, 4.5) rot 90: 1 VDD (10.0, 4.98), 2 GND (10.0, 4.02)
@@ -59,16 +63,16 @@ track(SDA, [(15.5, 6.5), (14.3, 5.3), (14.3, 2.4)], "B.Cu")      # via clear of 
 via(SDA, 14.3, 2.4)
 track(SCL, [(16.5, 7.91), (16.5, 6.8), (20.25, 6.8), (20.25, 2.1)])  # to U2 pad 1 (SCL)
 
-# ---- B.Cu ground pour over the body only (x >= 9.3): none near the SHT45 island
+# ---- B.Cu ground pour over the body only (x >= 9.3): none near the T/RH sensor's island
 out.raw(f"""\t(zone (net "GND") (layer "B.Cu") (uuid "{{uid}}") (name "GND_B")
 \t\t(hatch edge 0.5) (connect_pads (clearance 0.25)) (min_thickness 0.2) (filled_areas_thickness no)
 \t\t(fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3) (island_removal_mode 0))
 \t\t(polygon (pts {poly([(9.3, 0), (22, 0), (22, 13), (9.3, 13)])})))""")
 
-# ---- rule area: the SHT45 island, its slot and neck, and the frame round them (x < 9.3, y < 8.3).
-# No vias and no pours on either layer; tracks and the SHT45's own pads are allowed (a custom rule in
+# ---- rule area: the T/RH sensor's island, its slot and neck, and the frame round them (x < 9.3, y < 8.3).
+# No vias and no pours on either layer; tracks and U1's own pads are allowed (a custom rule in
 # layout.yaml bans every other part's pads here).
-out.raw(f"""\t(zone (layers "F.Cu" "B.Cu") (uuid "{{uid}}") (name "SHT45_ISOLATION")
+out.raw(f"""\t(zone (layers "F.Cu" "B.Cu") (uuid "{{uid}}") (name "SENSOR_ISOLATION")
 \t\t(hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25) (filled_areas_thickness no)
 \t\t(keepout (tracks allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))
 \t\t(placement (enabled no) (sheetname ""))

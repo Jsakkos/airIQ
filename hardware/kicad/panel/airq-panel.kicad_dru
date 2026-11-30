@@ -1,0 +1,22 @@
+(version 1)
+# USB-C J1: its ground pins carry the USB return and ESD current; connect its SMD ground pads to
+# both pours solid (no thermal relief) so the pour around the connector's crowded pin row cannot
+# leave them starved. The four plated shell legs (through-hole, also GND) keep thermal relief: they
+# are soldered pin-in-paste on the SMT line (F.Paste apertures, kicad/lib/README.md fix 22), and
+# solid joints to both pours would sink the heat the paste in the slots needs.
+(rule "J1 ground: solid to the pours"
+  (constraint zone_connection solid)
+  (condition "A.Type == 'Pad' && A.memberOfFootprint('J1') && A.NetName == 'GND' && A.Pad_Type == 'SMD'"))
+# ESP32-C6-WROOM-1 U3: its EPAD and the thermal vias in it carry the module's heat into both ground
+# pours; connect them (and its GND pins) solid, not through thermal-relief spokes.
+(rule "U3 ground: solid to the pours"
+  (constraint zone_connection solid)
+  (condition "A.Type == 'Pad' && A.memberOfFootprint('U3') && A.NetName == 'GND'"))
+# --- the sense tongue (references renumbered, tools/hw/panel.py) ---
+# Spec 6.2 / global constraint "Sense tongue": no copper within 1.5 mm of the T/RH sensor (U1,
+# HDC3022) except its own pads and traces. The rule area SENSOR_ISOLATION (board file) covers the
+# island, the slot
+# and the neck; it bans vias and pours there. This rule bans every other part's pads there.
+(rule "T/RH sensor isolation: only U1's own pads"
+  (constraint disallow pad)
+  (condition "A.intersectsArea('SENSOR_ISOLATION') && !A.memberOfFootprint('U6')"))

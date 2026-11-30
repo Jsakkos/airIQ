@@ -18,7 +18,7 @@ signals:
 
 i2c_addresses:
   sen6x: 0x6B
-  sht45: 0x44
+  hdc3022: 0x44  # TI HDC3022, ADDR and ADDR1 to GND (datasheet SNAS778D Table 5-1)
   ms5611: 0x77  # TE MS5611-01BA03, CSB low -> 0x77 (the board ties CSB to GND)
   veml7700: 0x10
 
@@ -66,18 +66,18 @@ mechanical:
       # KiCad's board body is the dielectric only (no copper, mask): z 0 .. 1.51; checked in
       # SolidCraft 2026-11-25: board x 0..22, y -13..0; U2 (VEML7700) x 14.95..21.75, y -2.6..-0.25, top 4.596
     mounting_hole:
-      center: [4.5, 10.4]          # below the SHT45 island
+      center: [4.5, 10.4]          # below the T/RH sensor's island
       diameter: 2.2                # non-plated, M2
       clear_diameter: 5.0          # flat, copper- and part-free circle round it (screw head, boss)
-    sht45:                         # reference T/RH sensor, keep it in the intake air
+    hdc3022:                       # reference T/RH sensor (TI HDC3022DEJR, 2026-11-29), keep it in the intake air
       center: [4.5, 4.5]           # left end, 4.5 mm behind the front edge
-      body: [1.5, 1.5, 0.55]       # L x W x H, sensing opening on top (+Z)
+      body: [2.5, 2.5, 1.25]       # L x W x max H (WSON DEJ, with its IP67 membrane on top, +Z)
       island: [[2.5, 2.5], [7.5, 6.5]]   # board island it sits on; joins the board only via the neck
       neck: [[7.5, 3.3], [8.5, 5.7]]
       slot_width: 1.0              # milled slot round the island on 3 sides (top, left, bottom); = JLC's minimum
       slot: [[1.5, 1.5], [8.5, 1.5], [8.5, 3.3], [7.5, 3.3], [7.5, 2.5], [2.5, 2.5], [2.5, 6.5],
              [7.5, 6.5], [7.5, 5.7], [8.5, 5.7], [8.5, 7.5], [1.5, 7.5]]   # cutout polygon
-    veml7700:                      # ambient light, side-view package, at the end opposite the SHT45
+    veml7700:                      # ambient light, side-view package, at the end opposite the T/RH sensor
       faces: -Y                    # its window looks out of the front edge
       window_center: [18.35, 0.25, 1.95]  # sensitive-area centre on the window face (Z above board)
       body: [[14.95, 0.25], [21.75, 2.6]]  # 6.8 x 2.35 footprint, 3.0 high; window face 0.25 inside the edge
