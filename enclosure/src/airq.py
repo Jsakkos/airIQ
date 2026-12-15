@@ -83,9 +83,12 @@ EXPORTS = [f"export/airq-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf"
 MODEL = replace(L.AIRQ, lip=15.0, H=51.0, D=55.0, led_slot_h=0.9)
 
 
-def build() -> Script:
+def build(fastener_free: bool = False) -> Script:
+    """The design. `fastener_free`: the variant `<DESIGN>-snap` (docs/superpowers/specs/
+    2026-12-15-fastener-free-enclosure-design.md): no screw, insert or pilot; `snapfit` adds its
+    latches, pins, spring fingers and detents."""
     m = MODEL
-    s = Script(DESIGN)
+    s = Script(DESIGN + "-snap" if fastener_free else DESIGN)
     p = s.param
     C.add_envelope(s, m)
     r = L._refs()
@@ -221,7 +224,7 @@ def build() -> Script:
     cable_params(s)
     drawer_params(s)
     # --- bodies ------------------------------------------------------------------------------
-    C.shell(s)
+    C.shell(s, bosses=not fastener_free)
     C.panel_pocket(s)
     F.window(s)
     F.adapter_holder(s)
@@ -234,10 +237,11 @@ def build() -> Script:
     C.plenum(s)
     C.cradle(s)
     hcho_pocket(s)
-    C.standoff_pilots(s)
-    C.base_screws(s)
+    if not fastener_free:
+        C.standoff_pilots(s)
+    C.base_screws(s, screws=not fastener_free)
     C.base_side_clearance(s)
-    base_cuts(s)
+    base_cuts(s, screws=not fastener_free)
     C.zone_wall(s)
     zone_drawer(s)
     plug_room(s)
@@ -247,7 +251,7 @@ def build() -> Script:
     C.zone_seal(s)
     s.box("SEN66 foam", ["sen_x0", "sen_y0", "floor_t"], ["sen_l", "sen_d", "foam"], body="sen66_foam")
     C.gaskets(s)
-    hcho_lid(s)
+    hcho_lid(s, pilots=not fastener_free)
     grommets(s)
     F.light_guide(s)
     F.crease_seal(s)
@@ -351,11 +355,11 @@ def hcho_pocket(s: Script) -> None:
                    operation="join", targets=["base_plate"])
 
 
-def base_cuts(s: Script) -> None:
+def base_cuts(s: Script, screws: bool = True) -> None:
     """Cuts in base_plate after every join: the gaskets' seats and the outlet bore, the window from
     the HCHO pocket into its chimney, and the HCHO grille."""
     for i, (dx, dy) in enumerate(SFA_HOLES, 1):
-        if (dx, dy) not in SFA_SCREWS:
+        if (dx, dy) not in SFA_SCREWS or not screws:     # the fastener-free variant: the lid's pins take blind sockets (snapfit)
             continue
         x = f"sfa_x0 + sfa_hole_in + {dx} * (sfa_w - 2 * sfa_hole_in)"
         y = f"sfa_y0 + sfa_hole_in + {dy} * (sfa_w - 2 * sfa_hole_in)"
@@ -517,7 +521,7 @@ def zone_drawer(s: Script) -> None:
         s.extrude(f"Drawer groove {name}", f"Drawer groove {name} profile", f"pt_x1 - ({x0})", operation="cut", targets=["zone_wall"])
 
 
-def hcho_lid(s: Script) -> None:
+def hcho_lid(s: Script, pilots: bool = True) -> None:
     """`hcho_lid`: closes the HCHO pocket and seats the tongue (the plan's tongue mount: a pocket
     in its top). It rests on the pocket's walls, the lip rib and the shelves; four posts on its
     underside press the SFA40 down; two M2 screws from under the floor, through the SFA40's front
@@ -542,7 +546,7 @@ def hcho_lid(s: Script) -> None:
         y = f"sfa_y0 + sfa_hole_in + {dy} * (sfa_w - 2 * sfa_hole_in)"
         s.cylinder(f"SFA40 hold-down {i}", [x, y, "floor_t + sfa_bt"], "sfa_hole_d + 1.4", "lid_z0 - floor_t - sfa_bt + 0.5",
                    operation="join", targets=["hcho_lid"])
-        if (dx, dy) in SFA_SCREWS:
+        if (dx, dy) in SFA_SCREWS and pilots:
             s.cylinder(f"SFA40 hold-down {i} pilot", [x, y, "floor_t + sfa_bt - 0.5"], "pilot_d", "lid_pilot_depth + 0.5",
                        operation="cut", targets=["hcho_lid"])
     s.box("Tongue seat", ["tongue_x1 - tongue_w - clr_align", "tongue_y0 - clr_align", "lid_z0 + lid_t - tongue_recess"],

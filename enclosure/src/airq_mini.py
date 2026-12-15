@@ -94,9 +94,12 @@ PRINT_PARTS = {
 EXPORTS = [f"export/airq-mini-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
 
-def build() -> Script:
+def build(fastener_free: bool = False) -> Script:
+    """The design. `fastener_free`: the variant `<DESIGN>-snap` (docs/superpowers/specs/
+    2026-12-15-fastener-free-enclosure-design.md): no screw, insert or pilot; `snapfit` adds its
+    latches, pins, spring fingers and detents."""
     m = MODEL
-    s = Script(DESIGN)
+    s = Script(DESIGN + "-snap" if fastener_free else DESIGN)
     p = s.param
     C.add_envelope(s, m)
     sen = ref_sen66.build().v
@@ -192,7 +195,7 @@ def build() -> Script:
     p("h1_web_w", 2.0, "web from the plate's back face to H1's post (braces the post, M7)")
 
     # --- bodies ------------------------------------------------------------------------------
-    C.shell(s)
+    C.shell(s, bosses=not fastener_free)
     C.base_plate(s)
     # --- face and openings: positions Task 4b needs (after base_plate: its screw and rib sizes) --
     face_params(s)
@@ -209,11 +212,12 @@ def build() -> Script:
              seat_x=("plug_x1 + 1.0", "bp_x0 + iwall - plug_x1 - 1.0"), front_rail=False)
     s.box("Left stop", ["sen_x0 - clr_remove - iwall", "sen_y1 - stop_l", "floor_t - 0.5"], ["iwall", "stop_l", "stop_h + 0.5"],
           operation="join", targets=["base_plate"])
-    C.standoff_pilots(s, ("H1",))
-    C.base_screws(s)
+    if not fastener_free:
+        C.standoff_pilots(s, ("H1",))
+    C.base_screws(s, screws=not fastener_free)
     C.base_side_clearance(s)
     base_cuts(s)
-    C.zone_wall(s, blind=("H2",))
+    C.zone_wall(s, blind=("H2",), pilots=not fastener_free)
     zone_drawer(s)
     C.zone_seal(s)
     s.box("SEN66 foam", ["sen_x0", "sen_y0", "floor_t"], ["sen_l", "sen_d", "foam"], body="sen66_foam")
