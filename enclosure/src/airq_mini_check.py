@@ -31,15 +31,18 @@ import sys
 
 import airq_check as A
 import airq_mini
+import airq_mini_snap
 import airq_mini_face as MF
 import board_sources as B
 import enclosure_common as C
 import encbuild
+import snapfit
 from airq_check import _box, _box_gap, _cyl, _near, _rows
 from sclib import ENCLOSURE
 
 REF = ENCLOSURE / "reference"
 CHECK_SC = encbuild.BUILD_DIR / "airq-mini-check.sc"
+SNAP_CHECK_SC = encbuild.BUILD_DIR / "airq-mini-snap-check.sc"
 REFS = ("ref_sen66", "ref_tongue", "ref_main")
 SHELL_PARTS = ("shell", "orange_dot")
 # Task 4b: the parts that ride in the shell (the guides in their slots, the stop on the ribs): their raised copies
@@ -325,10 +328,14 @@ def _names(cmds) -> list[str]:
     return [c["params"]["body_name"] for c in cmds if c["params"].get("body_name")]
 
 
-def check_script(save=CHECK_SC, budget_s: float = 900) -> dict:
-    s = airq_mini.build()
+def check_script(save=CHECK_SC, budget_s: float = 900, variant: bool = False) -> dict:
+    """`variant`: the fastener-free airq-mini-snap, its barbs and preloads at 0 as the squeezes (snapfit.CHECK_ZEROS)."""
+    s = airq_mini.build(fastener_free=variant)
+    if variant and save == CHECK_SC:
+        save = SNAP_CHECK_SC
+    zeros = SQUEEZES + (snapfit.CHECK_ZEROS if variant else ())
     steps = [{"command": "component.insert_design", "params": {"path": str(pl["path"]), "matrix": pl["matrix"]}} for pl in placements(s)]
-    steps.append({"command": "parameters.change", "params": {"changes": {n: "0 mm" for n in SQUEEZES}}})
+    steps.append({"command": "parameters.change", "params": {"changes": {n: "0 mm" for n in zeros}}})
     steps += keepouts(s) + air_probes(s) + A.sweeps(s, riders=RIDERS)
     names = check_bodies(s)
     mark = {"interference": len(steps)}
@@ -440,18 +447,21 @@ def passage_sections(s, res: dict) -> dict:
     return {n: area - got.get(n, 0.0) / SLAB for n in passage_slab_ys(s)}
 
 
-def run(cli: str | None = None) -> dict:
-    """Build the check design, then the passage run on it; return the results by name."""
-    s = airq_mini.build()
-    sc = check_script()
-    res = A.run_commands(sc["commands"], "airq-mini-check", ENCLOSURE / airq_mini.OUTPUT, cli)
+def run(cli: str | None = None, variant: bool = False) -> dict:
+    """Build the check design, then the passage run on it; return the results by name.
+    `variant`: on the fastener-free airq-mini-snap (enclosure/airq-mini-snap.sc)."""
+    s = airq_mini.build(fastener_free=variant)
+    sc = check_script(variant=variant)
+    design = ENCLOSURE / (airq_mini_snap.OUTPUT if variant else airq_mini.OUTPUT)
+    res = A.run_commands(sc["commands"], "airq-mini-snap-check" if variant else "airq-mini-check", design, cli)
     m = sc["mark"]
     out = {"inserted": res[:len(REFS)], "interference": res[m["interference"]], "measure": res[m["measure"]],
            "touch": res[m["touch"]], "nudge": res[m["nudge"]], "plugs": res[m["plugs"]], "extremes": res[m["extremes"]],
            "face": res[m["face"]], "openings": res[m["openings"]],
            "clearance": {k: _near(res[m["clearance"] + i]) for i, k in enumerate(CLEAR_PAIRS)}}
     near = passage_near(s, out["measure"])
-    pres = A.run_commands(passage_script(s, near), "airq-mini-passage", CHECK_SC, cli)
+    pres = A.run_commands(passage_script(s, near), "airq-mini-snap-passage" if variant else "airq-mini-passage",
+                          SNAP_CHECK_SC if variant else CHECK_SC, cli)
     out["passage"] = pres[-1]
     out["passage_near"] = near
     return out

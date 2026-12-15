@@ -54,6 +54,7 @@ import board_sources as B
 import enclosure_common as C
 import layout_study as L
 import ref_sen66
+import snapfit as S
 from sclib import Script
 
 DESIGN = "airq-mini"
@@ -239,8 +240,23 @@ def build(fastener_free: bool = False) -> Script:
     F.flex_params(s)
     F.flexure(s)
     F.orange_dot(s)
+    if fastener_free:
+        snapfit_joints(s)
     openings(s)
     return s
+
+
+# the fastener-free variant's spring fingers (snapfit.Finger: side, b, t, L, f_min, f_max). H2 lies over
+# the SEN66 (no post under its pad): a light finger that keeps the board's corner down without pressing
+# the zone wall onto the module
+SNAP_FINGERS = {"H1": S.Finger(+1, 7.5, 2.4, 12.0, 8, 25), "H2": S.Finger(-1, 6.0, 1.6, 11.1, 2, 8)}
+
+
+def snapfit_joints(s: Script) -> None:
+    """The fastener-free variant's joints (snapfit): a board pin at H1 (H2 has no standoff); fingers at H1, H2."""
+    S.board_params(s, SNAP_FINGERS)
+    S.board_pins(s, ("H1",))
+    S.fingers(s, SNAP_FINGERS)
 
 
 def openings(s: Script) -> None:

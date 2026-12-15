@@ -44,6 +44,7 @@ import ref_epd
 import ref_fpc_adapter
 import ref_sen66
 import ref_sfa40
+import snapfit as S
 from sclib import Script
 
 zt = C.zt          # depth-t point on the slope (moved to enclosure_common, Task 4a)
@@ -270,8 +271,22 @@ def build(fastener_free: bool = False) -> Script:
     p("exh_x1", "tub_x - 2.0", "electronics exhaust right end")
     p("exh_z0", "H - wall - clr_remove - 12.0", "electronics exhaust lower edge, high on the rear wall")
     p("exh_z1", "H - wall - clr_remove - 2.0", "electronics exhaust upper edge")
+    if fastener_free:
+        snapfit_joints(s)
     openings(s)
     return s
+
+
+# the fastener-free variant's spring fingers (snapfit.Finger: side, b, t, L, f_min, f_max, dy). H2's beam
+# sits 2.0 behind the hole, off the slope's inner face
+SNAP_FINGERS = {"H1": S.Finger(+1, 7.5, 2.4, 12.0, 8, 25), "H2": S.Finger(-1, 7.5, 2.4, 12.0, 8, 25, dy=2.0)}
+
+
+def snapfit_joints(s: Script) -> None:
+    """The fastener-free variant's joints (snapfit): board pins at H1, H2; fingers at H1, H2."""
+    S.board_params(s, SNAP_FINGERS)
+    S.board_pins(s, ("H1", "H2"))
+    S.fingers(s, SNAP_FINGERS)
 
 
 def openings(s: Script) -> None:
