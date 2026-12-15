@@ -246,10 +246,13 @@ def build(fastener_free: bool = False) -> Script:
     return s
 
 
-# the fastener-free variant's spring fingers (snapfit.Finger: side, b, t, L, f_min, f_max). H2 lies over
-# the SEN66 (no post under its pad): a light finger that keeps the board's corner down without pressing
-# the zone wall onto the module
-SNAP_FINGERS = {"H1": S.Finger(+1, 7.5, 2.4, 12.0, 8, 25), "H2": S.Finger(-1, 6.0, 1.6, 11.1, 2, 8)}
+# the fastener-free variant's spring fingers (snapfit.Finger: side, b, t, L, f_min, f_max). Light fingers
+# (2-8 N): the shell's four hold pads already hold the zone wall down, so the fingers only keep the board
+# seated; and H2 lies over the SEN66 (no post under its pad), where a stiff finger would press the zone
+# wall onto the module. The rear latch (snapfit.RearLatch: L, t, h) holds its share of their push at rest;
+# its length stops 2 short of the USB-C plug's way
+SNAP_FINGERS = {"H1": S.Finger(+1, 6.0, 1.6, 11.1, 2, 8), "H2": S.Finger(-1, 6.0, 1.6, 11.1, 2, 8)}
+SNAP_REAR = S.RearLatch(13.0, 2.2, 8.0)
 
 
 def snapfit_joints(s: Script) -> None:
@@ -257,6 +260,9 @@ def snapfit_joints(s: Script) -> None:
     S.board_params(s, SNAP_FINGERS)
     S.board_pins(s, ("H1",))
     S.fingers(s, SNAP_FINGERS)
+    S.latch_params(s, SNAP_REAR)
+    S.front_latches(s)
+    S.rear_latch(s)
 
 
 def openings(s: Script) -> None:

@@ -1124,15 +1124,20 @@ def check_script(save: Path = CHECK_SC, budget_s: float = 900, variant: bool = F
             params["configuration"] = pl["configuration"]
         steps.append({"command": "component.insert_design", "params": params})
     steps.append({"command": "parameters.change", "params": {"changes": {n: "0 mm" for n in zeros}}})
-    extra = keepouts(s) + air_probes(s) + sweeps(s) + ffc_body(s)
+    sw = snapfit.variant_sweeps(sweeps(s)) if variant else sweeps(s)
+    extra = keepouts(s) + air_probes(s) + sw + ffc_body(s)
     steps += extra
     names = check_bodies(s)
+    if variant:
+        names = [n for n in names if not n.startswith(snapfit.BOSS_SWEEPS)]
     mark = {"interference": len(steps)}
     steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": exclusions(names)}})
     mark["measure"] = len(steps)
     steps.append({"command": "inspect.measure", "params": {"summary": True}})
     # N1: the shell nudged each way meets the base only on its datums
     steps += nudges(s)
+    if variant:
+        steps += snapfit.barb_trims(list(NUDGES.items()))
     mark["nudge"] = len(steps)
     steps.append({"command": "inspect.interference", "params": {
         "budget_s": 120, "bodies": [*NUDGES, *NUDGE_PARTS],

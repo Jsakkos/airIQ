@@ -6,6 +6,7 @@ tests (skipped without solidcraft-cli) build and export the variants and run the
 them (no interference with the references, the air paths and the gaskets as the screwed design's).
 """
 import hashlib
+import math
 import json
 import re
 
@@ -65,11 +66,11 @@ def test_finger_force_window(name):
 
 
 def test_finger_windows_follow_the_spec():
-    """8-25 N where the zone wall stands on a post; the mini's H2 lies over the SEN66 (no post), so its
-    finger only keeps the board's corner down (2-8 N) and does not press the zone wall onto the module."""
+    """8-25 N on the airQ, whose fingers hold its zone wall down; 2-8 N on the mini, whose shell's hold
+    pads hold its zone wall (the fingers only keep the board seated), and whose H2 lies over the SEN66."""
     for name, s in SNAP.items():
         for hole, f in snapfit.finger_specs(s.v).items():
-            light = name == "airq_mini" and hole == "H2"
+            light = name == "airq_mini"
             assert (f["f_min"], f["f_max"]) == ((2, 8) if light else (8, 25)), (name, hole)
 
 
@@ -91,3 +92,65 @@ def test_pins_and_rings_fit_the_board_holes(name):
 def test_beam_formulas():
     assert snapfit.strain(2.0, 0.5, 10.0) == pytest.approx(1.5 * 2.0 * 0.5 / 100)
     assert snapfit.beam_k(6, 2, 10) == pytest.approx(3 * 2000 * 6 * 8 / 12 / 1000)
+
+
+# --- the shell's latches (Task 3) ------------------------------------------------------------
+
+@pytest.mark.parametrize("name", SNAP)
+def test_latch_strains_under_2_percent(name):
+    for side, l in snapfit.latch_specs(SNAP[name].v).items():
+        assert snapfit.strain(l["t"], l["delta_max"], l["L"]) <= snapfit.STRAIN_MAX, side
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_front_catch_draws_the_shell_down(name):
+    """The draw face self-locks (inside the friction angle), keeps the beam deflected at rest so the
+    shell is pulled onto the floor, and still hooks well under a ledge at least 1.0 thick."""
+    f = snapfit.latch_specs(SNAP[name].v)["front"]
+    assert math.degrees(math.atan(f["draw_tan"])) < snapfit.FRICTION_DEG
+    assert f["takeup"] >= 0.1
+    assert f["ledge_t"] >= 1.0
+    assert f["engage"] >= 0.4
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_front_latch_inside_the_boss_pocket(name):
+    """The beam, its barb and its swing stay inside the boss pocket (outside the sensor zone) and
+    clear of the shell's side wall; nothing stands below the bed."""
+    v = SNAP[name].v
+    f = snapfit.latch_specs(v)["front"]
+    assert f["x0"] >= v("bp_x0 + iwall") + v("clr_remove") - 1e-9
+    assert f["x1"] <= v("inner_x") - 0.5
+    assert f["y0"] >= v("wall - clr_remove") + 0.1             # the beam's front at its deepest swing, behind the lip's recess
+    assert f["y1"] <= v("bp_y1 - iwall") + 1e-9                  # the recess behind the barb, inside the pocket's back wall
+    assert f["zb"] >= 0
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_rear_dimple_clear_of_usb_and_sensor_zone(name):
+    v = SNAP[name].v
+    r = snapfit.latch_specs(v)["rear"]
+    usb_half = v("usb_plug_w") / 2 + v("clr_remove")
+    assert r["x1"] <= v("usb_x") - usb_half - 2.0                # the dimple and the beam, left of the USB-C plug's way
+    assert r["beam_z0"] >= v("zw_z1") + 0.5                      # above the zone wall's top
+    assert r["beam_z1"] <= v("H - wall") - 0.5                    # under the top wall, free of it
+    assert r["depth"] <= v("wall") - 0.6                          # a blind dimple: at least 0.6 of rear wall left
+    assert r["dimple_z0"] >= v("zw_z1") + 1.0
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_rear_detent_holds_its_share(name):
+    """The rear detent lets go when pulled, but holds 1.5 x its share of the fingers' push (at +0.2)."""
+    r = snapfit.latch_specs(SNAP[name].v)["rear"]
+    assert r["share_n"] > 0
+    assert r["hold_n"] >= 1.5 * r["share_n"]
+    assert r["release_n"] <= 80                                         # a firm pull by hand, not a tool
+    assert r["return_deg"] + snapfit.FRICTION_DEG < 90                # it releases when pulled
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_latch_features_are_built(name):
+    names = set(feature_names(SNAP[name]))
+    need = {f"Front latch {sd} {part}" for sd in ("L", "R") for part in ("root", "beam", "barb", "catch", "recess")}
+    need |= {"Rear latch beam", "Rear latch barb", "Rear latch dimple"}
+    assert need <= names, need - names
