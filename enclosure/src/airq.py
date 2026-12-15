@@ -292,6 +292,11 @@ def snapfit_joints(s: Script) -> None:
     S.latch_params(s, SNAP_REAR)
     S.front_latches(s)
     S.rear_latch(s)
+    S.lid_params(s)
+    S.lid_pins(s, [(i, f"sfa_x0 + sfa_hole_in + {dx} * (sfa_w - 2 * sfa_hole_in)", f"sfa_y0 + sfa_hole_in + {dy} * (sfa_w - 2 * sfa_hole_in)")
+                   for i, (dx, dy) in enumerate(SFA_HOLES, 1) if (dx, dy) in SFA_SCREWS])
+    S.key_params(s)
+    S.release_key(s)
 
 
 def openings(s: Script) -> None:

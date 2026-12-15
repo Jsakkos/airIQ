@@ -1131,7 +1131,8 @@ def check_script(save: Path = CHECK_SC, budget_s: float = 900, variant: bool = F
     if variant:
         names = [n for n in names if not n.startswith(snapfit.BOSS_SWEEPS)]
     mark = {"interference": len(steps)}
-    steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": exclusions(names)}})
+    steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s,
+                                                                "exclude_pairs": exclusions(names) + (snapfit.key_pairs(names) if variant else [])}})
     mark["measure"] = len(steps)
     steps.append({"command": "inspect.measure", "params": {"summary": True}})
     # N1: the shell nudged each way meets the base only on its datums

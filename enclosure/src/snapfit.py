@@ -320,3 +320,117 @@ def variant_sweeps(sweeps: list[dict]) -> list[dict]:
     ups = [(c["params"]["body_name"], tuple(c["params"]["translate"])) for c in kept
            if c["command"] == "solid.move" and c["params"]["body_name"].startswith("shell_up_")]
     return kept + barb_trims(ups)
+
+
+# --- hcho_lid detents (airQ) and the release key (Task 4) ---------------------------------------
+#
+# The lid's two former screw posts become split pins: two legs (a slot along y between them, so they
+# flex along x) with a barb each, down through the SFA40's hole into a blind socket in the floor, the
+# barbs in an undercut groove. 45 deg faces both ways: a detent the lid pulls off by hand (it is only
+# reached with the shell off). The floor stays closed under the sockets: the HCHO pocket is sealed.
+
+
+def lid_params(s: Script) -> None:
+    p = s.param
+    p("lid_pin_d", "sfa_hole_d - 2 * clr_align", "lid split pin: the SFA40's hole less clr_align a side")
+    p("lid_slot_w", 0.8, "lid split pin's slot between its legs")
+    p("lid_slot_up", 2.0, "lid split pin's slot reaches this far up into the post, over the SFA40's top")
+    p("lid_barb", 0.4, "lid split pin's barbs: radial depth past the pin")
+    p("lid_barb_w", 1.6, "lid split pin's barbs: width along y")
+    p("socket_depth", "floor_t - 0.6", "lid pin's blind socket depth: 0.6 of floor left under it (the HCHO pocket stays sealed)")
+    p("lid_pin_z0", "floor_t - socket_depth + 0.05", "derived: the lid pin's foot, 0.05 over the socket's floor")
+    p("lid_barb_zc", "lid_pin_z0 + lid_barb + 0.05", "derived: the lid pin barbs' tip, middle height")
+
+
+def _barb_profile(xc: str, sign: int, r: str, barb: str, zc: str) -> list[tuple[str, str]]:
+    """A barb's (x, -z) outline for an XZ sketch: a 45 deg lead-in under a 0.1 flat tip, a 45 deg return
+    over it; on the +x side of the axis at xc (sign +1) or the -x side (-1)."""
+    def x(d):
+        return f"{xc} + {sign} * ({d})"
+    return [(x(f"{r} - 0.4"), f"-({zc} - {barb} - 0.05)"), (x(r), f"-({zc} - {barb} - 0.05)"),
+            (x(f"{r} + {barb}"), f"-({zc} - 0.05)"), (x(f"{r} + {barb}"), f"-({zc} + 0.05)"),
+            (x(r), f"-({zc} + 0.05 + {barb})"), (x(f"{r} - 0.4"), f"-({zc} + 0.05 + {barb})")]
+
+
+def _groove_profile(xc: str, sign: int, r: str, barb: str, zc: str) -> list[tuple[str, str]]:
+    """The socket's undercut, (x, -z): clr_align round the barb's lead-in and tip; its upper face is the
+    barb's return face (they touch: the detent)."""
+    def x(d):
+        return f"{xc} + {sign} * ({d})"
+    top = f"{zc} + 0.05"
+    return [(x(f"{r} - 0.1"), f"-(lid_pin_z0 - 0.05)"), (x(f"{r} + {barb} + clr_align"), f"-(lid_pin_z0 - 0.05)"),
+            (x(f"{r} + {barb} + clr_align"), f"-({top} - clr_align)"), (x(f"{r} - 0.1"), f"-({top} + {barb} + 0.1)")]
+
+
+def lid_pins(s: Script, holes: list[tuple[int, str, str]]) -> None:
+    """`holes`: (number, x, y) of the lid's former screw posts (airq.SFA_SCREWS)."""
+    r = "lid_pin_d / 2"
+    for i, x, y in holes:
+        s.cylinder(f"Lid pin {i}", [x, y, "lid_pin_z0"], "lid_pin_d", "floor_t + sfa_bt - lid_pin_z0 + 0.5",
+                   operation="join", targets=["hcho_lid"])
+        for sd, sign in (("R", 1), ("L", -1)):
+            with s.sketch(f"Lid pin {i} barb {sd} profile", "XZ", offset=f"{y} - lid_barb_w / 2") as sk:
+                sk.polyline(_barb_profile(x, sign, r, "lid_barb", "lid_barb_zc"))
+            s.extrude(f"Lid pin {i} barb {sd}", f"Lid pin {i} barb {sd} profile", "lid_barb_w", operation="join", targets=["hcho_lid"])
+        s.box(f"Lid pin {i} slot", [f"{x} - lid_slot_w / 2", f"{y} - lid_pin_d", "lid_pin_z0 - 0.5"],
+              ["lid_slot_w", "2 * lid_pin_d", "floor_t + sfa_bt + lid_slot_up - lid_pin_z0 + 0.5"], operation="cut", targets=["hcho_lid"])
+        s.cylinder(f"Lid socket {i}", [x, y, "floor_t - socket_depth"], "lid_pin_d + 2 * clr_align", "socket_depth + 0.5",
+                   operation="cut", targets=["base_plate"])
+        for sd, sign in (("R", 1), ("L", -1)):
+            with s.sketch(f"Lid socket {i} groove {sd} profile", "XZ", offset=f"{y} - lid_barb_w / 2 - clr_align") as sk:
+                sk.polyline(_groove_profile(x, sign, r, "lid_barb", "lid_barb_zc"))
+            s.extrude(f"Lid socket {i} groove {sd}", f"Lid socket {i} groove {sd} profile", "lid_barb_w + 2 * clr_align",
+                      operation="cut", targets=["base_plate"])
+
+
+def lid_specs(v) -> dict:
+    import math
+    r, bore = v("lid_pin_d") / 2, v("lid_pin_d") / 2 + v("clr_align")
+    delta = r + v("lid_barb") - bore                            # each leg's swing to pass the SFA40's hole and the bore
+    t = (v("lid_pin_d") - v("lid_slot_w")) / 2
+    L = v("floor_t + sfa_bt + lid_slot_up") - v("lid_barb_zc")
+    b = 0.8 * v("lid_pin_d")                                    # a leg's width along y (a half round less the slot)
+    pull = 2 * beam_k(b, t, L) * delta * math.tan(math.radians(45 + FRICTION_DEG))
+    return {"t": t, "L": L, "delta": delta, "pull_n": pull, "socket_floor": v("floor_t - socket_depth")}
+
+
+# The release key: a bar under the base with a prong into each front latch's cavity, behind the barb.
+# Pushed up until the bar meets the floor (its stop), each prong's 45 deg face drives its barb's lead-in
+# forward by key_push past where the barb rests, off the ledge. Modelled at that working position; it
+# prints bar down, prongs up.
+
+
+def key_params(s: Script) -> None:
+    p = s.param
+    p("key_push", "latch_barb - clr_align - latch_preload + 0.2", "release key: drives each barb this far forward from its rest (its engagement + 0.2)")
+    p("key_t", 3.0, "release key bar's thickness")
+    p("key_end", 4.0, "release key bar past each prong (a grip)")
+    p("key_y0", "latch_y0 - latch_barb - 2.0", "release key bar's front edge")
+    p("key_y1", "latch_yr + 3.0", "release key bar's back edge")
+    p("key_top", "latch_zl - 0.2", "release key prongs' top, under the ledge")
+
+
+def release_key(s: Script) -> None:
+    s.box("Release key bar", ["-latch_x1 - key_end", "key_y0", "-key_t"], ["2 * (latch_x1 + key_end)", "key_y1 - key_y0", "key_t"],
+          body="release_key")
+    # the barb's lead-in at rest (sprung back latch_preload short of free), driven key_push further forward
+    y_at = "latch_yb - latch_preload - key_push - latch_zb"        # the face's y at z = 0 (45 deg: y - z constant)
+    for sd, side in (("R", 1), ("L", -1)):
+        x0, x1 = _front(side)
+        with s.sketch(f"Release key prong {sd} profile", "YZ", offset=f"{x0} + 0.1") as sk:
+            sk.polyline([(y_at, -0.5), ("latch_yr - clr_align", -0.5), ("latch_yr - clr_align", "key_top"),
+                         (f"{y_at} + key_top", "key_top")])
+        s.extrude(f"Release key prong {sd}", f"Release key prong {sd} profile", f"({x1}) - ({x0}) - 0.2", operation="join",
+                  targets=["release_key"])
+
+
+def key_pairs(names: list[str]) -> list[list[str]]:
+    """The key is modelled at work, its prongs driving the barbs (and their beams) forward: in the check
+    it may share volume with the shell and its raised copies (its reach is key_specs' arithmetic)."""
+    return [["release_key", n] for n in ["shell", *[n for n in names if n.startswith("shell_up_")]]]
+
+
+def key_specs(v) -> dict:
+    y_at = v("latch_yb - latch_preload - key_push - latch_zb")
+    return {"push": v("key_push"), "prong_top": v("key_top"), "prong_back": v("latch_yr - clr_align"),
+            "prong_front": y_at, "prong_x": (v("latch_x0") + v("latch_x1")) / 2}

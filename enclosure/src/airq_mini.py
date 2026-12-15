@@ -263,6 +263,8 @@ def snapfit_joints(s: Script) -> None:
     S.latch_params(s, SNAP_REAR)
     S.front_latches(s)
     S.rear_latch(s)
+    S.key_params(s)
+    S.release_key(s)
 
 
 def openings(s: Script) -> None:

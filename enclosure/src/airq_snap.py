@@ -10,7 +10,7 @@ from sclib import Script
 
 DESIGN = BASE.DESIGN + "-snap"
 OUTPUT = "airq-snap.sc"
-PRINT_PARTS = dict(BASE.PRINT_PARTS)
+PRINT_PARTS = {**BASE.PRINT_PARTS, "release_key": {"turns": []}}   # the tool: bar down, prongs up
 EXPORTS = [f"export/{DESIGN}-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
 

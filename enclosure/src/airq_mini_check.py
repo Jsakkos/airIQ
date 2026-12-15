@@ -344,7 +344,7 @@ def check_script(save=CHECK_SC, budget_s: float = 900, variant: bool = False) ->
     mark = {"interference": len(steps)}
     steps.append({"command": "inspect.interference", "params": {
         "budget_s": budget_s, "exclude_pairs": A.exclusions(names, refs=REFS, riders=RIDERS, shell_parts=SHELL_PARTS, borne=(),
-                                                            opening_air=OPENING_AIR)}})
+                                                            opening_air=OPENING_AIR) + (snapfit.key_pairs(names) if variant else [])}})
     mark["measure"] = len(steps)
     steps.append({"command": "inspect.measure", "params": {"summary": True}})
     # N1: the shell nudged each way meets the base only on its datums

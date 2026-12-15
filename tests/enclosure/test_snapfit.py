@@ -154,3 +154,34 @@ def test_latch_features_are_built(name):
     need = {f"Front latch {sd} {part}" for sd in ("L", "R") for part in ("root", "beam", "barb", "catch", "recess")}
     need |= {"Rear latch beam", "Rear latch barb", "Rear latch dimple"}
     assert need <= names, need - names
+
+
+# --- hcho_lid detents and the release key (Task 4) -------------------------------------------
+
+def test_lid_legs_strain_and_socket_floor():
+    """airQ: the lid's split pins snap into blind sockets: the floor stays closed under them (>= 0.6),
+    the legs bend <= 2 %, and the lid pulls off by hand (a 45 deg return face)."""
+    v = SNAP["airq"].v
+    d = snapfit.lid_specs(v)
+    assert d["socket_floor"] >= 0.6
+    assert snapfit.strain(d["t"], d["delta"], d["L"]) <= snapfit.STRAIN_MAX
+    assert d["delta"] >= 0.2                                          # the barbs hook past the bore
+    assert 3 <= d["pull_n"] <= 40
+    assert v("lid_pin_d") == pytest.approx(v("sfa_hole_d") - 2 * v("clr_align"))
+    names = set(feature_names(SNAP["airq"]))
+    assert {"Lid pin 1", "Lid pin 4", "Lid socket 1", "Lid socket 4", "Lid pin 1 slot"} <= names
+    assert not {"Lid pin 2", "Lid pin 3"} & names                     # the other two holes keep the base's pins
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_release_key_reaches_both_barbs(name):
+    """The key's prongs sit at both front latches and, with its stop on the floor, push each barb
+    forward by its engagement + 0.2, while staying under the ledge and inside the cavity."""
+    v = SNAP[name].v
+    k = snapfit.key_specs(v)
+    f = snapfit.latch_specs(v)["front"]
+    assert k["push"] >= f["engage"] + 0.2
+    assert k["prong_top"] < v("latch_zl")
+    assert k["prong_back"] <= v("latch_yr") - v("clr_align") + 1e-9
+    assert k["prong_x"] == pytest.approx((v("latch_x0") + v("latch_x1")) / 2)
+    assert "release_key" in SNAP[name].bodies
