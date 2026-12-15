@@ -147,11 +147,14 @@ class RearLatch:
     h: float
 
 
-def latch_params(s: Script, rear: RearLatch) -> None:
+def latch_params(s: Script, rear: RearLatch, front_l: float = 14.0, front_t: float = 1.8) -> None:
+    """`front_l`, `front_t`: the front beams' free length and thickness (the airQ's are shorter: its panel's
+    pocket is just over their roots)."""
     import math
     p = s.param
+    p("snap_over", 1.0, "cutting tools and the key's prongs start this far past a face, so cuts and joins are clean (model only)")
     p("latch_w", 3.5, "front latch beam's width along x")
-    p("latch_t", 1.8, "front latch beam's thickness along y (it flexes along y)")
+    p("latch_t", front_t, "front latch beam's thickness along y (it flexes along y)")
     p("latch_side_gap", 0.8, "front latch beam to the shell's side wall's inner face: it must not join the wall")
     p("latch_y0", 2.9, "front latch beam's front face: room in front of it to swing latch_barb - clr_align forward, behind the lip's recess")
     p("latch_zb", 0.2, "front latch beam's foot above the bed (nothing below the base)")
@@ -160,7 +163,7 @@ def latch_params(s: Script, rear: RearLatch) -> None:
     p("latch_draw_tan", round(math.tan(math.radians(DRAW_DEG)), 6), f"front latch draw face: tan({DRAW_DEG:g} deg) off square, under the friction angle", unit="")
     p("latch_ledge_t", 1.0, "front latch catch ledge's thickness")
     p("latch_block_h", 1.5, "front latch catch block's height above the floor: the cavity under its ledge reaches into it")
-    p("latch_l", 14.0, "front latch beam's free length: from the ledge's underside up to its root block")
+    p("latch_l", front_l, "front latch beam's free length: from the ledge's underside up to its root block")
     p("latch_root_h", 2.0, "front latch root block's height")
     p("latch_key_w", 1.2, "room behind the front barb for the release key's prong")
     p("latch_x1", "inner_x - latch_side_gap", "derived: right front latch beam's outer face (the left one mirrors it)")
@@ -219,8 +222,8 @@ def front_latches(s: Script) -> None:
         s.box(f"Front latch {sd} catch", [bx0, "latch_yw", "floor_t - 0.5"],
               [f"({bx1}) - ({bx0})", "bp_y1 - iwall + 0.5 - latch_yw", "latch_zl + latch_ledge_t - floor_t + 0.5"],
               operation="join", targets=["base_plate"])
-        s.box(f"Front latch {sd} recess", [f"{x0} - clr_align", "latch_y0 - latch_barb", -1],
-              [f"({x1}) - ({x0}) + 2 * clr_align", "latch_yr - latch_y0 + latch_barb", "latch_zl + 1"],
+        s.box(f"Front latch {sd} recess", [f"{x0} - clr_align", "latch_y0 - latch_barb", "-snap_over"],
+              [f"({x1}) - ({x0}) + 2 * clr_align", "latch_yr - latch_y0 + latch_barb", "latch_zl + snap_over"],
               operation="cut", targets=["base_plate"])
 
 
@@ -418,7 +421,7 @@ def release_key(s: Script) -> None:
     for sd, side in (("R", 1), ("L", -1)):
         x0, x1 = _front(side)
         with s.sketch(f"Release key prong {sd} profile", "YZ", offset=f"{x0} + 0.1") as sk:
-            sk.polyline([(y_at, -0.5), ("latch_yr - clr_align", -0.5), ("latch_yr - clr_align", "key_top"),
+            sk.polyline([(y_at, "-snap_over / 2"), ("latch_yr - clr_align", "-snap_over / 2"), ("latch_yr - clr_align", "key_top"),
                          (f"{y_at} + key_top", "key_top")])
         s.extrude(f"Release key prong {sd}", f"Release key prong {sd} profile", f"({x1}) - ({x0}) - 0.2", operation="join",
                   targets=["release_key"])

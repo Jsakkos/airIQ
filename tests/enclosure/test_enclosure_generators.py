@@ -70,10 +70,10 @@ def test_component_names_are_the_plan_interfaces():
     ref_fpc_adapter; Task 2 adds the coupons design. insert_design names the component after
     the design."""
     assert {encbuild.module(n).DESIGN for n in encbuild.DESIGNS} == {
-        "ref_sen66", "ref_epd", "ref_sfa40", "ref_main", "ref_tongue", "ref_fpc_adapter", "coupons", "airq", "airq-mini"}
+        "ref_sen66", "ref_epd", "ref_sfa40", "ref_main", "ref_tongue", "ref_fpc_adapter", "coupons", "airq", "airq-mini", "airq-snap", "airq-mini-snap"}
     for name, s in SCRIPTS.items():
         assert s.commands[0] == {"command": "file.new", "params": {"name": encbuild.module(name).DESIGN}}
-        assert encbuild.module(name).OUTPUT.startswith("reference/") == (name not in ("coupons", "airq", "airq-mini"))
+        assert encbuild.module(name).OUTPUT.startswith("reference/") == (name not in ("coupons", "airq", "airq-mini", "airq-snap", "airq-mini-snap"))
 
 
 @pytest.mark.parametrize("name", list(encbuild.DESIGNS))
@@ -118,8 +118,10 @@ def test_every_body_is_named(name):
                  "grommet_zone_a", "grommet_zone_b", "grommet_j4_a", "grommet_j4_b", "grommet_tongue_a", "grommet_tongue_b", "light_guide", "crease_seal", "led_mask", "gap_stop", "orange_dot"],
         "airq-mini": ["shell", "base_plate", "zone_wall", "zone_seal", "sen66_foam", "gasket_out", "gasket_in", "sen66_pad", "sen66_top_seal",
                       "tongue_mount", "grommet_zone_a", "grommet_zone_b", "grommet_zone_c", "light_guide_co2", "light_guide_pm", "guide_stop", "orange_dot"],
-    }[name]
-    assert SCRIPTS[name].bodies == expected
+    }
+    # the fastener-free variants: the same bodies, and the release key (a tool) last
+    expected |= {f"{n}-snap": [*expected[n], "release_key"] for n in ("airq", "airq-mini")}
+    assert SCRIPTS[name].bodies == expected[name]
 
 
 def test_sen66_follows_the_datasheet():

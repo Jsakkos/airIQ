@@ -185,3 +185,90 @@ def test_release_key_reaches_both_barbs(name):
     assert k["prong_back"] <= v("latch_yr") - v("clr_align") + 1e-9
     assert k["prong_x"] == pytest.approx((v("latch_x0") + v("latch_x1")) / 2)
     assert "release_key" in SNAP[name].bodies
+
+
+# --- SolidCraft: build, export and check the variants (Task 5) -------------------------------
+
+import airq_check  # noqa: E402
+import airq_mini_check  # noqa: E402
+import encbuild  # noqa: E402
+from sclib import ENCLOSURE  # noqa: E402
+
+DESIGNS = {"airq-snap": ("airq", airq_check, [-47.5, 0.0, 0.0], [47.5, 55.0, 51.0]),
+           "airq-mini-snap": ("airq-mini", airq_mini_check, [-34.75, 0.0, 0.0], [34.75, 50.0, 42.0])}
+# the check's results that must equal the screwed design's: the variant changes only its joints
+SAME = ("nudge", "touch", "plugs", "face", "openings", "extremes")
+
+
+def _pairs(res: dict) -> dict:
+    return {tuple(sorted((p["a"], p["b"]))): round(p["volume_mm3"], 2) for p in res["interferences"]}
+
+
+@pytest.fixture(scope="module")
+def built(cli):
+    return {d: encbuild.build(d, cli, commit=True) for d in DESIGNS}
+
+
+@pytest.fixture(scope="module")
+def checks(cli, built):
+    return {d: (mod.run(cli), mod.run(cli, variant=True)) for d, (_, mod, _, _) in DESIGNS.items()}
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_snap_builds_and_exports(built, design):
+    r = built[design]
+    assert not r["warnings"]
+    _, _, lo, hi = DESIGNS[design]
+    box = encbuild.union(bb for body, bb in r["bodies"].items() if body != "release_key")
+    assert box["min"] == pytest.approx(lo, abs=0.01) and box["max"] == pytest.approx(hi, abs=0.01)
+    files = {e["file"].name for e in r["exports"]}
+    parts = encbuild.module(design).PRINT_PARTS
+    assert files == {f"{design}-{p}.{ext}" for p in parts for ext in ("3mf", "step")}
+    for e in r["exports"]:
+        if e["parts"] is not None:
+            (bb,) = e["parts"].values()
+            assert bb["min"][2] == pytest.approx(0, abs=1e-6)       # on the bed
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_snap_no_interference_with_the_references(checks, design):
+    _, snap = checks[design]
+    inter = snap["interference"]
+    assert inter["count"] == 0, [(p["a"], p["b"], p["volume_mm3"]) for p in inter["interferences"]]
+    assert not inter["unchecked"]
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_snap_checks_match_the_screwed_design(checks, design):
+    """Everything the check design measures away from the joints is the screwed design's: the shell's
+    datums (nudges), the seals touching, the plugs' ways, the face, the openings, the SEN66's extremes,
+    and the air sections."""
+    screwed, snap = checks[design]
+    for key in SAME:
+        if key == "nudge":
+            # nudged down, the screwed shell's bosses also meet the floor: the variant has none, so it
+            # meets the base on the same datums with less volume (and on nothing else)
+            a, b = _pairs(snap[key]), _pairs(screwed[key])
+            assert a.keys() == b.keys()
+            down = ("base_plate", "shell_nz_m")
+            assert 0 < a[down] < b[down]
+            assert {k: x for k, x in a.items() if k != down} == {k: x for k, x in b.items() if k != down}
+            continue
+        assert _pairs(snap[key]) == _pairs(screwed[key]), key
+    assert snap["clearance"] == pytest.approx(screwed["clearance"], abs=1e-3)
+    sec = {b["name"]: b for b in snap["measure"]["bodies"] if b["name"].startswith("air_")}
+    sec0 = {b["name"]: b for b in screwed["measure"]["bodies"] if b["name"].startswith("air_")}
+    assert sec.keys() == sec0.keys()
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_latches_engage_at_rest(cli, built, design):
+    """With their preloads, the barbs bear on their catches (the shell and the base share volume there);
+    with the preloads at 0 they only touch."""
+    zeros = {n: "0 mm" for n in ("latch_preload", "rear_preload")}
+    steps = [{"command": "inspect.interference", "params": {"budget_s": 120, "bodies": ["shell", "base_plate"]}},
+             {"command": "parameters.change", "params": {"changes": zeros}},
+             {"command": "inspect.interference", "params": {"budget_s": 120, "bodies": ["shell", "base_plate"]}}]
+    res = airq_check.run_commands(steps, f"{design}-engage", ENCLOSURE / encbuild.module(design).OUTPUT, cli)
+    assert res[0]["count"] == 1 and res[0]["interferences"][0]["volume_mm3"] > 0.05
+    assert res[2]["count"] == 0

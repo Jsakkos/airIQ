@@ -278,9 +278,9 @@ def build(fastener_free: bool = False) -> Script:
 
 
 # the fastener-free variant's spring fingers (snapfit.Finger: side, b, t, L, f_min, f_max, dy). H2's beam
-# sits 2.0 behind the hole, off the slope's inner face. The rear latch (snapfit.RearLatch: L, t, h) holds
+# sits 2.5 behind the hole, off the slope's inner face and the panel's pocket. The rear latch (snapfit.RearLatch: L, t, h) holds
 # its share of their push at rest
-SNAP_FINGERS = {"H1": S.Finger(+1, 7.5, 2.4, 12.0, 8, 25), "H2": S.Finger(-1, 7.5, 2.4, 12.0, 8, 25, dy=2.0)}
+SNAP_FINGERS = {"H1": S.Finger(+1, 7.5, 2.4, 12.0, 8, 25), "H2": S.Finger(-1, 7.5, 2.4, 12.0, 8, 25, dy=2.5)}
 SNAP_REAR = S.RearLatch(16.0, 3.0, 11.0)
 
 
@@ -289,7 +289,7 @@ def snapfit_joints(s: Script) -> None:
     S.board_params(s, SNAP_FINGERS)
     S.board_pins(s, ("H1", "H2"))
     S.fingers(s, SNAP_FINGERS)
-    S.latch_params(s, SNAP_REAR)
+    S.latch_params(s, SNAP_REAR, front_l=11.5, front_t=1.6)   # the roots under the panel's pocket (its tail end)
     S.front_latches(s)
     S.rear_latch(s)
     S.lid_params(s)
