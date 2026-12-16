@@ -5,7 +5,11 @@ substitutions:
   sen6x_model: SEN66
   led_count: "4"
   light_cap: "0.5"
-  epd_model: waveshare-2.9in-v2
+  # The v3 main board carries the GoodDisplay GDEY029T94 (hardware/src/main/epd.yaml).
+  epd_model: goodisplay-gdey029t94-2.9
+  # 270 reads upright with the panel's tail on the user's left, as in the airQ enclosure.
+  # A panel on the bench with its tail on the right needs "90".
+  epd_rotation: "270"
   # CO2 automatic self-calibration (ASC) default. The "CO2 auto-calibration"
   # Home Assistant switch (sensors.yaml) restores its last state at boot and then
   # overrides this; "false" here only changes that switch's first-boot default.
