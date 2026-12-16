@@ -54,6 +54,7 @@ import board_sources as B
 import enclosure_common as C
 import layout_study as L
 import ref_sen66
+import snapfit as S
 from sclib import Script
 
 DESIGN = "airq-mini"
@@ -94,9 +95,12 @@ PRINT_PARTS = {
 EXPORTS = [f"export/airq-mini-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
 
-def build() -> Script:
+def build(fastener_free: bool = False) -> Script:
+    """The design. `fastener_free`: the variant `<DESIGN>-snap` (docs/superpowers/specs/
+    2026-12-15-fastener-free-enclosure-design.md): no screw, insert or pilot; `snapfit` adds its
+    latches, pins, spring fingers and detents."""
     m = MODEL
-    s = Script(DESIGN)
+    s = Script(DESIGN + "-snap" if fastener_free else DESIGN)
     p = s.param
     C.add_envelope(s, m)
     sen = ref_sen66.build().v
@@ -192,7 +196,7 @@ def build() -> Script:
     p("h1_web_w", 2.0, "web from the plate's back face to H1's post (braces the post, M7)")
 
     # --- bodies ------------------------------------------------------------------------------
-    C.shell(s)
+    C.shell(s, bosses=not fastener_free)
     C.base_plate(s)
     # --- face and openings: positions Task 4b needs (after base_plate: its screw and rib sizes) --
     face_params(s)
@@ -209,11 +213,12 @@ def build() -> Script:
              seat_x=("plug_x1 + 1.0", "bp_x0 + iwall - plug_x1 - 1.0"), front_rail=False)
     s.box("Left stop", ["sen_x0 - clr_remove - iwall", "sen_y1 - stop_l", "floor_t - 0.5"], ["iwall", "stop_l", "stop_h + 0.5"],
           operation="join", targets=["base_plate"])
-    C.standoff_pilots(s, ("H1",))
-    C.base_screws(s)
+    if not fastener_free:
+        C.standoff_pilots(s, ("H1",))
+    C.base_screws(s, screws=not fastener_free)
     C.base_side_clearance(s)
     base_cuts(s)
-    C.zone_wall(s, blind=("H2",))
+    C.zone_wall(s, blind=("H2",), pilots=not fastener_free)
     zone_drawer(s)
     C.zone_seal(s)
     s.box("SEN66 foam", ["sen_x0", "sen_y0", "floor_t"], ["sen_l", "sen_d", "foam"], body="sen66_foam")
@@ -235,8 +240,31 @@ def build() -> Script:
     F.flex_params(s)
     F.flexure(s)
     F.orange_dot(s)
+    if fastener_free:
+        snapfit_joints(s)
     openings(s)
     return s
+
+
+# the fastener-free variant's spring fingers (snapfit.Finger: side, b, t, L, f_min, f_max). Light fingers
+# (2-8 N): the shell's four hold pads already hold the zone wall down, so the fingers only keep the board
+# seated; and H2 lies over the SEN66 (no post under its pad), where a stiff finger would press the zone
+# wall onto the module. The rear latch (snapfit.RearLatch: L, t, h) holds its share of their push at rest;
+# its length stops 2 short of the USB-C plug's way
+SNAP_FINGERS = {"H1": S.Finger(+1, 6.0, 1.6, 11.1, 2, 8), "H2": S.Finger(-1, 6.0, 1.6, 11.1, 2, 8)}
+SNAP_REAR = S.RearLatch(13.0, 1.5, 8.0)
+
+
+def snapfit_joints(s: Script) -> None:
+    """The fastener-free variant's joints (snapfit): a board pin at H1 (H2 has no standoff); fingers at H1, H2."""
+    S.board_params(s, SNAP_FINGERS)
+    S.board_pins(s, ("H1",))
+    S.fingers(s, SNAP_FINGERS)
+    S.latch_params(s, SNAP_REAR)
+    S.front_latches(s)
+    S.rear_latch(s)
+    S.key_params(s)
+    S.release_key(s)
 
 
 def openings(s: Script) -> None:

@@ -190,7 +190,7 @@ def add_bosses(s: Script) -> None:
     p("rear_boss_z", "H - wall - boss_d / 2 + 0.5", "rear boss z, under the top wall")
 
 
-def shell(s: Script) -> None:
+def shell(s: Script, bosses: bool = True) -> None:
     """`shell`: the sloped face, top and both sides in one part that prints face down on textured
     PEI. The base closes its front lip, floor and rear (R24): the side walls stand on the base's
     floor (a horizontal lap at z = floor_t, clamped by the screws) and end against the base's
@@ -219,6 +219,8 @@ def shell(s: Script) -> None:
           targets=["shell"])
     s.box("Rear wall seat", ["-W / 2 - wall", "D - wall", "-wall"], ["W + 2 * wall", "2 * wall", "H"], operation="cut",
           targets=["shell"])
+    if not bosses:      # the fastener-free variant: its latches replace the bosses (snapfit)
+        return
     for i, sx in enumerate(("-boss_x", "boss_x"), 1):
         s.cylinder(f"Insert boss {i}", [sx, "boss_y", "floor_t"], "boss_d", "boss_h", operation="join", targets=["shell"])
         s.cylinder(f"Insert hole {i}", [sx, "boss_y", "floor_t - 0.5"], "insert_d", "insert_depth + 0.5",
@@ -328,16 +330,21 @@ def standoff_pilots(s: Script, holes: tuple = ("H1", "H2")) -> None:
                    operation="cut", targets=["base_plate"])
 
 
-def base_screws(s: Script) -> None:
+def base_screws(s: Script, screws: bool = True) -> None:
     """The screw holes for the shell's bosses (cut after every join), and the lip's recess in front
-    of each front boss: the boss keeps clr_remove from the lip's inner face (review N1)."""
+    of each front boss: the boss keeps clr_remove from the lip's inner face (review N1).
+    `screws` False (the fastener-free variant): the recess only (its latch stands where the boss was)."""
     for i, sx in enumerate(("-boss_x", "boss_x"), 1):
         s.box(f"Boss clearance {i}", [f"{sx} - boss_d / 2 - clr_remove", "wall - clr_remove", "floor_t"],
               ["boss_d + 2 * clr_remove", "clr_remove + 0.01", "boss_h + clr_remove"], operation="cut", targets=["base_plate"])
+        if not screws:
+            continue
         s.cylinder(f"Screw hole {i}", [sx, "boss_y", "-head_depth"], "screw_d", "floor_t + 2 * head_depth", operation="cut",
                    targets=["base_plate"])
         s.cylinder(f"Screw head {i}", [sx, "boss_y", "-head_depth"], "head_d", "2 * head_depth", operation="cut",
                    targets=["base_plate"])
+    if not screws:
+        return
     s.cylinder("Rear screw hole", ["rear_boss_x", "D - wall - 1", "rear_boss_z"], "screw_d", "wall + 2", axis="Y",
                operation="cut", targets=["base_plate"])
     s.cylinder("Rear screw head", ["rear_boss_x", "D - head_depth", "rear_boss_z"], "head_d", "2 * head_depth", axis="Y",
@@ -352,7 +359,7 @@ def base_side_clearance(s: Script) -> None:
               operation="cut", targets=["base_plate"])
 
 
-def zone_wall(s: Script, blind: tuple = ()) -> None:
+def zone_wall(s: Script, blind: tuple = (), pilots: bool = True) -> None:
     """`zone_wall`: the wall between the sensor zone (low) and the electronics zone (high):
     - a ledge behind the lip, between the intake slots and the LED slot; its front face carries
       the TPU `zone_seal` against the lip;
@@ -363,7 +370,8 @@ def zone_wall(s: Script, blind: tuple = ()) -> None:
     collars): laps all round. It sits on the standoffs' spigots and the board's screws clamp it
     there (N5); the front bosses pass its notches when the shell is lowered (I1).
     `blind` names the holes with no standoff under them (the mini's H2, over its SEN66): the board's
-    screw goes into a blind pilot in the pad and the zone wall (no spigot seat, no hole through)."""
+    screw goes into a blind pilot in the pad and the zone wall (no spigot seat, no hole through).
+    `pilots` False (the fastener-free variant): no blind pilot (no screw)."""
     with s.sketch("Zone wall profile", "YZ", offset="-inner_x + clr_remove") as sk:
         sk.polyline([("wall + seal_t", "ledge_z0"), (yb("ledge_z0"), "ledge_z0"), (yb("zw_z0"), "zw_z0"),
                      ("D - wall - clr_remove", "zw_z0"), ("D - wall - clr_remove", "zw_z1"), (yf("zw_z1"), "zw_z1"),
@@ -382,6 +390,8 @@ def zone_wall(s: Script, blind: tuple = ()) -> None:
         s.cylinder(f"Zone wall pad {name}", [x, y, "zw_z1 - 0.5"], "standoff_d", "board_z0 - zw_z1 + 0.5",
                    operation="join", targets=["zone_wall"])
         if name in blind:
+            if not pilots:
+                continue
             s.cylinder(f"Zone wall pilot {name}", [x, y, "board_z0 - zw_pilot_depth"], "pilot_d", "zw_pilot_depth + 1",
                        operation="cut", targets=["zone_wall"])
             continue

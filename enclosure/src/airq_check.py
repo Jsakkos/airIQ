@@ -33,6 +33,7 @@ import sys
 from pathlib import Path
 
 import airq
+import airq_snap
 import airq_face as F
 import board_sources as B
 import enclosure_common as C
@@ -40,10 +41,12 @@ import encbuild
 import ref_epd
 import ref_sen66
 import ref_sfa40
+import snapfit
 from sclib import ENCLOSURE
 
 REF = ENCLOSURE / "reference"
 CHECK_SC = encbuild.BUILD_DIR / "airq-check.sc"
+SNAP_CHECK_SC = encbuild.BUILD_DIR / "airq-snap-check.sc"
 REFS = ("ref_sen66", "ref_epd", "ref_fpc_adapter", "ref_sfa40", "ref_tongue", "ref_main")
 SHELL_BORNE = ("ref_epd", "ref_fpc_adapter")     # the panel and the adapter are in the shell and come down with it
 SWEEP_DZ = (1, 2, 4, 8, 16, 32)                  # the shell's raised copies (mm along +z)
@@ -1108,24 +1111,34 @@ def exclusions(names: list[str], refs: tuple = REFS, riders: tuple = SHELL_RIDER
     return out
 
 
-def check_script(save: Path = CHECK_SC, budget_s: float = 900) -> dict:
-    s = airq.build()
+def check_script(save: Path = CHECK_SC, budget_s: float = 900, variant: bool = False) -> dict:
+    """`variant`: the fastener-free airq-snap, its barbs and preloads at 0 as the squeezes (snapfit.CHECK_ZEROS)."""
+    s = airq.build(fastener_free=variant)
+    if variant and save == CHECK_SC:
+        save = SNAP_CHECK_SC
+    zeros = SQUEEZES + (snapfit.CHECK_ZEROS + snapfit.LID_ZEROS if variant else ())
     steps = []
     for pl in placements(s):
         params = {"path": str(pl["path"]), "matrix": pl["matrix"]}
         if "configuration" in pl:
             params["configuration"] = pl["configuration"]
         steps.append({"command": "component.insert_design", "params": params})
-    steps.append({"command": "parameters.change", "params": {"changes": {n: "0 mm" for n in SQUEEZES}}})
-    extra = keepouts(s) + air_probes(s) + sweeps(s) + ffc_body(s)
+    steps.append({"command": "parameters.change", "params": {"changes": {n: "0 mm" for n in zeros}}})
+    sw = snapfit.variant_sweeps(sweeps(s)) if variant else sweeps(s)
+    extra = keepouts(s) + air_probes(s) + sw + ffc_body(s)
     steps += extra
     names = check_bodies(s)
+    if variant:
+        names = [n for n in names if not n.startswith(snapfit.BOSS_SWEEPS)]
     mark = {"interference": len(steps)}
-    steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": exclusions(names)}})
+    steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s,
+                                                                "exclude_pairs": exclusions(names) + (snapfit.key_pairs(names) if variant else [])}})
     mark["measure"] = len(steps)
     steps.append({"command": "inspect.measure", "params": {"summary": True}})
     # N1: the shell nudged each way meets the base only on its datums
     steps += nudges(s)
+    if variant:
+        steps += snapfit.barb_trims(list(NUDGES.items()))
     mark["nudge"] = len(steps)
     steps.append({"command": "inspect.interference", "params": {
         "budget_s": 120, "bodies": [*NUDGES, *NUDGE_PARTS],
@@ -1205,10 +1218,12 @@ def run_commands(commands: list[dict], stem: str, design: Path, cli: str | None 
     return res
 
 
-def run(cli: str | None = None) -> dict:
-    """Build the check design and return {inserted, interference, measure, touch} (the run's results)."""
-    sc = check_script()
-    res = run_commands(sc["commands"], "airq-check", ENCLOSURE / airq.OUTPUT, cli)
+def run(cli: str | None = None, variant: bool = False) -> dict:
+    """Build the check design and return {inserted, interference, measure, touch} (the run's results).
+    `variant`: on the fastener-free airq-snap (enclosure/airq-snap.sc)."""
+    sc = check_script(variant=variant)
+    design = ENCLOSURE / (airq_snap.OUTPUT if variant else airq.OUTPUT)
+    res = run_commands(sc["commands"], "airq-snap-check" if variant else "airq-check", design, cli)
     m = sc["mark"]
     return {"inserted": res[:6], "interference": res[m["interference"]], "measure": res[m["measure"]],
             "touch": res[m["touch"]], "nudge": res[m["nudge"]], "window": res[m["window"]], "extremes": res[m["extremes"]],
