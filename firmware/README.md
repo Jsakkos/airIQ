@@ -29,7 +29,8 @@ Override these under `substitutions:` in the device file:
 |---|---|
 | `led_count` | Number of status LEDs. The explicit segment bounds must be overridden together with it: `led_first` / `led_last` (airQ), or `led_co2_first` / `led_co2_last` / `led_pm_first` / `led_pm_last` (mini). |
 | `light_cap` | Maximum light brightness, 0 to 1 (default 0.5). |
-| `epd_model` | E-ink panel model (airQ only), default `waveshare-2.9in-v2`. For the Good Display GDEY029T94 panel use `goodisplay-gdey029t94-2.9`. |
+| `epd_model` | E-ink panel model (airQ only), default `goodisplay-gdey029t94-2.9`, the GoodDisplay GDEY029T94 the v3 main board is designed for. For a Waveshare 2.9" V2 use `waveshare-2.9in-v2`. |
+| `epd_rotation` | E-ink rotation (airQ only), default `"270"`: upright with the panel's tail on the user's left, as in the enclosure. Set `"90"` for a panel on the bench with its tail on the right. |
 | `co2_asc` | `"true"` (default) or `"false"`: first-boot default of the **CO2 auto-calibration** switch (see Calibration). |
 | `sen6x_model` / `sen6x_has_co2` | Sensor variant (default `SEN66`) and whether it measures CO₂ (default `"true"`); see the variants table. For the SEN69C use the `hcho.yaml` package instead. |
 | `co2_yellow`, `co2_orange`, `co2_red` | CO₂ colour thresholds in ppm (defaults 800 / 1000 / 1500): green below `co2_yellow`, yellow below `co2_orange`, orange below `co2_red`, red above. |
@@ -76,7 +77,7 @@ If a sensor stops delivering readings (for example a loose SEN66 cable) its valu
 
 ## Display
 
-The e-ink rotation may need to be 90 or 270 depending on how the display is mounted. During validation check on the real panel that "40000" and the ₂ µ ³ glyphs render correctly.
+The e-ink rotation follows which side the panel's tail is on: `epd_rotation: "270"` (default) with the tail on the user's left, as in the enclosure; `"90"` with it on the right (checked on the first unit, 2026-12-15). During validation check on the real panel that "40000" and the ₂ µ ³ glyphs render correctly.
 
 ## Tests and CI
 

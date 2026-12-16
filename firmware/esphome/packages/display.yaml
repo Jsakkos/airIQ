@@ -47,8 +47,9 @@ display:
     dc_pin: ${pin_epd_dc}
     reset_pin: ${pin_epd_rst}
     busy_pin: ${pin_epd_busy}
-    # The 296 px side is horizontal.
-    rotation: 90
+    # The 296 px side is horizontal. 270 for the enclosure (tail on the user's left), 90 with
+    # the tail on the right (board.yaml substitution).
+    rotation: ${epd_rotation}
     update_interval: never
     full_update_every: 6
     lambda: |-

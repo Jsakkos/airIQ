@@ -222,6 +222,12 @@ a twist about its axis swaps the edges and turns the face over.
     rule above, applied to the FFC), and a 180° twist in the FFC's free span corrects a mirrored arrival.
   - In the airQ the adapter sits behind the panel, and the tail's 180° fold into it turns the tail's face
     over (the rule above). Plan 3 routes the FFC from there to J7 and sets its length and contact sides.
+  - Bench result (first unit, 2026-12-15): panel flat with its tail into the adapter contacts up, and an
+    **opposite-side (Type B)** FFC lying flat to J7. That FFC works only with its J7 end **contacts down**.
+    Turning that end contacts up takes a twist, which mirrors the order (FPC pin 1 on J7 pin 24): the panel
+    stays blank, and with BUSY pulled up the firmware logs "Display stayed busy for 120 s". The panel
+    survived the mirrored power-up. The enclosure's FFC is same-side (Type A), so its contacts-up step in
+    `enclosure/README.md` does not apply to a Type B cable.
   - Costs: an adapter and an FFC per airQ (the mini needs neither); see "Bought separately".
   - Risks: the panel's boost gate drive (GDR) and current sense (RESE) run through the extension. **Test it
     on the prototype before ordering airQ boards beyond the prototype round** (step 3 of "Before each

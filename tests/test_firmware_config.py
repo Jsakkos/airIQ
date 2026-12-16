@@ -356,9 +356,13 @@ def test_display_model_and_refresh_cadence():
     assert d["platform"] == "epaper_spi"
     assert d["model"] == "${epd_model}"
     assert d["full_update_every"] == 6
-    assert d["rotation"] in (90, 270)
+    assert d["rotation"] == "${epd_rotation}"
     board = load_yaml(PKG / "board.yaml")
-    assert board["substitutions"]["epd_model"] == "waveshare-2.9in-v2"
+    # The v3 main board carries the GoodDisplay GDEY029T94 (hardware/src/main/epd.yaml).
+    assert board["substitutions"]["epd_model"] == "goodisplay-gdey029t94-2.9"
+    # In the airQ enclosure the panel's tail is on the user's left: 270 reads upright there.
+    # (Bench, tail on the right: 90, verified on the first unit 2026-12-15.)
+    assert board["substitutions"]["epd_rotation"] == "270"
 
 
 def test_display_globals():
