@@ -1835,24 +1835,28 @@ Files: `enclosure/airq-snap.sc`, `enclosure/airq-mini-snap.sc`, and `export/airq
 | `shell` | No bosses or insert holes. Two **front latches** (beams in the old boss pockets, a barb at the foot of each), a **rear latch** (a beam along the left of the rear wall, a barb into a dimple), and two **spring fingers** under the top wall that press the board down at H1 and H2 |
 | `base_plate` | No screw holes or counterbores. Two **catches** (a block with a ledge over an open cavity) under the front latches, a blind **dimple** in the rear wall, **pins** up from the standoffs through the board's holes. airQ: two blind **sockets** for the lid's pins (0.6 of floor left under them) |
 | `zone_wall` | Unchanged on the airQ. The mini's blind H2 pilot is gone (nothing screws into it) |
-| `hcho_lid` (airQ) | Its two screw posts become **split pins** that snap into the sockets |
+| `hcho_lid` (airQ) | Its two screw posts become **pins**: through the SFA40's holes, then a stub with four crush ribs that presses into the sockets |
 | `release_key` | New, and a tool, not part of the enclosure: a bar with two prongs that frees the front latches |
 
 **Bought parts dropped:** the 3 M2 inserts, the 3 M2 shell screws and the board, zone wall and lid
-screws (airQ 4 × M2 × 6; mini 1 × M2 × 6 and 1 × M2 × 3). **Felt feet** are optional: the front two no
-longer have screw heads to cover, so put them where you like.
+screws (airQ 4 × M2 × 6; mini 1 × M2 × 6 and 1 × M2 × 3). **Felt feet** are optional. Keep the front
+two off the release windows in the floor's front corners (where the screwed design's front feet go):
+move them inboard of the windows.
 
 ### The joints, as designed (PETG, E about 2 GPa; strains at most 2 %)
 
 | Joint | airQ | airQ mini |
 |---|---|---|
-| Spring fingers (H1, H2) on the board, at rest | 9–21 N each | 2–8 N each (the shell's hold pads hold the zone wall; H2 lies over the SEN66) |
-| Front latches | a 15° draw face pulls the shell down 0.13 more as it sets (self-locking, below the 17° friction angle); 0.55 of barb under a 1.0 ledge | the same |
-| Rear latch | holds about 41 N at rest against its 25 N share of the fingers' push; lets go at about 68 N of pull | 22 N against 7 N; lets go at about 36 N |
-| Lid pins | pull off at about 12 N | — |
-| Release key | pushes each barb 0.75 forward (its engagement + 0.2) when its bar meets the floor | the same |
+| Spring fingers (H1, H2) on the board, at rest | 9–21 N each (with a rigid top wall: see "First print") | 2–8 N each (the shell's hold pads hold the zone wall; H2 lies over the SEN66) |
+| Front latches | a 15° draw face (self-locking, below the 17° friction angle) pulls the shell down 0.11 as it sets; 0.65 of barb under a 1.0 ledge, so the catch still holds with the ledge 0.17 low (a sagging bridge) | the same |
+| Rear latch | holds about 40 N at rest against its 25 N share of the fingers' push (27 N with the shell pushed forward its 0.2 clearance); lets go at about 67 N of pull | 11 N against 7 N (7.6 shifted); lets go at about 19 N |
+| Lid pins | a press fit: four ribs, 0.1 interference each, in a blind socket | — |
+| Release key | with its bar on the floor, holds each barb's tip 0.25 in front of its ledge, on a square face, while the shell lifts 0.9 | the same |
 
-All of these are arithmetic in `snapfit.finger_specs`, `latch_specs`, `lid_specs` and `key_specs`,
+The beam arithmetic counts where each beam is loaded and where it swings furthest: a front beam's
+foot, below its barb, swings 1.65 (airQ) / 1.59 (mini) with the key home, and its window gives it 1.8;
+the rear beam's working length ends at its barb's inner end.
+All of these are arithmetic in `snapfit.defl_ratio`, `finger_specs`, `latch_specs`, `lid_specs` and `key_specs`,
 checked by `test_snapfit.py`. **None has been printed.** The check design (`airq_check.run(variant=True)`)
 runs with the preloads at 0: the parts then touch and nothing overlaps; with the preloads in, the barbs
 bear on their catches (`test_latches_engage_at_rest`). Away from the joints its results are the screwed
@@ -1861,7 +1865,7 @@ design's (`test_snap_checks_match_the_screwed_design`).
 ### Assembly: what differs from the guides above
 
 - **Skip** the inserts (airQ step 1), every screw, and the feet over the screw heads.
-- **Lid (airQ step 4).** Push `hcho_lid` straight down until both pins click into their sockets.
+- **Lid (airQ step 4).** Push `hcho_lid` straight down until both pins are home in their sockets (a press fit).
 - **Main board.** Lay it on the pins (they pass through H1 and H2, and the zone wall's holes): nothing
   holds it yet. The shell's fingers will.
 - **Close.** As before (airQ: the FFC first, the shell held 12 mm over the base), then press the shell
@@ -1879,12 +1883,25 @@ design's (`test_snap_checks_match_the_screwed_design`).
 
 ### First print: what to look at
 
-- Whether the front latches click and hold, and whether the key frees them. The key's reach and the
-  barb's engagement are 0.2 apart: if the key does not free them, raise `key_push` (the
-  prongs reach further), rather than making the barbs smaller.
-- The rear latch's pull: if it is too stiff, lower `rear_preload` (0.6) before thinning the beam.
-- The board held still under the fingers, and the mini's H2 finger not pressing the zone wall onto the SEN66.
-- The lid pins' legs (1.0 thick, slot 0.8): the thinnest printed spring.
+None of this has been printed. The arithmetic assumes rigid roots and walls; these are the places
+where that is an estimate:
+
+- **Front latches.** Whether they click and hold, and whether the key frees them and the shell lifts
+  off with the key held in. If the ledge's underside (a 3 mm bridge over the cavity) sags more than
+  0.17, the barbs will not get under it: shave the bridge or lower `latch_preload`. If the shell has
+  play at the front, raise `latch_preload` (it is the take-up).
+- **Release key.** If it does not free the barbs, raise `key_clear` (0.25), but the beam's foot then
+  swings further: keep `test_front_latch_foot_has_room_to_swing` passing.
+- **Rear latch.** Its root is the 1.8 side wall, not a rigid one, so its hold and release pull are
+  estimates. If the pull is too stiff, lower `rear_preload` (0.6) before thinning the beam; if the rear
+  lifts, raise it (the barb has 1.0 of way).
+- **Spring fingers (airQ).** H1's finger roots mid-span on the 1.8 top wall, whose rear edge is free:
+  the wall may bow up 0.3–0.5 and the finger press less than its 8 N. Look for a lift at the top's rear
+  edge and a loose board corner at H1.
+- **Lid pins.** If the press fit is too tight or too loose, change `lid_crush` (0.1).
+- **Print orientation.** In the shell's print orientation (face down, turned 120°) the front beams, the
+  rear beam's front face and the finger posts lean about 30° from the bed: check their surfaces, they
+  are the springs.
 
 ## Sources
 

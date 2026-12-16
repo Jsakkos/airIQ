@@ -102,6 +102,46 @@ def test_latch_strains_under_2_percent(name):
         assert snapfit.strain(l["t"], l["delta_max"], l["L"]) <= snapfit.STRAIN_MAX, side
 
 
+def test_deflection_along_a_cantilever():
+    """Deflection at x from the root, per unit deflection at the load point a: the cubic up to a, then
+    straight on the slope at a (a free end past its load swings further)."""
+    assert snapfit.defl_ratio(10.0, 10.0) == pytest.approx(1.0)
+    assert snapfit.defl_ratio(5.0, 10.0) == pytest.approx(25 * 25 / 2000)
+    assert snapfit.defl_ratio(12.0, 10.0) == pytest.approx(1.3)
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_front_latch_foot_has_room_to_swing(name):
+    """Review C1: the beam's foot, below the barb, swings further than the barb. At snap-in (the barb's
+    tip passing the catch) and with the key home, the foot stays 0.1 short of the window's front wall,
+    and the beam's strain at its root stays within 2 %."""
+    f = snapfit.latch_specs(SNAP[name].v)["front"]
+    assert f["foot_snap"] <= f["room"] - 0.1
+    assert f["foot_home"] <= f["room"] - 0.1
+    assert f["strain_snap"] <= snapfit.STRAIN_MAX
+    assert f["strain_home"] <= snapfit.STRAIN_MAX
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_key_holds_the_barb_clear_while_the_shell_lifts(name):
+    """Review C2: with the key home, the barb's tip (its top corner, after the beam's slope) stands
+    0.15 in front of the ledge's front edge, and the prong's square face holds it there while the shell
+    rises until the tip's top has passed the ledge's underside, with 0.3 to spare."""
+    v = SNAP[name].v
+    k = snapfit.key_specs(v)
+    assert k["tip_top_y"] <= v("latch_yw") - 0.15
+    assert k["hold_rise"] >= k["escape_rise"] + 0.3
+
+
+@pytest.mark.parametrize("name", SNAP)
+def test_front_catch_vertical_window(name):
+    """Review I3: the catch holds over a vertical error of the ledge: down (a sagging bridge) by its
+    engagement x tan(draw), up by its take-up before the shell has play."""
+    f = snapfit.latch_specs(SNAP[name].v)["front"]
+    assert f["engage"] * f["draw_tan"] >= 0.15
+    assert f["takeup"] >= 0.1
+
+
 @pytest.mark.parametrize("name", SNAP)
 def test_front_catch_draws_the_shell_down(name):
     """The draw face self-locks (inside the friction angle), keeps the beam deflected at rest so the
@@ -121,7 +161,7 @@ def test_front_latch_inside_the_boss_pocket(name):
     f = snapfit.latch_specs(v)["front"]
     assert f["x0"] >= v("bp_x0 + iwall") + v("clr_remove") - 1e-9
     assert f["x1"] <= v("inner_x") - 0.5
-    assert f["y0"] >= v("wall - clr_remove") + 0.1             # the beam's front at its deepest swing, behind the lip's recess
+    assert f["y0"] >= v("wall - clr_remove") + 0.05 - 1e-9     # the window's front wall, behind the lip's recess (the foot's swing: test_front_latch_foot_has_room_to_swing)
     assert f["y1"] <= v("bp_y1 - iwall") + 1e-9                  # the recess behind the barb, inside the pocket's back wall
     assert f["zb"] >= 0
 
@@ -144,6 +184,9 @@ def test_rear_detent_holds_its_share(name):
     r = snapfit.latch_specs(SNAP[name].v)["rear"]
     assert r["share_n"] > 0
     assert r["hold_n"] >= 1.5 * r["share_n"]
+    assert r["hold_shifted_n"] >= r["share_n"]                          # the shell pushed forward its clr_remove
+    assert r["L"] == pytest.approx(r["beam_l"] - r["barb_w"])          # review I1: the barb's inner end bends least
+    assert r["dimple_gap"] >= 0.2                                       # the dimple's outline does not cross itself
     assert r["release_n"] <= 80                                         # a firm pull by hand, not a tool
     assert r["return_deg"] + snapfit.FRICTION_DEG < 90                # it releases when pulled
 
@@ -158,18 +201,19 @@ def test_latch_features_are_built(name):
 
 # --- hcho_lid detents and the release key (Task 4) -------------------------------------------
 
-def test_lid_legs_strain_and_socket_floor():
-    """airQ: the lid's split pins snap into blind sockets: the floor stays closed under them (>= 0.6),
-    the legs bend <= 2 %, and the lid pulls off by hand (a 45 deg return face)."""
+def test_lid_pins_press_into_blind_sockets():
+    """airQ (review I2): the lid's pins press into blind sockets on crush ribs (no spring legs): the
+    floor stays closed under them (>= 0.6), the ribs pass the SFA40's hole freely and crush 0.05-0.15
+    into the socket, the stub clears it."""
     v = SNAP["airq"].v
     d = snapfit.lid_specs(v)
     assert d["socket_floor"] >= 0.6
-    assert snapfit.strain(d["t"], d["delta"], d["L"]) <= snapfit.STRAIN_MAX
-    assert d["delta"] >= 0.2                                          # the barbs hook past the bore
-    assert 3 <= d["pull_n"] <= 40
+    assert d["rib_d"] <= v("sfa_hole_d") - 2 * v("clr_align") + 1e-9
+    assert 0.05 <= d["crush"] <= 0.15
+    assert d["stub_clear"] >= v("clr_align") - 1e-9
     assert v("lid_pin_d") == pytest.approx(v("sfa_hole_d") - 2 * v("clr_align"))
     names = set(feature_names(SNAP["airq"]))
-    assert {"Lid pin 1", "Lid pin 4", "Lid socket 1", "Lid socket 4", "Lid pin 1 slot"} <= names
+    assert {"Lid pin 1", "Lid pin 4", "Lid pin 1 stub", "Lid pin 1 rib 4", "Lid socket 1", "Lid socket 4"} <= names
     assert not {"Lid pin 2", "Lid pin 3"} & names                     # the other two holes keep the base's pins
 
 

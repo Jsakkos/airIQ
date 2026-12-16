@@ -1116,7 +1116,7 @@ def check_script(save: Path = CHECK_SC, budget_s: float = 900, variant: bool = F
     s = airq.build(fastener_free=variant)
     if variant and save == CHECK_SC:
         save = SNAP_CHECK_SC
-    zeros = SQUEEZES + (snapfit.CHECK_ZEROS if variant else ())
+    zeros = SQUEEZES + (snapfit.CHECK_ZEROS + snapfit.LID_ZEROS if variant else ())
     steps = []
     for pl in placements(s):
         params = {"path": str(pl["path"]), "matrix": pl["matrix"]}

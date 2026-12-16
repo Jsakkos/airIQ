@@ -252,7 +252,7 @@ def build(fastener_free: bool = False) -> Script:
 # wall onto the module. The rear latch (snapfit.RearLatch: L, t, h) holds its share of their push at rest;
 # its length stops 2 short of the USB-C plug's way
 SNAP_FINGERS = {"H1": S.Finger(+1, 6.0, 1.6, 11.1, 2, 8), "H2": S.Finger(-1, 6.0, 1.6, 11.1, 2, 8)}
-SNAP_REAR = S.RearLatch(13.0, 2.2, 8.0)
+SNAP_REAR = S.RearLatch(13.0, 1.5, 8.0)
 
 
 def snapfit_joints(s: Script) -> None:
