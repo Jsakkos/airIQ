@@ -50,8 +50,16 @@ def test_hand_snap_tabs_are_free_cantilevers():
         s.param(n, v, "smoke-test size")
     SS.shell_and_base(s, "W", "D", "H")
     SS.hand_snap(s, ("left", "right"))
+    assert s.v("snap_gap") >= s.v("clr_remove") + s.v("snap_bump")
+    cmds = {c["params"]["name"]: c["params"] for c in s.commands if "name" in c["params"]}
     for side in ("left", "right"):
         assert f"Snap tab {side}" in s.features
-        tab = next(c for c in s.commands if c["params"].get("name") == f"Snap tab {side}")
-        assert "skirt_free" in tab["params"]["height"]
+        assert "snap_arm" in cmds[f"Snap tab {side}"]["height"]
+    # the ridge's centre (the 3rd point of each 5-point outline) is snap_arm below the ledge's underside (the root)
+    root_z = s.v(cmds["Snap ledge left"]["corner"][2])
+    tips = [s.v(c["params"]["points"][2][1]) for c in s.commands
+            if c["command"] == "sketch.line" and len(c["params"]["points"]) == 5]
+    assert len(tips) == 4
+    assert all(abs((root_z - z) - s.v("snap_arm")) < 1e-9 for z in tips)
+    assert SS.hand_snap_specs(s.v)["arm"] == s.v("snap_arm")
     assert s.bodies == ["shell", "base"]

@@ -53,15 +53,15 @@ def field_area(n: int, d: float = 2.2) -> float:
 
 
 def hand_snap_specs(v) -> dict:
-    """The hand snap's numbers. Each bump sits on a skirt strip (width snap_len, free length skirt_free,
+    """The hand snap's numbers. Each bump sits on a skirt strip (width snap_len, load arm snap_arm,
     thickness wall, PETG); `v` evaluates parameter expressions (`Script.v`). strain = 1.5 t d / L^2,
     k = 3 E I / L^3 with I = b t^3 / 12, release (both sides together) = 2 k d (tan 45 + mu) / (1 - mu tan 45)
     with mu = tan(FRICTION_DEG); hold equals release (symmetric 45 degree flanks)."""
-    b, L, t, d = v("snap_len"), v("skirt_free"), v("wall"), v("snap_bump")
+    b, L, t, d = v("snap_len"), v("snap_arm"), v("wall"), v("snap_bump")
     k = 3.0 * snapfit.E_PETG * (b * t ** 3 / 12.0) / L ** 3
     mu = math.tan(math.radians(snapfit.FRICTION_DEG))
     release = 2.0 * k * d * (1.0 + mu) / (1.0 - mu)
-    return {"strain": 1.5 * t * d / L ** 2, "k_n_per_mm": k, "hold_n": release, "release_n": release}
+    return {"arm": L, "strain": 1.5 * t * d / L ** 2, "k_n_per_mm": k, "hold_n": release, "release_n": release}
 
 
 def divider_ok(v) -> bool:
@@ -82,7 +82,8 @@ def form_params(s: Script) -> None:
     p("rim_h", 4.0, "shape study: the base's upstanding rim, inside the skirt")
     p("snap_len", 10.0, "shape study: hand snap ridge length (the skirt strip's width)")
     p("snap_bump", 0.25, "shape study: hand snap interference with the rim (the strip's deflection)")
-    p("skirt_free", 10.0, "shape study: hand snap skirt strip's free length")
+    p("skirt_free", 10.0, "shape study: hand snap tab's free length above the ridge")
+    p("snap_arm", "skirt_free", "shape study: hand snap load arm, from the tab's root to the ridge's centre (the L of hand_snap_specs; the geometry uses the same parameter)")
     p("hole_d", 2.2, "shape study: airflow hole diameter (prints as a round hole on a 0.4 nozzle)")
     p("hole_pitch", 3.5, "shape study: airflow hole pitch, hex-packed")
     p("win_h", 2.5, "shape study: light window height (the guide's thickness)")
@@ -237,7 +238,7 @@ def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
 
 def hand_snap(s: Script, sides: tuple[str, str]) -> None:
     """The hand snap on each named wall ("left", "right", "front", "rear"): a free internal tab on the shell, as
-    `hand_snap_specs` models it. The tab is `snap_len` wide, `wall` thick and `skirt_free` long, hangs down inside the
+    `hand_snap_specs` models it. The tab is `snap_len` wide, `wall` thick and `snap_arm` (skirt_free) from its root to the ridge's centre, hangs down inside the
     skirt with an air gap `snap_gap` (clr_remove + snap_bump, room for its deflection) to the outer wall, and is
     rooted on a ledge on the wall's inside, so the outer face stays clean. Its 45/45 ridge, `clr_snap + snap_bump`
     high, centred at the rim's mid height, engages a groove (`snap_bump` deep) in a pad on the base: the rim is
@@ -248,8 +249,8 @@ def hand_snap(s: Script, sides: tuple[str, str]) -> None:
     o_tab = "wall + snap_gap"                            # the tab's outer face, measured inward from the wall's outside
     o_ti = "2 * wall + snap_gap"                         # the tab's inner face
     o_pad = f"({o_ti}) + clr_snap"                       # the pad's face
-    z_bot = f"({zc}) - {h} - 0.5"                        # the tab's free end
-    z_top = f"({z_bot}) + skirt_free"
+    z_bot = f"({zc}) - {h}"                              # the tab's free end: the ridge's lower foot
+    z_top = f"({zc}) + snap_arm"                         # the tab's root, snap_arm above the ridge's centre
     wid = "snap_len + 2 * clr_remove"                    # notch and pad width
     for side in sides:
         if side in ("left", "right"):
@@ -270,7 +271,7 @@ def hand_snap(s: Script, sides: tuple[str, str]) -> None:
 
         # the tab and its ledge, joined to the shell wall
         prism(f"Snap ledge {side}", f"wall - {e}", o_ti, "snap_len", z_top, f"({z_top}) + wall", "join", "shell")
-        prism(f"Snap tab {side}", o_tab, o_ti, "snap_len", z_bot, None, "join", "shell", z_len="skirt_free")
+        prism(f"Snap tab {side}", o_tab, o_ti, "snap_len", z_bot, None, "join", "shell", z_len=f"snap_arm + {h}")
         # the ridge on the tab's inner face
         off = f"-(({mid}) - snap_len / 2)" if plane is _XZ else f"({mid}) - snap_len / 2"
         ridge = [(pos(f"({o_ti}) - {e}"), f"({zc}) - {h}"), (pos(o_ti), f"({zc}) - {h}"), (pos(f"({o_ti}) + {h}"), zc),
