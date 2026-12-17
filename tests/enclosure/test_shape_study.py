@@ -38,7 +38,20 @@ def test_geometry_helpers_emit_named_features():
     n_holes = SS.hole_field(s, "intake", "left", "10", "40", "10", "20", "shell")
     assert n_holes == len(SS.hex_grid(30.0, 10.0))
     SS.clear_window(s, "co2", "fx", "fz", "win_len", "win_h", "wall + 1", vertical=False)
+    SS.hand_snap(s, ("left", "right"))
     assert s.bodies == ["shell", "base", "window_co2"]
     names = [c["params"]["name"] for c in s.commands if "name" in c["params"] and c["command"] != "parameters.add"]
     assert len(names) == len(set(names))
     assert s.to_dict()["commands"]
+
+def test_hand_snap_tabs_are_free_cantilevers():
+    s = _s()
+    for n, v in (("W", 60), ("D", 40), ("H", 40)):
+        s.param(n, v, "smoke-test size")
+    SS.shell_and_base(s, "W", "D", "H")
+    SS.hand_snap(s, ("left", "right"))
+    for side in ("left", "right"):
+        assert f"Snap tab {side}" in s.features
+        tab = next(c for c in s.commands if c["params"].get("name") == f"Snap tab {side}")
+        assert "skirt_free" in tab["params"]["height"]
+    assert s.bodies == ["shell", "base"]

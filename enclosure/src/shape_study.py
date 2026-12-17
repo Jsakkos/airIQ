@@ -236,35 +236,68 @@ def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
 
 
 def hand_snap(s: Script, sides: tuple[str, str]) -> None:
-    """A 45/45 ridge `snap_len` long on each named skirt wall's inner face ("left", "right", "front", "rear"),
-    centred on the wall, at the rim's mid height, and the matching groove in the base rim. The ridge is
-    `clr_snap + snap_bump` high, so it overlaps the rim's face by `snap_bump` (the strip's deflection, as
-    `hand_snap_specs`); the groove is `snap_bump` deep with the same flanks."""
+    """The hand snap on each named wall ("left", "right", "front", "rear"): a free internal tab on the shell, as
+    `hand_snap_specs` models it. The tab is `snap_len` wide, `wall` thick and `skirt_free` long, hangs down inside the
+    skirt with an air gap `snap_gap` (clr_remove + snap_bump, room for its deflection) to the outer wall, and is
+    rooted on a ledge on the wall's inside, so the outer face stays clean. Its 45/45 ridge, `clr_snap + snap_bump`
+    high, centred at the rim's mid height, engages a groove (`snap_bump` deep) in a pad on the base: the rim is
+    notched where the tab passes and the pad stands in the notch, its face `clr_snap` from the ridge's root."""
+    _ensure(s, "snap_gap", "clr_remove + snap_bump", "shape study: air gap between a snap tab and the outer wall (clr_remove, plus the tab's deflection)")
     zc = "wall + rim_h / 2"
-    b, h = "snap_bump", "(clr_snap + snap_bump)"
-    e = "0.3"                                           # the ridge's root, sunk into the wall
+    b, h, e = "snap_bump", "(clr_snap + snap_bump)", "0.3"
+    o_tab = "wall + snap_gap"                            # the tab's outer face, measured inward from the wall's outside
+    o_ti = "2 * wall + snap_gap"                         # the tab's inner face
+    o_pad = f"({o_ti}) + clr_snap"                       # the pad's face
+    z_bot = f"({zc}) - {h} - 0.5"                        # the tab's free end
+    z_top = f"({z_bot}) + skirt_free"
+    wid = "snap_len + 2 * clr_remove"                    # notch and pad width
     for side in sides:
         if side in ("left", "right"):
-            plane, mid = _XZ, "case_d / 2"
-            inner, rim = ("wall", "wall + clr_snap") if side == "left" else ("case_w - wall", "case_w - wall - clr_snap")
+            plane, mid, c0 = _XZ, "case_d / 2", "0" if side == "left" else "case_w"
         elif side in ("front", "rear"):
-            plane, mid = _YZ, "case_w / 2"
-            inner, rim = ("wall", "wall + clr_snap") if side == "front" else ("case_d - wall", "case_d - wall - clr_snap")
+            plane, mid, c0 = _YZ, "case_w / 2", "0" if side == "front" else "case_d"
         else:
             raise ValueError(f"unknown side {side!r}")
-        sg = 1 if side in ("left", "front") else -1      # +1: the wall is at the low end, the ridge points +
+        sg = 1 if side in ("left", "front") else -1
+        along = "x" if side in ("front", "rear") else "y"
+
+        def pos(o):
+            return f"({c0}) + ({sg}) * ({o})"
+
+        def prism(name, o0, o1, a_len, z0, z1, op, target, z_len=None):
+            corner, size = _tab_box(along, c0, sg, mid, o0, o1, a_len, z0, z_len or f"({z1}) - ({z0})")
+            s.box(name, corner, size, operation=op, targets=[target])
+
+        # the tab and its ledge, joined to the shell wall
+        prism(f"Snap ledge {side}", f"wall - {e}", o_ti, "snap_len", z_top, f"({z_top}) + wall", "join", "shell")
+        prism(f"Snap tab {side}", o_tab, o_ti, "snap_len", z_bot, None, "join", "shell", z_len="skirt_free")
+        # the ridge on the tab's inner face
         off = f"-(({mid}) - snap_len / 2)" if plane is _XZ else f"({mid}) - snap_len / 2"
-        for what, face, depth, target, tag in (("ridge", inner, h, "shell", "Snap ridge"), ("groove", rim, b, "base", "Snap groove")):
-            pts = [(f"({face}) - {sg} * {e}", f"({zc}) - {depth}"),
-                   (face, f"({zc}) - {depth}"),
-                   (f"({face}) + {sg} * {depth}", zc),
-                   (face, f"({zc}) + {depth}"),
-                   (f"({face}) - {sg} * {e}", f"({zc}) + {depth}")]
-            name = f"{tag} {side}"
-            with s.sketch(f"{name} outline", plane, offset=off) as sk:
-                sk.polyline(pts)
-            s.extrude(name, f"{name} outline", "snap_len", operation="join" if what == "ridge" else "cut",
-                      targets=[target], direction="positive" if plane is _YZ else "negative")
+        ridge = [(pos(f"({o_ti}) - {e}"), f"({zc}) - {h}"), (pos(o_ti), f"({zc}) - {h}"), (pos(f"({o_ti}) + {h}"), zc),
+                 (pos(o_ti), f"({zc}) + {h}"), (pos(f"({o_ti}) - {e}"), f"({zc}) + {h}")]
+        sdir = "positive" if plane is _YZ else "negative"
+        with s.sketch(f"Snap ridge {side} outline", plane, offset=off) as sk:
+            sk.polyline(ridge)
+        s.extrude(f"Snap ridge {side}", f"Snap ridge {side} outline", "snap_len", operation="join", targets=["shell"], direction=sdir)
+        # the base: notch the rim where the tab passes, stand the pad in it, cut the groove
+        prism(f"Snap notch {side}", "wall", f"2 * wall + clr_snap + 0.1", wid, "wall", "wall + rim_h + 1", "cut", "base")
+        prism(f"Snap pad {side}", o_pad, f"({o_pad}) + wall", wid, "wall - 0.3", "wall + rim_h", "join", "base")
+        groove = [(pos(f"({o_pad}) - {e}"), f"({zc}) - {b}"), (pos(o_pad), f"({zc}) - {b}"), (pos(f"({o_pad}) + {b}"), zc),
+                  (pos(o_pad), f"({zc}) + {b}"), (pos(f"({o_pad}) - {e}"), f"({zc}) + {b}")]
+        with s.sketch(f"Snap groove {side} outline", plane, offset=off) as sk:
+            sk.polyline(groove)
+        s.extrude(f"Snap groove {side}", f"Snap groove {side} outline", "snap_len", operation="cut", targets=["base"], direction=sdir)
+
+
+def _tab_box(along, c0, sg, mid, o0, o1, a_len, z0, z_len):
+    """(corner, size) of a box between inward offsets o0..o1 from the wall's outside at `c0` (direction sg), centred
+    on `mid` along the wall, from z0 up by z_len."""
+    lo = f"({c0}) + ({o0})" if sg == 1 else f"({c0}) - ({o1})"
+    al = f"({mid}) - ({a_len}) / 2"
+    thick = f"({o1}) - ({o0})"
+    if along == "y":
+        return [lo, al, z0], [thick, a_len, z_len]
+    return [al, lo, z0], [a_len, thick, z_len]
 
 
 def usb_opening(s: Script, x, z) -> None:
