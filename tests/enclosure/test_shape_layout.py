@@ -362,3 +362,12 @@ def test_b_blocks_as_planned():
     got = sorted((k, f, len(_rows(q)), len(_rows(q)[0])) for k, f, q in MB._field_pieces(s))
     assert got == sorted([("intake", "front", 8, 4), ("intake", "front", 6, 3), ("outlet", "left", 6, 6),
                           ("outlet", "left", 3, 3), ("outlet", "rear", 6, 7)])
+
+
+def test_a_blocks_as_planned():
+    """Task 5b (controller ruling): A's intake 5 x 10 on the left wall, its outlet 7 x 7 on the rear and 7 x 10 on the
+    right wall (rows x long-row holes), as the README's table gives them."""
+    import airq_mini_a as MA
+    s = MA.build()
+    got = sorted((k, f, len(_rows(q)), len(_rows(q)[0])) for k, f, q in MA._field_pieces(s))
+    assert got == sorted([("intake", "left", 5, 10), ("outlet", "rear", 7, 7), ("outlet", "right", 7, 10)])

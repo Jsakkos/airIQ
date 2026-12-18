@@ -123,12 +123,6 @@ INTAKE_SHADE_DEPTH = 3.0     # Task 5b ruling: what stands within this behind th
 INTAKE_SHADE_MAX = 0.5       # the tongue stands 2.5 behind the wall in the intake's passage (its HDC3022 in the intake air)
 
 
-def _box(name):
-    c = CMDS[name]
-    x, y, z = (V(e) for e in c["corner"])
-    return x, y, z, x + V(c["length"]), y + V(c["width"]), z + V(c["height"])
-
-
 def _intake_holes():
     return [(V(c["params"]["base"][1]), V(c["params"]["base"][2]), c["params"]) for c in S.commands
             if c["command"] == "solid.cylinder" and c["params"]["name"].startswith("Intake ") and " hole " in c["params"]["name"]]

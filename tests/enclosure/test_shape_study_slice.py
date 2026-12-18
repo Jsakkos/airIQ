@@ -2,7 +2,8 @@
 
 The committed projects (`enclosure/print/airq-mini-*.p1s.gcode.3mf`, no Bambu Studio needed): the windows on
 extruder 2, plate 1 on filaments 1 and 2 and plate 2 on 1, the changed settings listed, the flush into the clear.
-Then both models sliced afresh into a temporary folder (skipped without Bambu Studio), the same checks on each:
+Then both models sliced afresh into a temporary folder (skipped without Bambu Studio, or with a version other than
+slice_shape_study.STUDIO_VERSION), the same checks on each:
 two plates with G-code, the shell plate on filaments 1 and 2 (shell and windows), the base plate on filament 1
 only, and the changed settings listed in different_settings_to_system.
 """
@@ -24,7 +25,11 @@ def projects(tmp_path_factory):
     studio = S.studio_path()
     if not studio or not S.SYSTEM.exists():
         pytest.skip("Bambu Studio or its system presets not found (install it or set BAMBU_STUDIO)")
-    out = tmp_path_factory.mktemp("sliced")
+    found = S.studio_version(studio)
+    if found != S.STUDIO_VERSION:
+        pytest.skip(f"Bambu Studio {found or '(version unreadable)'} at {studio}: the fresh slice is checked only on "
+                    f"{S.STUDIO_VERSION}, the version slice_shape_study.py works round")
+    out =tmp_path_factory.mktemp("sliced")
     presets = S.write_presets(out / "presets")              # not over the committed presets
     found = {}
     for m in S.MODELS:

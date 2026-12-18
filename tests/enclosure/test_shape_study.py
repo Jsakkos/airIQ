@@ -128,3 +128,22 @@ def test_flexure_specs_follow_the_beam_width():
     assert sp["k_n_per_mm"] == pytest.approx(k)
     assert sp["push_n"] == pytest.approx(k * (s.v("flex_gap") + 0.2) + 1.6)
     assert sp["over"] == pytest.approx(0.34 - s.v("flex_gap") - 0.2)
+
+
+def _stub_of(mod, drop=(), **over):
+    """A stand-in for a model module: its attributes, less `drop`, with `over` replacing some."""
+    import types
+    attrs = {k: v for k, v in vars(mod).items() if not k.startswith("__") and k not in drop}
+    return types.SimpleNamespace(**{**attrs, **over})
+
+
+def test_contract_faults_name_what_a_model_misses():
+    """Final review: shape_study_check.contract_faults must report a broken model, not only pass a whole one."""
+    import airq_mini_a as MA
+    import shape_study_check as C
+    assert C.contract_faults(_stub_of(MA)) == []
+    assert C.contract_faults(_stub_of(MA, drop=("REFS",))) == ["missing REFS"]
+    short = _stub_of(MA, opening_probes=lambda s: [o[:3] for o in MA.opening_probes(s)])
+    assert C.contract_faults(short) == ["opening_probes: (probe, kind, expected or None, depth) tuples"]
+    no_intake = _stub_of(MA, opening_probes=lambda s: [o for o in MA.opening_probes(s) if o[1] != "intake"])
+    assert C.contract_faults(no_intake) == ["opening_probes lack kind intake"]
