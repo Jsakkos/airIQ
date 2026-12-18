@@ -1,9 +1,11 @@
 """Sliced Bambu Studio projects for the shape-study models (airq-mini-a, airq-mini-b) on a P1S.
 
-One project per model, two plates:
+One project per model, two plates, on the textured PEI plate (airq-mini-{a,b}.p1s.gcode.3mf):
   plate 1  the shell, front face down, with window_co2 and window_pm as parts of the same object
            (shell = filament 1, avocado PETG Matte; windows = filament 2, clear PETG Translucent)
   plate 2  the base, floor down (filament 1)
+And one project with all four objects on one plate, on the smooth PEI plate (airq-mini-ab.p1s-smooth.gcode.3mf):
+the same objects, blockers and settings, A's parts in the left column and B's in the right, one prime tower.
 
 The script writes the process and filament presets (flattened from Bambu Studio's system presets,
 with the few keys this print changes), builds each project 3MF from the committed exports, slices it
@@ -12,8 +14,8 @@ empty, and Bambu Studio then reopens the file at the parent presets' defaults, s
 change the presets make (found on the light-guide slice, on the unmerged branch claude/light-guide-tuning-459fda).
 Written for Bambu Studio STUDIO_VERSION: the two stages and the patch work round that version's CLI.
 
-    python enclosure/print/slice_shape_study.py            # both models
-    python enclosure/print/slice_shape_study.py a          # one
+    python enclosure/print/slice_shape_study.py            # both models and the one-plate project
+    python enclosure/print/slice_shape_study.py a          # one (a, b or ab)
 
 Needs Bambu Studio (BAMBU_STUDIO, or its default install path) and its system presets
 (%APPDATA%/BambuStudio/system/BBL, written on its first start).
@@ -34,6 +36,8 @@ ENC = HERE.parent
 EXPORT = ENC / "export"
 BUILD = ENC / ".build" / "print"
 MODELS = ("a", "b")
+COMBINED = "ab"                          # the one-plate project with both models
+JOBS = (*MODELS, COMBINED)
 
 DEFAULT_STUDIO = Path(r"C:\Program Files\Bambu Studio\bambu-studio.exe")
 STUDIO_VERSION = "02.06.00.51"           # the Bambu Studio (exe file version) the committed projects were sliced with
@@ -41,6 +45,7 @@ SYSTEM = Path(os.environ.get("APPDATA", "")) / "BambuStudio" / "system" / "BBL"
 
 MACHINE_JSON = HERE / "p1s_0.4.machine.json"
 PROCESS_JSON = HERE / "shape_study.process.json"
+PROCESS_SMOOTH_JSON = HERE / "shape_study_smooth.process.json"
 AVOCADO_JSON = HERE / "avocado_petg_matte.filament.json"
 CLEAR_JSON = HERE / "clear_petg.filament.json"
 
@@ -49,6 +54,7 @@ AVOCADO_PARENT = "Bambu PETG Basic @BBL X1C"
 CLEAR_PARENT = "Bambu PETG Translucent @BBL X1C"
 
 PROCESS_NAME = "airQ shape study @P1S"
+PROCESS_SMOOTH_NAME = "airQ shape study smooth PEI @P1S"
 AVOCADO_NAME = "Bambu PETG Matte (avocado)"
 CLEAR_NAME = "Bambu PETG Translucent (clear)"
 AVOCADO_COLOUR = "#A3B18A"
@@ -68,6 +74,10 @@ PROCESS_CHANGES = {
     "support_filament": "1",              # supports in avocado: never the clear (the default picks
     "support_interface_filament": "1",    # whichever is loaded, and so put clear under the shell)
 }
+# The one-plate project's: the same, on the smooth PEI plate ("Smooth PEI Plate / High Temp Plate" in Bambu Studio,
+# "High Temp Plate" in the config). The bed temperatures are the filaments' own for that plate (hot_plate_temp and
+# hot_plate_temp_initial_layer, 70 °C in both PETG parents), so the filament presets don't change.
+PROCESS_SMOOTH_CHANGES = {**PROCESS_CHANGES, "curr_bed_type": "High Temp Plate"}
 AVOCADO_CHANGES: dict = {}               # Bambu PETG Basic's settings, renamed for the Matte spool
 CLEAR_CHANGES: dict = {}
 
@@ -163,9 +173,11 @@ def changed_keys(kind: str, preset: dict) -> list[str]:
 
 
 def write_presets(out_dir: Path = HERE) -> dict:
-    """The three presets, written to out_dir (by default the committed ones next to this script); returns
-    them with their paths ("paths": machine, process, filament 1, filament 2)."""
+    """The four presets, written to out_dir (by default the committed ones next to this script); returns
+    them with their paths ("paths": machine, process, filament 1, filament 2). "smooth" is the same set with
+    the smooth-PEI process in place of the textured one."""
     process = user_preset("process", PROCESS_PARENT, PROCESS_NAME, PROCESS_CHANGES)
+    smooth = user_preset("process", PROCESS_PARENT, PROCESS_SMOOTH_NAME, PROCESS_SMOOTH_CHANGES)
     avocado = user_preset("filament", AVOCADO_PARENT, AVOCADO_NAME, AVOCADO_CHANGES,
                           {"default_filament_colour": [AVOCADO_COLOUR]})
     clear = user_preset("filament", CLEAR_PARENT, CLEAR_NAME, CLEAR_CHANGES,
@@ -173,9 +185,12 @@ def write_presets(out_dir: Path = HERE) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = [out_dir / p.name for p in (PROCESS_JSON, AVOCADO_JSON, CLEAR_JSON)]
-    for path, d in zip(paths, (process, avocado, clear)):
+    smooth_path = out_dir / PROCESS_SMOOTH_JSON.name
+    for path, d in (*zip(paths, (process, avocado, clear)), (smooth_path, smooth)):
         path.write_text(json.dumps(d, indent=4) + "\n", encoding="utf-8", newline="\n")
-    return {"process": process, "avocado": avocado, "clear": clear, "paths": [MACHINE_JSON, *paths]}
+    out = {"process": process, "avocado": avocado, "clear": clear, "paths": [MACHINE_JSON, *paths]}
+    out["smooth"] = {**out, "process": smooth, "paths": [MACHINE_JSON, smooth_path, *paths[1:]]}
+    return out
 
 
 # ---------------------------------------------------------------- project 3MF
@@ -184,8 +199,9 @@ def write_presets(out_dir: Path = HERE) -> dict:
 # but has no project_settings.config crashes it, and any other 3MF loads as plain meshes (its plates are
 # dropped, and a part on filament 2 crashes the slicer's filament-map step: the map stays one entry
 # long). So it is two passes. Stage 1: the plain 3MF, every part on filament 1, sliced, which gives a
-# full Bambu project. Stage 2: that project with the windows put on filament 2, the base moved to a
-# second plate, the project's filament lists made two long, then sliced again.
+# full Bambu project. Stage 2: that project with the windows put on filament 2, the objects moved to their
+# plates (per model: the base to a second plate; one-plate project: all four laid out on one), the project's
+# filament lists made two long, then sliced again.
 
 _VERT = re.compile(rb'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"')
 _MESH = re.compile(rb"<mesh>.*?</mesh>", re.S)
@@ -195,7 +211,6 @@ NS = ('xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
       'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" '
       'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"')
 WINDOWS = ("window_co2", "window_pm")
-PLATES = ("shell + windows", "base")   # plate 1, plate 2 (the base object is the one named "... base")
 
 # Flush (mm³, purged on each change; the matrix is [from][to]). Bambu Studio's colour formula gives about 350-390
 # for avocado to clear and about 170 back; the clear windows show any avocado left in the nozzle through their whole
@@ -237,21 +252,57 @@ def _zip_write(dest: Path, entries) -> None:
             z.writestr(name, data)
 
 
-def build_stage1(model: str, dest: Path, modifiers: dict | None = None) -> Path:
-    """The plain 3MF: object 'shell' (shell + both windows as parts) and object 'base', every part on
-    filament 1, in the exports' own frames. modifiers: {object key: [(name, subtype, mesh), ...]} adds
-    modifier volumes (support blockers) in that object's frame."""
-    modifiers = modifiers or {}
+def shell_name(model: str) -> str:
+    return f"airq-mini-{model} shell + windows"
+
+
+def base_name(model: str) -> str:
+    return f"airq-mini-{model} base"
+
+
+def model_objects(model: str) -> list:
+    """A model's two objects, (name, export stem, parts, modifier volumes): the shell with both windows as
+    parts and its support blockers, and the base."""
     stem = f"airq-mini-{model}"
-    objects = [("shell", f"{stem} shell + windows", ["shell", *WINDOWS]), ("base", f"{stem} base", ["base"])]
+    return [(shell_name(model), stem, ["shell", *WINDOWS], support_blockers(model)),
+            (base_name(model), stem, ["base"], [])]
+
+
+def stage1_layout(boxes: list) -> list:
+    """(dx, dy) per (lo, hi) box: side by side 20 apart from x 20, in rows (20 apart, the block centred on
+    y 128) where they don't fit across the bed, so stage 1 fits on its plate unarranged."""
+    rows, x_at = [[]], 0.0
+    for i, (lo, hi) in enumerate(boxes):
+        if rows[-1] and x_at + 20 + hi[0] - lo[0] > BED:
+            rows.append([])
+            x_at = 0.0
+        rows[-1].append((i, x_at + 20 - lo[0]))
+        x_at += hi[0] - lo[0] + 20
+    depth = [max(boxes[i][1][1] - boxes[i][0][1] for i, _ in row) for row in rows]
+    y_at = BED / 2 - (sum(depth) + 20 * (len(rows) - 1)) / 2
+    out = [None] * len(boxes)
+    for row, d in zip(rows, depth):
+        for i, dx in row:
+            lo, hi = boxes[i]
+            out[i] = (dx, y_at + d / 2 - (lo[1] + hi[1]) / 2)
+        y_at += d + 20
+    return out
+
+
+def build_stage1(objects: list, title: str, dest: Path) -> Path:
+    """The plain 3MF: the objects (model_objects' tuples; the modifiers are (name, subtype, mesh) in the
+    object's frame), every part on filament 1, in the exports' own frames, laid out by stage1_layout."""
     root, settings, files = [], [], {}
     next_id = 1
-    x_at = 0.0
-    for idx, (key, oname, parts) in enumerate(objects):
+    loaded = []
+    for oname, stem, parts, modifiers in objects:
         meshes = [(p, "normal_part", *read_mesh(EXPORT / f"{stem}-{p}.3mf")) for p in parts]
         lo = [min(m[3][i] for m in meshes) for i in range(3)]
         hi = [max(m[4][i] for m in meshes) for i in range(3)]
-        all_parts = [(n, st, mesh) for n, st, mesh, _, _ in meshes] + list(modifiers.get(key, []))
+        loaded.append((meshes, lo, hi))
+    shift = stage1_layout([(lo, hi) for _, lo, hi in loaded])
+    for idx, ((oname, _, _, modifiers), (meshes, lo, hi)) in enumerate(zip(objects, loaded)):
+        all_parts = [(n, st, mesh) for n, st, mesh, _, _ in meshes] + list(modifiers)
         sub = f"3D/Objects/object_{idx + 1}.model"
         objs, comps, psets = [], [], []
         for pname, subtype, mesh in all_parts:
@@ -265,9 +316,7 @@ def build_stage1(model: str, dest: Path, modifiers: dict | None = None) -> Path:
         files[sub] = (f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" {NS}>\n'
                       ' <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n').encode() \
             + b"".join(objs) + b" </resources>\n <build/>\n</model>\n"
-        # side by side on one plate, apart; stage 2 moves them to their plates
-        t = (x_at + 20 - lo[0], 128 - (lo[1] + hi[1]) / 2, -lo[2])
-        x_at += hi[0] - lo[0] + 20
+        t = (*shift[idx], -lo[2])                # stage 2 moves them to their plates
         root.append((oid, comps, "1 0 0 0 1 0 0 0 1 %.6f %.6f %.6f" % t, sub))
         settings.append(f'  <object id="{oid}">\n    <metadata key="name" value="{oname}"/>\n'
                         '    <metadata key="extruder" value="1"/>\n' + "\n".join(psets) + "\n  </object>")
@@ -288,7 +337,7 @@ def build_stage1(model: str, dest: Path, modifiers: dict | None = None) -> Path:
          f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" {NS}>\n'
          ' <metadata name="Application">airQ-slice_shape_study</metadata>\n'
          ' <metadata name="BambuStudio:3mfVersion">1</metadata>\n'
-         f' <metadata name="Title">{stem}</metadata>\n'
+         f' <metadata name="Title">{title}</metadata>\n'
          f' <resources>\n{res}\n </resources>\n <build p:UUID="{_uuid()}">\n{items}\n </build>\n</model>\n'),
         ("3D/_rels/3dmodel.model.rels", rel + "\n".join(
             f' <Relationship Target="/{sub}" Id="rel-{i + 1}" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
@@ -304,19 +353,90 @@ _STAGE1_DROP = re.compile(r"Metadata/(plate_.*|top_\d+\.png|pick_\d+\.png|slice_
                           r"filament_sequence\.json|_rels/model_settings\.config\.rels)$")
 
 
-def build_stage2(stage1: Path, result: dict, dest: Path) -> Path:
-    """Stage 1's project with the windows on filament 2, the shell centred on plate 1 and the base on
-    plate 2, and the project's per-filament lists two long. Gcode and thumbnails are dropped."""
+def model_plates(model: str) -> list:
+    """A model's project: plate 1 the shell, plate 2 the base, each centred on its plate."""
+    return [("shell + windows", {shell_name(model): (BED / 2, BED / 2)}),
+            ("base", {base_name(model): (BED / 2, BED / 2)})]
+
+
+# The one-plate project's layout, on the mesh boxes (stage1_bboxes): A's shell and base in the left column, B's
+# in the right, the bases in front (low y), the shells behind them, their open bottoms toward the back (+y). A shell's tree supports stand on the bed beyond its open bottom, up to SUPPORT_REACH past
+# its box; everything else prints inside its box. The prime tower stays at the process's (15, 220), back left;
+# the bed's exclude area (the P1S's 18 x 28 at the front left) is left clear in front of it.
+AB_GAP = 25.0           # between neighbouring parts' boxes, either way
+AB_FRONT = 45.0         # the bases' front edge (y); the exclude area ends at y 28
+SUPPORT_REACH = 20.0    # the trees reach 16.6 (A) and 17.6 (B) past the shell's box (the per-model slices)
+
+
+def combined_plates(bbox: dict) -> list:
+    """The one-plate project: its one plate and the four objects' bbox centres on it (layout above)."""
+    cols = [(shell_name(m), base_name(m)) for m in MODELS]
+    widths = [max(bbox[n]["width"] for n in col) for col in cols]
+    x = BED / 2 - (sum(widths) + AB_GAP * (len(cols) - 1)) / 2
+    shell_y = AB_FRONT + max(bbox[base]["depth"] for _, base in cols) + AB_GAP
+    centres = {}
+    for (shell, base), w in zip(cols, widths):
+        centres[base] = (x + w / 2, AB_FRONT + bbox[base]["depth"] / 2)
+        centres[shell] = (x + w / 2, shell_y + bbox[shell]["depth"] / 2)
+        x += w + AB_GAP
+    top = max(shell_y + bbox[shell]["depth"] for shell, _ in cols) + SUPPORT_REACH
+    assert top < BED, f"the shells' supports reach y {top:.1f}, off the bed"
+    return [("airq-mini-a + airq-mini-b", centres)]
+
+
+def _apply(t: list[float], p) -> tuple:
+    """A 3MF transform (m00 m01 m02 m10 m11 m12 m20 m21 m22 m30 m31 m32, row vectors) applied to point p."""
+    return tuple(p[0] * t[c] + p[1] * t[3 + c] + p[2] * t[6 + c] + t[9 + c] for c in range(3))
+
+
+def stage1_bboxes(z: zipfile.ZipFile) -> dict:
+    """{object name: bbox} as the CLI's result.json gives it with --arrange (x, y: the low corner; width, depth):
+    each object's parts, not its modifier volumes, placed by its components and its build item. The unarranged
+    CLI leaves the objects out of result.json."""
+    root = z.read("3D/3dmodel.model").decode()
+    ms = z.read("Metadata/model_settings.config").decode()
+    names = dict(re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]+)"/>', ms))
+    solid = set(re.findall(r'<part id="(\d+)" subtype="normal_part">', ms))
+    items = {o: [float(v) for v in t.split()] for o, t in re.findall(r'<item objectid="(\d+)"[^>]*?transform="([^"]+)"', root)}
+    meshes: dict = {}
+    out = {}
+    for oid, body in re.findall(r'<object id="(\d+)"[^>]*>\s*<components>(.*?)</components>', root, re.S):
+        pts = []
+        for path, cid, t in re.findall(r'<component p:path="([^"]+)" objectid="(\d+)"[^>]*?transform="([^"]+)"', body):
+            if cid not in solid:
+                continue
+            if path not in meshes:
+                sub = z.read(path.lstrip("/"))
+                meshes[path] = {m.group(1).decode(): m.group(2) for m in
+                                re.finditer(rb'<object id="(\d+)"[^>]*>\s*(<mesh>.*?</mesh>)', sub, re.S)}
+            tc = [float(v) for v in t.split()]
+            pts += [_apply(items[oid], _apply(tc, [float(c) for c in m.groups()]))
+                    for m in _VERT.finditer(meshes[path][cid])]
+        lo = [min(q[i] for q in pts) for i in range(3)]
+        hi = [max(q[i] for q in pts) for i in range(3)]
+        out[names[oid]] = {"x": lo[0], "y": lo[1], "width": hi[0] - lo[0], "depth": hi[1] - lo[1]}
+    return out
+
+
+def build_stage2(stage1: Path, dest: Path, plates) -> Path:
+    """Stage 1's project with the windows on filament 2, the objects moved to their plates, and the
+    project's per-filament lists two long. Gcode and thumbnails are dropped. plates: [(plate name,
+    {object name: its bbox centre on that plate})], or a function of stage 1's bboxes ({name: bbox})
+    giving that list."""
     z = zipfile.ZipFile(stage1)
     ms = z.read("Metadata/model_settings.config").decode()
     names = dict(re.findall(r'<object id="(\d+)">\s*<metadata key="name" value="([^"]+)"/>', ms))
-    bbox = {o["name"]: o["bbox"] for o in result["sliced_plates"][0]["objects"]}
+    bbox = stage1_bboxes(z)
+    if callable(plates):
+        plates = plates(bbox)
+    plate_of = {name: (p, c) for p, (_, centres) in enumerate(plates) for name, c in centres.items()}
+    assert set(plate_of) == set(names.values()), (sorted(plate_of), sorted(names.values()))
     place = {}                                   # object id -> (plate index, dx, dy)
     for oid, name in names.items():
-        plate = PLATES.index("base") if name.endswith(" base") else PLATES.index("shell + windows")
+        plate, (cx, cy) = plate_of[name]
         b = bbox[name]
-        place[oid] = (plate, plate * PLATE_PITCH + BED / 2 - (b["x"] + b["width"] / 2),
-                      BED / 2 - (b["y"] + b["depth"] / 2))
+        place[oid] = (plate, plate * PLATE_PITCH + cx - (b["x"] + b["width"] / 2), cy - (b["y"] + b["depth"] / 2))
+    shells = sum(1 for n in names.values() if n.endswith(" shell + windows"))
 
     def move(m):
         oid, attrs, t = m.group(1), m.group(2), [float(v) for v in m.group(3).split()]
@@ -333,12 +453,12 @@ def build_stage2(stage1: Path, result: dict, dest: Path) -> Path:
             data = re.sub(r'<item objectid="(\d+)"([^>]*?)transform="([^"]+)"', move, data.decode()).encode()
         elif name == "Metadata/model_settings.config":
             s = data.decode()
-            for w in WINDOWS:
+            for w in WINDOWS:                   # one of each per shell
                 s, n = re.subn(rf'(<metadata key="name" value="{w}"/>.*?<metadata key="extruder" value=")1(")',
-                               r"\g<1>2\2", s, count=1, flags=re.S)
-                assert n == 1, f"{w}: no extruder entry in stage 1's model_settings"
+                               r"\g<1>2\2", s, flags=re.S)
+                assert n == shells, f"{w}: {n} extruder entries in stage 1's model_settings, not {shells}"
             s = re.sub(r"  <plate>.*</plate>\n", "", s, flags=re.S)
-            plates = "".join(
+            plate_xml = "".join(
                 f'  <plate>\n    <metadata key="plater_id" value="{p + 1}"/>\n'
                 f'    <metadata key="plater_name" value="{plate_name}"/>\n'
                 '    <metadata key="locked" value="false"/>\n'
@@ -349,11 +469,11 @@ def build_stage2(stage1: Path, result: dict, dest: Path) -> Path:
                           '      <metadata key="instance_id" value="0"/>\n    </model_instance>\n'
                           for oid, (q, _, _) in sorted(place.items()) if q == p)
                 + '  </plate>\n'
-                for p, plate_name in enumerate(PLATES))
-            data = s.replace("  <assemble>", plates + "  <assemble>").encode()
+                for p, (plate_name, _) in enumerate(plates))
+            data = s.replace("  <assemble>", plate_xml + "  <assemble>").encode()
         elif name == "Metadata/project_settings.config":
             cfg = json.loads(data)
-            n = len(PLATES)                      # one prime tower position per plate
+            n = len(plates)                      # one prime tower position per plate
             cfg.update({
                 "filament_colour": [AVOCADO_COLOUR, CLEAR_COLOUR],
                 "filament_map": ["1", "1"], "filament_nozzle_map": ["1", "1"], "filament_volume_map": ["0", "0"],
@@ -496,25 +616,40 @@ def patch_settings(src: Path, dest: Path, presets: dict) -> list[str]:
     return lists
 
 
-def slice_model(model: str, studio: Path, presets: dict, out_dir: Path = HERE, build: Path = BUILD) -> dict:
-    """Stage 1 (every part on filament 1, arranged), stage 2 (windows on filament 2, two plates), then
-    the settings patch; the project lands in out_dir."""
-    stem = f"airq-mini-{model}"
+def slice_job(stem: str, out_name: str, objects: list, plates, studio: Path, presets: dict,
+              out_dir: Path, build: Path, arrange: bool = True) -> dict:
+    """Stage 1 (every part on filament 1, arranged by the CLI if `arrange`), stage 2 (windows on filament 2,
+    the objects on `plates`, see build_stage2), then the settings patch; the project, out_name, lands in out_dir."""
     work = build / stem
-    s1 = build_stage1(model, work / "stage1.3mf", {"shell": support_blockers(model)})
-    r1 = slice_project(s1, work / "s1", "stage1.gcode.3mf", studio, arrange=True, paths=presets["paths"])
+    s1 = build_stage1(objects, stem, work / "stage1.3mf")
+    r1 = slice_project(s1, work / "s1", "stage1.gcode.3mf", studio, arrange=arrange, paths=presets["paths"])
     if r1.get("return_code", r1["exit"]) != 0:
         return {"stage": 1, **r1}
-    s2 = build_stage2(work / "s1" / "stage1.gcode.3mf", r1, work / "stage2.3mf")
-    r2 = slice_project(s2, work / "s2", f"{stem}.p1s.gcode.3mf", studio, arrange=False, paths=presets["paths"])
+    s2 = build_stage2(work / "s1" / "stage1.gcode.3mf", work / "stage2.3mf", plates)
+    r2 = slice_project(s2, work / "s2", out_name, studio, arrange=False, paths=presets["paths"])
     if r2.get("return_code", r2["exit"]) != 0:
         return {"stage": 2, **r2}
-    final = Path(out_dir) / f"{stem}.p1s.gcode.3mf"
-    patch_settings(work / "s2" / f"{stem}.p1s.gcode.3mf", final, presets)
+    final = Path(out_dir) / out_name
+    patch_settings(work / "s2" / out_name, final, presets)
     return {"stage": "done", "out": str(final), **r2}
 
 
-def run(models=MODELS) -> int:
+def project_name(job: str) -> str:
+    return "airq-mini-ab.p1s-smooth.gcode.3mf" if job == COMBINED else f"airq-mini-{job}.p1s.gcode.3mf"
+
+
+def slice_model(model: str, studio: Path, presets: dict, out_dir: Path = HERE, build: Path = BUILD) -> dict:
+    """One model's two-plate project on the textured plate, or (model COMBINED) the one-plate project with
+    both models' objects on the smooth plate."""
+    if model == COMBINED:                    # unarranged: the CLI's arrange turns A's base 90° on the crowded plate
+        objects = [o for m in MODELS for o in model_objects(m)]
+        return slice_job("airq-mini-ab", project_name(model), objects, combined_plates, studio, presets["smooth"],
+                         out_dir, build, arrange=False)
+    return slice_job(f"airq-mini-{model}", project_name(model), model_objects(model), model_plates(model), studio,
+                     presets, out_dir, build)
+
+
+def run(models=JOBS) -> int:
     studio = studio_path()
     if not studio:
         print("Bambu Studio not found (install it or set BAMBU_STUDIO)")
@@ -536,4 +671,4 @@ def run(models=MODELS) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run(tuple(sys.argv[1:]) or MODELS))
+    sys.exit(run(tuple(sys.argv[1:]) or JOBS))

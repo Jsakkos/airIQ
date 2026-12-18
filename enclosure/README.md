@@ -1955,7 +1955,8 @@ uv run --with pyvista --with pyyaml python docs/user-guide/tools/shape_study_ren
 ### Printing
 
 Sliced, ready-to-print Bambu Studio projects for the P1S (0.4 nozzle, AMS) are in `enclosure/print/`:
-`airq-mini-a.p1s.gcode.3mf` and `airq-mini-b.p1s.gcode.3mf`. Each has two plates:
+`airq-mini-a.p1s.gcode.3mf` and `airq-mini-b.p1s.gcode.3mf`, on the textured PEI plate. Each has two plates
+(for all four parts on one smooth PEI plate, see "One plate, smooth PEI" below):
 
 - **Plate 1, the shell**, front face down, with `window_co2` and `window_pm` as parts of the same object,
   printed in place in their openings: shell on filament 1 (avocado PETG Matte), windows on filament 2 (clear
@@ -2034,16 +2035,53 @@ include the supports, the prime tower and the purge.
   - B's button pocket roof is bridged, because support inside the sealed shroud would be trapped.
 
 To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It
-needs Bambu Studio, writes the process and filament presets next to the projects, and slices both models in
-about 20 s. The projects were sliced with Bambu Studio 02.06.00.51, and the script is written for that version:
+needs Bambu Studio, writes the process and filament presets next to the projects, and slices both models and
+the one-plate project in about 40 s (`python enclosure/print/slice_shape_study.py ab` slices only the one-plate
+project). The projects were sliced with Bambu Studio 02.06.00.51, and the script is written for that version:
 its two slicing stages and the patch that lists the changed settings work round that version's CLI. On another
 version the script prints a warning; check its result in Bambu Studio before printing.
 `tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on filament 2, the
-filaments per plate, the listed changes and the flush. It also slices both models into a temporary folder and
-checks the same things there; that part is skipped without Bambu Studio or with a version other than
-02.06.00.51. The presets
-(`shape_study.process.json`, `avocado_petg_matte.filament.json`, `clear_petg.filament.json`,
-`p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import > Import Configs.
+filaments per plate, the plate type, the listed changes and the flush, and on the one-plate project the
+clearances. It also slices all three into a temporary folder and checks the same things there; that part is
+skipped without Bambu Studio or with a version other than 02.06.00.51. The presets
+(`shape_study.process.json`, `shape_study_smooth.process.json`, `avocado_petg_matte.filament.json`,
+`clear_petg.filament.json`, `p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import >
+Import Configs. The smooth process preset is the textured one with the plate type changed.
+
+#### One plate, smooth PEI
+
+`enclosure/print/airq-mini-ab.p1s-smooth.gcode.3mf` prints all four parts in one job on the smooth PEI plate
+(Bambu Studio's "Smooth PEI Plate / High Temp Plate"). It uses the same objects, settings, support blockers,
+supports and flush as the two-plate projects, with one prime tower at the back left. The layout:
+
+- A's shell and base on the left, B's on the right.
+- The bases at the front, the shells behind them. The shells' open bottoms face the back, where their trees stand.
+- Every part's extrusions, supports included, are at least 25 mm from the next part's, 58 mm from the prime
+  tower and 44 mm from the bed's exclude area.
+
+The bed is at 70 °C for every layer, the PETG presets' own setting for this plate (`hot_plate_temp`). The
+project's plate type is saved as a change to the process preset, so it is still set when the project is reopened.
+
+| Time | Avocado (g) | Clear (g) | Of which supports (g) | Filament changes |
+|---|---|---|---|---|
+| 3 h 49 min | 80.74 | 5.30 | 16.3 | 15 |
+
+The two shells' windows print on the same 14 layers, so one set of changes serves both. The two two-plate
+projects need 30 changes between them, and 5 h 18 min and 93.7 g in all.
+
+To print: open the project, put in the smooth PEI plate with glue stick on it (next item), map the AMS slots
+as above (avocado to filament 1, clear to filament 2), and print the one plate.
+
+- **PETG on smooth PEI needs a release layer.** Bambu's guidance is to put glue stick on smooth PEI for PETG.
+  Without it, PETG can bond hard enough to tear the PEI when the part comes off. Bambu Studio itself doesn't
+  warn about this: the slice's only warning is the bed-temperature one above, the same as on the textured
+  plate. Let the plate cool before taking the parts off, and wash the glue off the windows.
+- **The plate side comes out glossy.** The faces that print on the plate are both shells' fronts and the
+  windows' outer faces. Here they come out smooth and glossy, not textured, which changes the matte look you're
+  comparing. Print with the two-plate projects (textured plate) to judge the finish of the fronts.
+- **One failed part stops the whole job.** If any part lets go or fails, the other three stop with it. The
+  project labels its objects, so if you catch a failure in time, the printer's skip-objects feature can drop
+  that one part. A loose part dragged by the nozzle can still knock the others off.
 
 ### Assembly and taking apart
 
