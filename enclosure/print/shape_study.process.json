@@ -199,7 +199,7 @@
         "500"
     ],
     "tree_support_branch_angle": "45",
-    "tree_support_branch_diameter": "2",
+    "tree_support_branch_diameter": "5",
     "tree_support_wall_count": "-1",
     "wall_generator": "classic",
     "wall_infill_order": "inner wall/outer wall/infill",
@@ -325,5 +325,6 @@
         "Bambu Lab P1S 0.4 nozzle",
         "Bambu Lab X1E 0.4 nozzle"
     ],
-    "curr_bed_type": "Textured PEI Plate"
+    "curr_bed_type": "Textured PEI Plate",
+    "tree_support_branch_diameter_angle": "10"
 }

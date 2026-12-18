@@ -60,6 +60,8 @@ PROCESS_CHANGES = {
     "enable_support": "1",                # the rear wall (the ceiling face down) spans the interior
     "support_type": "tree(auto)",         # the parent's already: stated, not changed
     "support_on_build_plate_only": "1",   # trees only from the bed, in through the open bottom
+    "tree_support_branch_diameter": "5",  # thick trunks (parent 2): B's rear top rib's tree, the one that can't
+    "tree_support_branch_diameter_angle": "10",  # reach the open bottom, stands as a 4 mm tube, not one line
     "support_filament": "1",              # supports in avocado: never the clear (the default picks
     "support_interface_filament": "1",    # whichever is loaded, and so put clear under the shell)
 }
@@ -135,15 +137,20 @@ def changed_keys(kind: str, preset: dict) -> list[str]:
     return sorted(k for k in preset if k not in _IDENTITY and preset[k] != parent.get(k))
 
 
-def write_presets() -> dict:
+def write_presets(out_dir: Path = HERE) -> dict:
+    """The three presets, written to out_dir (by default the committed ones next to this script); returns
+    them with their paths ("paths": machine, process, filament 1, filament 2)."""
     process = user_preset("process", PROCESS_PARENT, PROCESS_NAME, PROCESS_CHANGES)
     avocado = user_preset("filament", AVOCADO_PARENT, AVOCADO_NAME, AVOCADO_CHANGES,
                           {"default_filament_colour": [AVOCADO_COLOUR]})
     clear = user_preset("filament", CLEAR_PARENT, CLEAR_NAME, CLEAR_CHANGES,
                         {"default_filament_colour": [CLEAR_COLOUR]})
-    for path, d in ((PROCESS_JSON, process), (AVOCADO_JSON, avocado), (CLEAR_JSON, clear)):
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = [out_dir / p.name for p in (PROCESS_JSON, AVOCADO_JSON, CLEAR_JSON)]
+    for path, d in zip(paths, (process, avocado, clear)):
         path.write_text(json.dumps(d, indent=4) + "\n", encoding="utf-8", newline="\n")
-    return {"process": process, "avocado": avocado, "clear": clear}
+    return {"process": process, "avocado": avocado, "clear": clear, "paths": [MACHINE_JSON, *paths]}
 
 
 # ---------------------------------------------------------------- project 3MF
@@ -158,11 +165,18 @@ def write_presets() -> dict:
 _VERT = re.compile(rb'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"')
 _MESH = re.compile(rb"<mesh>.*?</mesh>", re.S)
 BED = 256.0
-PLATE_PITCH = BED * 1.2          # Bambu Studio lays plates out in columns, a fifth of a bed apart
+PLATE_PITCH = BED * 1.2          # Bambu Studio puts plate n (from 0) at x = n * 1.2 beds: a fifth of a bed between plates
 NS = ('xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
       'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" '
       'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"')
 WINDOWS = ("window_co2", "window_pm")
+PLATES = ("shell + windows", "base")   # plate 1, plate 2 (the base object is the one named "... base")
+
+# Flush (mm³, purged on each change; the matrix is [from][to]). Bambu Studio's colour formula gives about 350-390
+# for avocado to clear and about 170 back; the clear windows show any avocado left in the nozzle through their whole
+# 2.8 mm, so to the clear is set well over the formula, back to the avocado a little over it.
+FLUSH_TO_CLEAR = 450
+FLUSH_TO_AVOCADO = 200
 
 
 def read_mesh(path: Path) -> tuple[bytes, list[float], list[float]]:
@@ -274,7 +288,7 @@ def build_stage2(stage1: Path, result: dict, dest: Path) -> Path:
     bbox = {o["name"]: o["bbox"] for o in result["sliced_plates"][0]["objects"]}
     place = {}                                   # object id -> (plate index, dx, dy)
     for oid, name in names.items():
-        plate = 1 if name.endswith(" base") else 0
+        plate = PLATES.index("base") if name.endswith(" base") else PLATES.index("shell + windows")
         b = bbox[name]
         place[oid] = (plate, plate * PLATE_PITCH + BED / 2 - (b["x"] + b["width"] / 2),
                       BED / 2 - (b["y"] + b["depth"] / 2))
@@ -301,23 +315,24 @@ def build_stage2(stage1: Path, result: dict, dest: Path) -> Path:
             s = re.sub(r"  <plate>.*</plate>\n", "", s, flags=re.S)
             plates = "".join(
                 f'  <plate>\n    <metadata key="plater_id" value="{p + 1}"/>\n'
-                f'    <metadata key="plater_name" value="{"base" if p else "shell + windows"}"/>\n'
+                f'    <metadata key="plater_name" value="{plate_name}"/>\n'
                 '    <metadata key="locked" value="false"/>\n'
                 '    <metadata key="filament_map_mode" value="Auto For Flush"/>\n'
                 '    <metadata key="filament_maps" value="1 1"/>\n'
                 '    <metadata key="filament_volume_maps" value="0 0"/>\n'
-                f'    <model_instance>\n      <metadata key="object_id" value="{oid}"/>\n'
-                '      <metadata key="instance_id" value="0"/>\n    </model_instance>\n  </plate>\n'
-                for oid, (p, _, _) in sorted(place.items(), key=lambda kv: kv[1][0]))
+                + "".join(f'    <model_instance>\n      <metadata key="object_id" value="{oid}"/>\n'
+                          '      <metadata key="instance_id" value="0"/>\n    </model_instance>\n'
+                          for oid, (q, _, _) in sorted(place.items()) if q == p)
+                + '  </plate>\n'
+                for p, plate_name in enumerate(PLATES))
             data = s.replace("  <assemble>", plates + "  <assemble>").encode()
         elif name == "Metadata/project_settings.config":
             cfg = json.loads(data)
-            n = len(place)
+            n = len(PLATES)                      # one prime tower position per plate
             cfg.update({
                 "filament_colour": [AVOCADO_COLOUR, CLEAR_COLOUR],
                 "filament_map": ["1", "1"], "filament_nozzle_map": ["1", "1"], "filament_volume_map": ["0", "0"],
-                # Bambu's default flush, 280 mm³ each way (the CLI's matrix, cut to two filaments)
-                "flush_volumes_matrix": ["0", "280", "280", "0"],
+                "flush_volumes_matrix": ["0", str(FLUSH_TO_CLEAR), str(FLUSH_TO_AVOCADO), "0"],
                 "wipe_tower_x": [cfg["wipe_tower_x"][0]] * n, "wipe_tower_y": [cfg["wipe_tower_y"][0]] * n,
             })
             data = json.dumps(cfg, indent=4).encode()
@@ -408,16 +423,16 @@ def support_blockers(model: str) -> list:
 
 # ---------------------------------------------------------------- slice and patch
 
-def slice_project(project: Path, outdir: Path, out_name: str, studio: Path, arrange: bool) -> dict:
-    """Slice every plate with the CLI. Returns its result.json (return_code 0 when it sliced) plus the
-    command and the exit code."""
+def slice_project(project: Path, outdir: Path, out_name: str, studio: Path, arrange: bool, paths: list) -> dict:
+    """Slice every plate with the CLI, with the presets `paths` (machine, process, filament 1, filament 2).
+    Returns its result.json (return_code 0 when it sliced) plus the command and the exit code."""
     outdir.mkdir(parents=True, exist_ok=True)
     result = outdir / "result.json"
     if result.exists():
         result.unlink()
     cmd = [str(studio), "--slice", "0", "--arrange", "1" if arrange else "0",
-           "--load-settings", f"{MACHINE_JSON};{PROCESS_JSON}",
-           "--load-filaments", f"{AVOCADO_JSON};{CLEAR_JSON}",
+           "--load-settings", f"{paths[0]};{paths[1]}",
+           "--load-filaments", f"{paths[2]};{paths[3]}",
            "--outputdir", str(outdir), "--export-3mf", out_name, str(project)]
     proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
     (outdir / f"{Path(out_name).stem}.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
@@ -462,11 +477,11 @@ def slice_model(model: str, studio: Path, presets: dict, out_dir: Path = HERE, b
     stem = f"airq-mini-{model}"
     work = build / stem
     s1 = build_stage1(model, work / "stage1.3mf", {"shell": support_blockers(model)})
-    r1 = slice_project(s1, work / "s1", "stage1.gcode.3mf", studio, arrange=True)
+    r1 = slice_project(s1, work / "s1", "stage1.gcode.3mf", studio, arrange=True, paths=presets["paths"])
     if r1.get("return_code", r1["exit"]) != 0:
         return {"stage": 1, **r1}
     s2 = build_stage2(work / "s1" / "stage1.gcode.3mf", r1, work / "stage2.3mf")
-    r2 = slice_project(s2, work / "s2", f"{stem}.p1s.gcode.3mf", studio, arrange=False)
+    r2 = slice_project(s2, work / "s2", f"{stem}.p1s.gcode.3mf", studio, arrange=False, paths=presets["paths"])
     if r2.get("return_code", r2["exit"]) != 0:
         return {"stage": 2, **r2}
     final = Path(out_dir) / f"{stem}.p1s.gcode.3mf"

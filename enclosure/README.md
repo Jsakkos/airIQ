@@ -1965,50 +1965,57 @@ To print:
 
 | Model | Plate | Layers | Time | Avocado (g) | Clear (g) |
 |---|---|---|---|---|---|
-| A | 1, shell + windows | 205 | 2 h 7 min | 28.01 | 3.47 |
+| A | 1, shell + windows | 205 | 2 h 3 min | 29.57 | 4.96 |
 | A | 2, base | 150 | 34 min | 8.00 | |
-| A | together | | 2 h 41 min | 36.01 | 3.47 |
-| B | 1, shell + windows | 205 | 2 h 20 min | 38.45 | 3.47 |
+| A | together | | 2 h 37 min | 37.57 | 4.96 |
+| B | 1, shell + windows | 205 | 2 h 18 min | 40.40 | 4.96 |
 | B | 2, base | 60 | 23 min | 5.79 | |
-| B | together | | 2 h 43 min | 44.24 | 3.47 |
+| B | together | | 2 h 41 min | 46.19 | 4.96 |
 
 Times are Bambu Studio's estimates, each with its plate's 6 min start (levelling and purge line). The grams
 include the supports, the prime tower and the purge.
 
 - **Settings.** Bambu's `0.20mm Standard @BBL X1C` with 3 walls and 5 top and 5 bottom layers, tree supports
-  from the build plate only, supports in avocado. The project lists what it changes from the system presets,
+  from the build plate only with thick branches (5 mm, widening 10°), supports in avocado. The project lists what it changes from the system presets,
   so Bambu Studio shows them as changes on top of the parent presets.
 - **Avocado preset.** "Bambu PETG Matte (avocado)" is Bambu PETG Basic's profile, renamed and given the
   avocado colour. If your Bambu Studio has an official PETG Matte profile, you can select it for filament 1
   and reslice.
 - **Colour changes.** The windows are 2.8 mm deep, so the clear prints only in the first 14 layers: about
-  15 filament changes per shell, about 2.7 g of avocado and 2.6 g of clear purged, and a prime tower of
-  1.3 g. The flush volumes are Bambu's defaults (280 mm³ each way). If the windows' first layers come
-  out tinted green, raise avocado-to-clear under Flushing volumes and reslice.
+  15 filament changes per shell, about 4.1 g of clear and 1.9 g of avocado purged, and a prime tower of
+  1.3 g. The flush volumes are set, not computed: 450 mm³ from avocado to clear and 200 mm³ back (flush
+  multiplier 1). Bambu Studio's colour formula gives about 350 to 390 and 170. Every window layer is seen
+  through the whole window, so the flush into the clear is set well over the formula. If the windows still
+  come out tinted green, raise avocado-to-clear under Flushing volumes and reslice.
 - **Bed temperature warning.** Bambu Studio warns that the textured plate's 70 °C (PETG Basic's own
   setting) is above the filament's softening temperature. This is Bambu's usual PETG warning: print
   with the door open or the top glass off, as Bambu advises for PETG.
 - **Supports (plate 1 only).** These are tree supports. They stand on the bed beyond the shell's open
   bottom, reach in through it, and hold up the rear wall (the ceiling when face down), A's H1 clamp rib
-  and B's rear top rib. They come out through the open bottom: A has 5.9 g, B has 5.4 g. Blockers keep
+  and B's rear top rib. They come out through the open bottom: A has 8.2 g, B has 8.1 g. Blockers keep
   supports out of the first 2.2 mm of the front wall (the windows, labels and button) and out of the
   space over B's intake holes.
-- **One support trunk passes through a hole (B).** B's rear top rib is 62 mm from the open bottom and
-  28 mm up, so no tree from outside can reach it. Its tree drops one thin trunk, a single line, through
-  one intake hole to the bed: the right-hand hole of the second row up in the 6 × 3 field, beside the CO₂
-  window. After printing, snap the tree off inside, then push the stub out of the hole and check that the
-  hole is clear.
+- **A's H2 clamp rib needs no support.** It stands over the button, where no tree reaches, so its front
+  is a 45° chamfer from the roof down to its stop, which starts on H2's centre line and passes over SW1.
+- **B's rear top rib stands on the front wall (B).** The rib is 62 mm from the open bottom and 28 mm up,
+  so no tree from outside can reach it. It can't be sloped either: J4's plug room and the slack bay fill
+  the whole space under it in print (see `PRINT_UNSLOPED` in `airq_mini_b.py`). Its tree is a trunk about
+  4 mm across. The trunk stands on the inside of the front wall, over the 6 × 3 intake field beside the
+  CO₂ window, with a single-line stub down through one of its holes to the bed: the right-hand hole of the
+  second row up. After printing, snap the tree off inside, then push the stub out of the hole. Check that
+  the holes under the trunk's foot are clear.
 - **Left unsupported.** These were checked on the slice:
-  - A's H2 clamp rib is a 4 mm overhang 8.8 mm up, over the button. It prints as an overhang wall off its
-    neighbour. The only way to support it would be up through the button slot, so expect a slightly rough
-    underside.
-  - B's snap tabs and rail: the slicer doesn't ask for support under them.
+  - B's snap tabs: the slicer doesn't ask for support under them.
+  - B's tongue rail: the closed end of its groove bridges the groove's 1.9 mm. The slicer prints the walls
+    just above it as a "floating vertical shell", so its first layers may sag a little. Check that the
+    tongue's left end still slides in to its stop.
   - B's button pocket roof is bridged, because support inside the sealed shroud would be trapped.
 
 To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It
 needs Bambu Studio, writes the process and filament presets next to the projects, and slices both models in
-about 20 s. `tests/enclosure/test_shape_study_slice.py` slices both models into a temporary folder and checks
-the plates, the filaments and the listed changes. It is skipped without Bambu Studio. The presets
+about 20 s. `tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on
+filament 2, the filaments per plate, the listed changes and the flush. It also slices both models into a
+temporary folder and checks the same things there; that part is skipped without Bambu Studio. The presets
 (`shape_study.process.json`, `avocado_petg_matte.filament.json`, `clear_petg.filament.json`,
 `p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import > Import Configs.
 
