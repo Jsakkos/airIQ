@@ -402,6 +402,14 @@ def test_shell_prints_front_face_down_without_supports():
             continue
         left.append(n)
     assert sorted(left) == sorted(M.PRINT_UNSLOPED)
+    # why the rear rib stays unsloped (Task 6 fix round 1): the slack bay lies under it in print, over its whole
+    # width and drop; a 45 degree underside from the roof needs the drop in front of the stop, inside the bay; one
+    # from the right wall, past the bay's x, reaches the board's bare face only behind the board's rear edge
+    drop = V("H - wall") - V("board_z1 + clr_align")
+    assert V("top_ry0") - drop < V("bay_y1") <= V("top_ry0")
+    assert V("bay_x0") <= V("slot_lx0") and V("slot_tx0 + slot_t") <= V("bay_x1")
+    assert V("bay_z0") <= V("board_z1 + clr_align") and V("H - wall") - V("bay_z1") < 0.5
+    assert V("bay_x1") - V("board_x0") > V("board_y1") - V("top_ry0")
     for n, span in M.PRINT_BRIDGES.items():
         assert n in CMDS and V(span) <= 5.0                                # short bridges
 

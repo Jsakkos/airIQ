@@ -344,8 +344,13 @@ def _sen66_cradle(s: Script) -> None:
 TONGUE_HOLD = ("Tongue rail left", "Tongue clip fin", "Tongue clip hook", "Tongue top fin")
 
 # B prints front-face down (+y up): what hangs from the roof or a side wall has a -y underside. These could not be
-# sloped (review fix round 2): the rear top rib and its prongs stand behind the cable bay (J4's plug room), so no
-# 45 degree gusset fits in front of them, and their -y face is no working face to chamfer away.
+# sloped (review fix round 2; again in the Task 6 review): the rear top rib and its prongs stand right behind the
+# cable bay (J4's plug room), which fills the whole space under them in print (bay_y1 27.7, the rib from 27.85). A
+# 45 degree underside grown from the roof needs the rib's drop (7.7) in front of its stop, all of it in the bay; one
+# grown from the right wall, past the bay's x (41.23; J2's plug room 41.6), reaches the board's bare face only
+# behind the board's rear edge (5.48 across against the stop's 5.25 along y); a wider or shallower rib cannot keep
+# the stop over the board's top end, and the rear wall is the print's ceiling. Their support is the slicer's: a
+# tree from the bed (enclosure/print, README "Shape study", "Printing").
 PRINT_UNSLOPED = {
     "Board top rib rear": "hangs 7.7 from the roof, 5.25 deep: the cable bay (ko_bay, J4's plug) in front of it",
     "Board top prong rear bare": "under the rear rib, 4.0 more",

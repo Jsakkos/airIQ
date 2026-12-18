@@ -30,6 +30,17 @@ def _det(m):
             + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]))
 
 
+def _box(name):
+    """A solid.box feature's (x0, y0, z0, x1, y1, z1), as numbers."""
+    c = CMDS[name]
+    x, y, z = (V(e) for e in c["corner"])
+    return x, y, z, x + V(c["length"]), y + V(c["width"]), z + V(c["height"])
+
+
+def _chamfers():
+    return {c["params"]["name"]: c["params"] for c in S.commands if c["command"] == "solid.chamfer"}
+
+
 def test_bodies():
     assert S.bodies == ["shell", "base", "window_co2", "window_pm"]
 
@@ -227,14 +238,38 @@ def test_board_pins_stand_where_nothing_is_under_the_hole():
     assert V("standoff_d") <= B.MAIN["mounting_holes"]["clear_diameter"]
     assert "Board pin H2" in S.features and "Board standoff H2" in S.features and "Board pin H1" in S.features
     # the clamp ribs stop clr_align over the board's top, inside each hole's part-free circle
+    # (H2's rib is longer in front and chamfered back: its stop starts where the chamfer ends)
     for hole in ("H1", "H2"):
-        rib = CMDS[f"Clamp rib {hole}"]
-        assert V(rib["corner"][2]) == pytest.approx(V("board_z0 + board_t + clr_align"))
-        half = math.hypot(V(rib["length"]) / 2, V(rib["width"]) / 2)
-        assert half <= B.MAIN["mounting_holes"]["clear_diameter"] / 2
+        x0, y0, z0, x1, y1, _ = _box(f"Clamp rib {hole}")
+        if hole == "H2":
+            y0 += V(_chamfers()["Clamp rib H2 lean"]["distance"])
+        assert z0 == pytest.approx(V("board_z0 + board_t + clr_align"))
+        cx, cy = V(f"{hole.lower()}_x"), V(f"{hole.lower()}_y")
+        reach = max(math.hypot(x - cx, y - cy) for x in (x0, x1) for y in (y0, y1))
+        assert reach <= B.MAIN["mounting_holes"]["clear_diameter"] / 2
     # H1's pin ends at the board's underside: clr_remove over the SEN66
     pin = CMDS["Board pin H1"]
     assert V(pin["base"][2]) == pytest.approx(V("board_z0")) and V("board_z0") - V("sen_top") >= V("clr_remove") - 1e-9
+
+
+def test_h2_clamp_rib_prints_without_support():
+    """Fix round 1 (Task 6 review): A prints face down (+y up). H1's clamp rib is held by a tree support through the
+    open bottom; H2's stands over the button, where no tree reaches, so its front is a 45 degree chamfer from the
+    roof to its stop (no flat underside more than 0.1 deep), and the chamfer passes over SW1 with clr_align."""
+    x0, y0, z0, x1, y1, z1 = _box("Clamp rib H2")
+    c = _chamfers()["Clamp rib H2 lean"]
+    lean = V(c["distance"])
+    assert [V(e) for e in c["edges"][0]] == pytest.approx([V("h2_x"), y0, z0])      # the rib's front lower edge
+    roof = V("case_h - wall")
+    assert roof - z0 - lean <= 0.1 + 1e-9                                             # what is left flat under the roof
+    assert y0 + lean == pytest.approx(V("h2_y"))                                      # the stop from H2's centre line
+    # SW1's courtyard (layout.yaml, KiCad) in the case frame: the chamfer's plane over it by clr_align
+    (sx0, sy0), (sx1, sy1) = B.layout_part("SW1")["box"]
+    sw_back = V("board_y0") + V("board_d") - sy0                                       # its rear edge (+Y is the front)
+    sw_top = V("board_z0 + board_t") + B.sw_body_h()
+    assert V("board_x0") + sx0 < x1 and V("board_x0") + sx1 > x0                       # SW1 is under the rib's front
+    assert y0 < sw_back
+    assert z0 + (y0 + lean - sw_back) >= sw_top + V("clr_align") - 1e-9
 
 
 def test_sen66_cradle_takes_the_deep_module():

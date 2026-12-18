@@ -160,6 +160,8 @@ def _holding_params(s: Script) -> None:
     p("pin_chamfer", 0.3, "board pins' lead-in chamfer")
     p("standoff_d", "board_hole_clear - clr_remove", "H2's standoff: inside the hole's part-free circle")
     p("clamp_w", 3.0, "clamp ribs over H1 and H2: square, inside the holes' part-free circles")
+    p("clamp_drop", "H - wall - (board_z0 + board_t + clr_align)", "derived: the clamp ribs' drop from the roof to their stop")
+    p("clamp_lean", "clamp_drop - 0.1", "H2's clamp rib: its front a 45 degree chamfer this deep (A prints face down: the rib grows from the roof with no support); its foot on H2's centre line, all but 0.1 of the drop, over SW1")
     # SEN66 cradle
     p("crib_t", 1.2, "SEN66 cradle ribs: thickness")
     p("crib_w", 3.0, "SEN66 cradle ribs: length along the module's edge")
@@ -260,10 +262,15 @@ def _holding(s: Script) -> None:
     s.cylinder("Board pin H2", ["h2_x", "h2_y", "board_z0 - 0.3"], "pin_d", "board_t + pin_above + 0.3", operation="join", targets=["base"])
     s.chamfer("Board pin H2 lead", [[v("h2_x + pin_d / 2"), v("h2_y"), v("board_z0 + board_t + pin_above")]], "pin_chamfer", body="base")
     z_clamp = "board_z0 + board_t + clr_align"
+    # H1's rib is held from the bed through the open bottom (a tree support); H2's stands over the button, out of the
+    # trees' reach, so its front is a 45 degree chamfer from the roof (A prints face down, +y up) down to its stop:
+    # the rib is clamp_lean longer in front, and the chamfer takes it off again, leaving the stop from H2's centre line
     for hole in ("H1", "H2"):
         h = hole.lower()
-        s.box(f"Clamp rib {hole}", [f"{h}_x - clamp_w / 2", f"{h}_y - clamp_w / 2", z_clamp],
-              ["clamp_w", "clamp_w", f"case_h - wall + 0.3 - ({z_clamp})"], operation="join", targets=["shell"])
+        front = f"{h}_y - clamp_w / 2" if hole == "H1" else "h2_y - clamp_lean"
+        s.box(f"Clamp rib {hole}", [f"{h}_x - clamp_w / 2", front, z_clamp],
+              ["clamp_w", f"{h}_y + clamp_w / 2 - ({front})", f"case_h - wall + 0.3 - ({z_clamp})"], operation="join", targets=["shell"])
+    s.chamfer("Clamp rib H2 lean", [[v("h2_x"), v("h2_y - clamp_lean"), v(z_clamp)]], "clamp_lean", body="shell")
     s.cylinder("Clamp bore H2", ["h2_x", "h2_y", "board_z0 + board_t"], "pin_d + 2 * clr_remove", "pin_above + clr_remove + clr_align",
                operation="cut", targets=["shell"])
     s.cylinder("Board pin H1", ["h1_x", "h1_y", "board_z0"], "pin_d", "board_t + clr_align + 0.3", operation="join", targets=["shell"])
