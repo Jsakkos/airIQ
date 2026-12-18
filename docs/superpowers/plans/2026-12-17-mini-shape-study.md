@@ -238,3 +238,29 @@ def test_antenna_distance_reported(check): assert check["antenna_mm"] > 0   # re
 - [ ] **Step 2: Write the README section**: purpose (spec link), sizes as built and against today's 69.5 × 50 × 42, printing (AMS: avocado PETG Matte for shell and base, clear PETG for `window_co2`/`window_pm`, imported with the shell and kept in place; face down on the textured plate), assembly and take-apart order for each model (cables plugged before the board goes in; pull the shell straight off), the antenna distance of each (from the check), and the owner's comparison checklist: shelf look, size, lights from across the room (even, CO₂ and PM2.5 distinct, colours true), button feel, assembly ease, snap after 20 cycles, Wi-Fi RSSI.
 - [ ] **Step 3: Run the whole enclosure suite** — `uv run --with pytest --with pyyaml pytest tests/enclosure -v`. Expected: all pass (or skip without SolidCraft); `git status` shows no change to the four existing `.sc` files or their exports.
 - [ ] **Step 4: Commit** — `docs(enclosure): shape-study renders, print and compare guide`.
+
+### Task 6: Sliced, ready-to-print projects for the owner's P1S
+
+Owner request, 2026-12-17: "do the slicing for me once the rest of the work is done. That way, I can load and print."
+
+**Files:**
+- Create: `enclosure/print/p1s_0.4.machine.json` (reuse the one on branch `claude/light-guide-tuning-459fda`: `git show claude/light-guide-tuning-459fda:enclosure/print/p1s_0.4.machine.json`), `enclosure/print/shape_study.process.json`, `enclosure/print/avocado_petg_matte.filament.json`, `enclosure/print/clear_petg.filament.json`, `enclosure/print/slice_shape_study.py`
+- Create: `enclosure/print/airq-mini-a.p1s.gcode.3mf`, `enclosure/print/airq-mini-b.p1s.gcode.3mf`
+- Modify: `enclosure/README.md` (the shape-study section's printing part)
+
+**Interfaces:**
+- Consumes: the committed exports `enclosure/export/airq-mini-{a,b}-{shell,window_co2,window_pm,base}.3mf` (windows already in the shell's face-down frame); Bambu Studio CLI `C:\Program Files\Bambu Studio\bambu-studio.exe` (02.06.00.51), system presets under `%APPDATA%\BambuStudio\system\BBL`.
+- Produces: one Bambu project per model, each with two plates: plate 1 the shell with both windows assembled into it as parts (shell = filament 1 avocado, windows = filament 2 clear), plate 2 the base (filament 1). Textured PEI plate. Sliced (gcode inside), so the owner opens it, maps the AMS slots, and prints.
+
+**Decisions:**
+- Printer: Bambu Lab P1S, 0.4 nozzle, AMS (Bambu Studio's last-used machine).
+- Process: from `0.20mm Standard @BBL X1C` (P1S-compatible), walls 3, top/bottom 5 layers so the hole fields and windows are clean; supports only where the slicer's overhang check needs them (report them).
+- Filaments: clear from `Bambu PETG Translucent @BBL X1C`. The installed Bambu Studio has no PETG Matte profile: the avocado preset inherits `Bambu PETG Basic @BBL X1C`, renamed "Bambu PETG Matte (avocado)", colour #a3b18a. Say this in the README so the owner can swap in an official Matte profile if Bambu Studio gains one.
+- Lesson from the light-guide slice (commit 8b88379): the CLI leaves `different_settings_to_system` empty, and Bambu Studio then reopens the 3MF at the parent presets' defaults. Fill it with every changed key, as that commit did.
+- Purge: the clear windows are a small region; use a prime tower and Bambu's flush matrix, and report the filament grams and time per plate.
+
+- [ ] **Step 1: Write `slice_shape_study.py`** (builds the multi-part, multi-plate project from the exports, writes the presets, runs the CLI per model, patches `different_settings_to_system`). Test it in `tests/enclosure/test_shape_study_slice.py`, skipped without Bambu Studio: each output 3MF has 2 plates, a non-empty `Metadata/plate_1.gcode` and `plate_2.gcode`, plate 1 uses filaments 1 and 2, plate 2 only 1, and `different_settings_to_system` is not empty.
+- [ ] **Step 2: Run it for both models.** Expected: both 3MFs written; the slice has no errors (floating regions, unsupported islands are errors to fix, not to ignore).
+- [ ] **Step 3: Check the preview.** Render plate thumbnails (the 3MF's `Metadata/plate_*.png`) and look at them; report layers, time, grams per filament per plate, and any supports.
+- [ ] **Step 4: README**: how to print (open the project, map AMS slots: avocado → filament 1, clear → filament 2, textured PEI plate, print plate 1 then plate 2) and the table of times and grams.
+- [ ] **Step 5: Commit** — `feat(enclosure): sliced P1S projects for shape-study models A and B`.
