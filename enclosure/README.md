@@ -1946,16 +1946,71 @@ uv run --with pyvista --with pyyaml python docs/user-guide/tools/shape_study_ren
 
 ### Printing
 
-Print from the 3MF exports (each is in its print frame). A sliced project will follow in `enclosure/print/`.
+Sliced, ready-to-print Bambu Studio projects for the P1S (0.4 nozzle, AMS) are in `enclosure/print/`:
+`airq-mini-a.p1s.gcode.3mf` and `airq-mini-b.p1s.gcode.3mf`. Each has two plates:
 
-- **Filaments (Bambu AMS).** Avocado PETG Matte for `shell` and `base`; clear PETG for `window_co2` and
-  `window_pm`.
-- **Windows.** Import the two windows with the shell and keep them where they are: they are the shell's own
-  second colour, printed in place in the window openings.
-- **Orientation.** The shell prints front face down on the textured PEI plate (the windows turn with it);
-  the base prints as built, floor on the bed.
-- **Overhangs.** B's rear top rib and prongs, and the snap ledges and tabs of both, overhang with the shell
-  face down. Supports are decided at slicing.
+- **Plate 1, the shell**, front face down, with `window_co2` and `window_pm` as parts of the same object,
+  printed in place in their openings: shell on filament 1 (avocado PETG Matte), windows on filament 2 (clear
+  PETG).
+- **Plate 2, the base**, floor on the bed, filament 1.
+
+To print:
+
+1. Open the project in Bambu Studio (File > Open Project). It opens sliced; don't reslice unless you change
+   something.
+2. Use the textured PEI plate.
+3. Load avocado PETG Matte and clear PETG in the AMS. In the print dialog, map the AMS slots: avocado to
+   filament 1, clear to filament 2.
+4. Print plate 1 (the shell), then plate 2 (the base).
+
+| Model | Plate | Layers | Time | Avocado (g) | Clear (g) |
+|---|---|---|---|---|---|
+| A | 1, shell + windows | 205 | 2 h 7 min | 28.01 | 3.47 |
+| A | 2, base | 150 | 34 min | 8.00 | |
+| A | together | | 2 h 41 min | 36.01 | 3.47 |
+| B | 1, shell + windows | 205 | 2 h 20 min | 38.45 | 3.47 |
+| B | 2, base | 60 | 23 min | 5.79 | |
+| B | together | | 2 h 43 min | 44.24 | 3.47 |
+
+Times are Bambu Studio's estimates, each with its plate's 6 min start (levelling and purge line). The grams
+include the supports, the prime tower and the purge.
+
+- **Settings.** Bambu's `0.20mm Standard @BBL X1C` with 3 walls and 5 top and 5 bottom layers, tree supports
+  from the build plate only, supports in avocado. The project lists what it changes from the system presets,
+  so Bambu Studio shows them as changes on top of the parent presets.
+- **Avocado preset.** "Bambu PETG Matte (avocado)" is Bambu PETG Basic's profile, renamed and given the
+  avocado colour. If your Bambu Studio has an official PETG Matte profile, you can select it for filament 1
+  and reslice.
+- **Colour changes.** The windows are 2.8 mm deep, so the clear prints only in the first 14 layers: about
+  15 filament changes per shell, about 2.7 g of avocado and 2.6 g of clear purged, and a prime tower of
+  1.3 g. The flush volumes are Bambu's defaults (280 mm³ each way). If the windows' first layers come
+  out tinted green, raise avocado-to-clear under Flushing volumes and reslice.
+- **Bed temperature warning.** Bambu Studio warns that the textured plate's 70 °C (PETG Basic's own
+  setting) is above the filament's softening temperature. This is Bambu's usual PETG warning: print
+  with the door open or the top glass off, as Bambu advises for PETG.
+- **Supports (plate 1 only).** These are tree supports. They stand on the bed beyond the shell's open
+  bottom, reach in through it, and hold up the rear wall (the ceiling when face down), A's H1 clamp rib
+  and B's rear top rib. They come out through the open bottom: A has 5.9 g, B has 5.4 g. Blockers keep
+  supports out of the first 2.2 mm of the front wall (the windows, labels and button) and out of the
+  space over B's intake holes.
+- **One support trunk passes through a hole (B).** B's rear top rib is 62 mm from the open bottom and
+  28 mm up, so no tree from outside can reach it. Its tree drops one thin trunk, a single line, through
+  one intake hole to the bed: the right-hand hole of the second row up in the 6 × 3 field, beside the CO₂
+  window. After printing, snap the tree off inside, then push the stub out of the hole and check that the
+  hole is clear.
+- **Left unsupported.** These were checked on the slice:
+  - A's H2 clamp rib is a 4 mm overhang 8.8 mm up, over the button. It prints as an overhang wall off its
+    neighbour. The only way to support it would be up through the button slot, so expect a slightly rough
+    underside.
+  - B's snap tabs and rail: the slicer doesn't ask for support under them.
+  - B's button pocket roof is bridged, because support inside the sealed shroud would be trapped.
+
+To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It
+needs Bambu Studio, writes the process and filament presets next to the projects, and slices both models in
+about 20 s. `tests/enclosure/test_shape_study_slice.py` slices both models into a temporary folder and checks
+the plates, the filaments and the listed changes. It is skipped without Bambu Studio. The presets
+(`shape_study.process.json`, `avocado_petg_matte.filament.json`, `clear_petg.filament.json`,
+`p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import > Import Configs.
 
 ### Assembly and taking apart
 
@@ -1976,13 +2031,15 @@ The antenna distances in the table are from the check (`shape_study_check`).
 
 **airq-mini-b**
 
-1. Put the SEN66 and the board into the base (the board's front and rear edges go into the vertical rib slots,
-   below the components) and plug the GH cable into the SEN66 and into J2; the slack bay above the board takes the
-   loop.
-2. Clip the tongue into the shell (tilt it about 7.6° under the hook) and plug its Qwiic.
-3. Hold the shell over the base and plug the Qwiic's other end into J4 from the side, then lower the shell until the
+1. Seat the SEN66 in the base and plug the GH cable into it first. Once the board is in, its bare face is only
+   about 3.6 mm from the SEN66's plug, which is too little room to plug it.
+2. Drop the board into its base slots: its front and rear edges go into the vertical rib slots, below the
+   components.
+3. Plug the GH's other end into J2. The slack bay above the board takes the loop.
+4. Clip the tongue into the shell (tilt it about 7.6° under the hook) and plug its Qwiic.
+5. Hold the shell over the base and plug the Qwiic's other end into J4 from the side, then lower the shell until the
    side tabs click.
-4. To take it apart, pull the shell straight up and off; the tongue comes with it. Unplug the Qwiic at J4, or
+6. To take it apart, pull the shell straight up and off; the tongue comes with it. Unplug the Qwiic at J4, or
    support the tongue: its clip is weakest in +x.
 
 ### Notes for the print
