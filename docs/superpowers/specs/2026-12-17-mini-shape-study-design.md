@@ -240,6 +240,16 @@ fully engineered designs.
 - One set of electronics, moved between the models.
 - Translucent PETG loaded is clear.
 - USB-C overmold 12.1 × 6.5.
+- Antenna versus size (2026-12-17, after the layout study `enclosure/src/shape_layout.py`): A is the slim
+  option (its antenna strip about 1.8 mm from the SEN66, accepted); B is the wider one, its SEN66 ports to
+  the side for about 9.75 mm of antenna margin. The two hedge each other; Wi-Fi RSSI on the printed models
+  settles it.
+- A is about 68.5 wide (2026-12-17), not 66: J2's and J4's plugs need 5.0 of room past the board's left
+  edge, with the board against the right wall.
+- B is about 76 tall (2026-12-17), not 65: the board's 60, the J2/J4 plug bay past its end (5.0 of plug
+  room and a ⌀3 bend), and the parts standing clear of the base's rim and snap pads.
+- The corner (plan) radius is about 3 to 3.5 (2026-12-17), not 6: the board's corners (A) and the USB-C
+  opening near the rear corner (B) sit close to the walls. Each layout gives its own `r_plan`.
 
 ## Calls made in this document (for the owner to check)
 
