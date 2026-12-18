@@ -4,13 +4,16 @@ Today's mini arrangement (`shape_layout.layout_a`: the board flat on top, the SE
 ports to the rear, the tongue on edge at the left, the VEML7700 behind the front) in the form language of
 `shape_study`: a rounded block shelled from below on a base with a reveal, the hand snap on the front and rear
 walls (its tabs on the base: the board overhangs the front tab's place, so the shell carries nothing behind its
-front wall), the intake hole field on the front, the outlet on the rear and the right wall, two clear PETG windows for the
-LEDs, the flexure button on SW1, the USB-C opening on J1 and the light sensor's round window.
+front wall), the intake hole field on the left wall (beside the tongue's passage and the SEN66's inlet end; Task 5b:
+the front keeps only its windows, labels, light hole and button), the outlet on the rear and the right wall, each
+field one whole hex block, two clear PETG windows for the LEDs, the flexure button on SW1, the USB-C opening on J1 and
+the light sensor's round window.
 
 Holding: the board rests on a standoff at H2 (a pin up through the hole) and is clamped by shell ribs over H1 and
 H2 (clr_align over its top); H1 lies over the SEN66, so its pin hangs from the shell's rib. The SEN66 sits in a
 cradle of corner ribs on the floor (clr_align round it, its port face the datum), the tongue in a channel of two
-ribs with a stop behind it and a shell rib against its back face near the top. The slack bay is the floor in
+ribs with a stop behind it and a shell rib against its back face near the top (grown from the front wall, off the
+left wall's intake). The slack bay is the floor in
 front of the SEN66, kept free (the check's `ko_bay`).
 
 Every position comes from the layout (comment "shape_layout.layout_a") or from interface.yaml (the board), as
@@ -41,7 +44,7 @@ PRINT_PARTS = {
 }
 EXPORTS = [f"export/{DESIGN}-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
-LABEL_OVERSHOOT = 0.1     # the built-in font's round glyphs pass the baseline and the cap height by 0.07 (measured)
+LABEL_OVERSHOOT = SL.LABEL_OVERSHOOT     # the built-in font's round glyphs pass the baseline and the cap height by 0.07 (measured)
 
 
 def _r(x: float) -> float:
@@ -129,7 +132,7 @@ def _holding_params(s: Script) -> None:
     p("win_co2_x0", "board_x0 + led_co2_cx - win_len / 2", "derived: the CO2 window's left edge, centred on D1/D2")
     p("win_pm_x0", "board_x0 + led_pm_cx - win_len / 2", "derived: the PM2.5 window's left edge, centred on D3/D4")
     p("frame_m", 1.0, "shape study A: the light frame's margin round the windows (behind the face, to the windows' back)")
-    p("lab_gap", 1.0, "shape study A: gap from a label's cap height to its window")
+    p("lab_gap", SL.LAB_GAP, "shape study A: gap from a label's cap height to its window")
     p("lab_z", "win_z0 - lab_gap - label_h", "derived: the labels' baseline")
     p("lab_co2_x", "win_co2_x0 + win_len / 2", "derived: the CO2 label's centre, under its window")
     p("lab_pm_x", "win_pm_x0 + win_len / 2", "derived: the PM2.5 label's centre, under its window")
@@ -173,6 +176,7 @@ def _holding_params(s: Script) -> None:
     p("tch_x0", "tongue_x0 - clr_align", "derived: the channel's left rib's inner face")
     p("tip_len", 2.9, "shell rib against the tongue's back face: length along y (in front of the GH cable's riser)")
     p("tip_h", 3.0, "shell rib against the tongue's back face: height, down from the tongue's top")
+    p("tip_gap", 0.5, "shell rib against the tongue's back face: off the left wall's inner face by this, clear of the intake's hole cuts (0.1 past the face; Task 5b), grown from the front wall")
     # slack bay (kept free: the check's ko_bay)
     bay = LAYOUT.slack_bay
     p("cable_gh_d", SL._gh_d(), "SEN66 cable (JST GH) bundle diameter (airq_mini; to confirm)")
@@ -181,7 +185,7 @@ def _holding_params(s: Script) -> None:
     p("bay_y0", _r(bay[1]), f"{LAY_NOTE}: slack bay's front (behind the front snap pad)")
     p("bay_y1", "crib_y0", "slack bay: to the cradle's front ribs")
     p("bay_z0", "wall", "slack bay: on the floor")
-    p("bay_z1", _r(bay[5]), f"{LAY_NOTE}: slack bay's top, the intake's lower edge")
+    p("bay_z1", _r(bay[5]), f"{LAY_NOTE}: slack bay's top, the 10 mm rule (the hole fields' lowest edge)")
 
 
 # --- the face's own features and the hole fields ------------------------------------------------------------
@@ -206,15 +210,18 @@ def face_features(s: Script) -> dict:
 
 
 def _field_pieces(s: Script) -> list[tuple[str, str, tuple]]:
-    """(kind, face, (u0, u1, z0, z1)) numbers: the layout's intake and outlet pieces, carved round the face's own
-    features (`face_features`, the layout knows only the openings and the snap strips)."""
+    """(kind, face, (u0, u1, z0, z1)) numbers: the layout's intake and outlet blocks (whole hex blocks carved round
+    the openings, the labels and the snap strips: shape_layout.whole_blocks), each WEB clear of the face's own
+    features too (`face_features`: the flexure besides what the layout knows), or the build stops."""
     feats = face_features(s)
     out = []
     for kind, face, b in LAYOUT.openings:
         if kind not in ("intake", "outlet"):
             continue
-        for q in SL.carve(SL._face_uz(face, b), feats.get(face, [])):
-            out.append((kind, face, q))
+        q = SL._face_uz(face, b)
+        if SL.carve(q, feats.get(face, [])) != [q]:
+            raise ValueError(f"{kind} block on the {face} {q} within {SL.WEB} of a face feature")
+        out.append((kind, face, q))
     return out
 
 
@@ -234,7 +241,7 @@ def _hole_fields(s: Script) -> None:
         names = tuple(f"{t}_{e}" for e in ("u0", "u1", "z0", "z1"))
         along = "x" if face in ("front", "rear") else "y"
         for n, val, what in zip(names, q, (f"{along} from", f"{along} to", "z from", "z to")):
-            s.param(n, _r(val), f"{LAY_NOTE}: {kind} field {i} on the {face}, {what} (carved round the labels and the flexure, WEB)")
+            s.param(n, _r(val), f"{LAY_NOTE}: {kind} field {i} on the {face}, {what} (a whole hex block, WEB clear of the openings, the labels and the snap strip)")
         at = {"rear": "case_d", "right": "case_w"}.get(face)
         count[kind] += SS.hole_field(s, f"{kind.capitalize()} {i}", face, *names, target="shell", at=at)
         out.append((kind, face, names))
@@ -280,7 +287,9 @@ def _holding(s: Script) -> None:
     s.box("Tongue rib right", ["tch_x0 + tch_gap", "tongue_y0", "wall - 0.3"], ["tch_t", "tongue_dp", "tch_h + 0.3"], operation="join", targets=["base"])
     s.box("Tongue stop", [x_l0, "tongue_y0 + tongue_dp + clr_align", "wall - 0.3"], [f"tch_x0 + tch_gap + tch_t - ({x_l0})", "crib_t", "tch_h + 0.3"],
           operation="join", targets=["base"])
-    s.box("Tongue tip rib", ["wall - 0.3", "tongue_y0", "tongue_top - tip_h"], ["tch_x0 - wall + 0.3", "tip_len", "tip_h"], operation="join", targets=["shell"])
+    # the tip rib stands off the left wall (the intake's holes there) and grows from the front wall (A prints face down)
+    s.box("Tongue tip rib", ["wall + tip_gap", "wall - 0.3", "tongue_top - tip_h"], ["tch_x0 - wall - tip_gap", "tongue_y0 + tip_len - wall + 0.3", "tip_h"],
+          operation="join", targets=["shell"])
 
 
 def build() -> Script:
@@ -370,7 +379,7 @@ def opening_probes(s: Script) -> list[tuple[dict, str, str | None, str]]:
 
 def low_probes(s: Script) -> list[dict]:
     """Nothing opens below the 10 mm rule: a slab over each wall's thickness, from over the bed chamfer at the
-    skirt's foot to bay_z1 (the intake's lower edge), on the walls' flats (r_plan in from the corners)."""
+    skirt's foot to bay_z1 (the 10 mm rule, the hole fields' lowest edge), on the walls' flats (r_plan in from the corners)."""
     import shape_study_check as C
     z0, z1 = "reveal + bed_chamfer", "bay_z1"
     return [C.box("low_front", "r_plan", 0, z0, "case_w - r_plan", "wall", z1),

@@ -258,14 +258,21 @@ def face_flexure(s: Script, sw_x, sw_z, y_pad, bx0=None, bx1=None, ring_x=None, 
     s.cylinder("Flex ring island", [ring_x, 0, sw_z], "flex_ring_d - 2 * flex_ring_w", "flex_ring_depth + 0.1", axis="Y", operation="join", targets=["shell"])
 
 
-def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
-    """Debossed text on the face, `label_h` tall, `label_depth` deep. Each item is (text, x, z): the text
-    centred on x, baseline at z. "CO2" is "CO" plus a smaller "2" set down, as `airq_mini_face` does it."""
+def label_params(s: Script) -> None:
+    """The labels' sizes (`labels`), unless the model already defines them: the CO2 label's subscript and the
+    built-in font's measured widths of "CO", "2" and "PM2.5" (shape_layout.label_boxes reads them here too)."""
     _ensure(s, "label_sub_h", 4.0, "the CO2 label's subscript 2: its cap height, 0.8 of the label's (strokes about 0.54 mm)")
     _ensure(s, "label_sub_drop", 1.0, "the subscript's baseline under the label's baseline")
     _ensure(s, "label_sub_gap", 0.4, "gap between the label's O and its subscript")
     _ensure(s, "label_co_w", "2.04 * label_h", "width of 'CO' in the built-in font (measured: 2.04 x the cap height)")
     _ensure(s, "label_sub_w", "0.664 * label_sub_h", "width of the subscript '2' in the built-in font (measured: 0.664 x its cap height)")
+    _ensure(s, "label_pm_w", "4.03 * label_h", "width of 'PM2.5' in the built-in font (measured: 4.02 x the cap height)")
+
+
+def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
+    """Debossed text on the face, `label_h` tall, `label_depth` deep. Each item is (text, x, z): the text
+    centred on x, baseline at z. "CO2" is "CO" plus a smaller "2" set down, as `airq_mini_face` does it."""
+    label_params(s)
     with s.sketch("Labels outline", _XZ, offset=0) as sk:
         for text, x, z in items:
             if text in ("CO2", "CO\u2082"):

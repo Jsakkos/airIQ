@@ -19,7 +19,9 @@ one into the insert matrix.
   stands clear of the base rim on the right and of the rear snap pad (port gap 4.45); the antenna strip
   is about 1.8 from the SEN66, accepted. The tongue's front edge stands clr_align inside the base rim (the
   VEML7700 2.45 behind the wall's inner face: the rim keeps it there); the GH cable rises up the module's
-  front, crosses over the tongue under the board and rises past the board's left edge to J2.
+  front, crosses over the tongue under the board and rises past the board's left edge to J2. The intake is on
+  the left wall (controller ruling, Task 5b: the front keeps only its windows, labels, light hole and button), beside
+  the tongue's passage and the SEN66's inlet end; the outlet on the rear and the right wall.
 - B (spec "Model B"): the board stands on its plane (y-z), front edge forward; the SEN66 stands on the
   board's bare side, long axis vertical, inlet end up. Four candidates: antenna end up or down, the
   SEN66's ports to the rear or to its side wall. `layout_b` picks by the brief's rule (`hard_ok`, then the
@@ -37,8 +39,10 @@ that does), and the excess of both cables, in GH-equivalent length (by section),
 No planned path enters a rigid part (`path_hits`). `Layout.r_plan` is the plan radius the layout allows
 (multiples of 0.5, at most R_PLAN_MAX, the form's r_plan): the generators use it in place of
 `form_params`' default. The intake and outlet hole fields are carved round the face openings (both light
-windows, the VEML7700's hole, the USB-C opening) and the snap strips, WEB clear (`carve`), so one field may
-be several rectangles (`openings_of`); `open_area` counts their holes.
+windows, their labels, the VEML7700's hole, the USB-C opening) and the snap strips, WEB clear (`carve`), and each
+piece left is filled with one whole hex block, at least BLOCK_MIN rows by BLOCK_MIN columns, all a field's blocks on
+one face on one lattice (`whole_blocks`, Task 5b): a field may be several blocks (`openings_of`); `open_area` counts
+their holes.
 
 The case's own features come from `shape_study` (Task 1), built for each layout's W x D x H and read
 back from the emitted commands: the hand snap's tabs (shell) and pads (base) on two opposite walls, the
@@ -78,7 +82,12 @@ OPEN_MIN = 10.0     # spec "Air": every opening's lower edge at least this far a
 SEP_MIN = 20.0      # spec "Air": intake and outlet on different faces, at least this far apart
 SEP_EPS = 0.05      # Task 3: margin over SEP_MIN where a field is placed at the rule (the check measures it in floats)
 LSW_D = 2.0         # brief: the VEML7700's round window in the front
-WEB = 1.2           # opaque face a hole field keeps round a window, a hole or a snap strip (airq_mini: 1.2 under its band)
+WEB = 1.2           # opaque face a hole field keeps round a window, a hole, a label or a snap strip (airq_mini: 1.2 under its band)
+LAB_GAP = 1.0       # shape study: a label's gap to its window (the models' lab_gap)
+LABEL_OVERSHOOT = 0.1   # the built-in font's round glyphs pass the baseline and the cap height by 0.07 (measured)
+BLOCK_MIN = 3       # Task 5b: a hole field piece is a whole hex block of at least this many rows and long-row holes
+BLOCK_SLACK = 0.002     # Task 5b: a block's box past its holes' extent (the models' 4-decimal parameters keep every hole)
+PHASE_STEPS = 350   # Task 5b: the lattice phases `whole_blocks` tries across one pitch (0.01 apart)
 B_MAX_W, B_MAX_D, B_MAX_ASPECT = 46.0, 43.0, 2.0     # the B footprint test (owner 2026-12-17: wider B for antenna margin)
 
 Box = tuple[float, float, float, float, float, float]
@@ -127,6 +136,15 @@ def _form() -> dict:
     SS.form_params(s)
     return {k: s.v(k) for k in ("lg_gap", "r_plan", "r_top", "wall", "clr_align", "clr_remove", "hole_d", "hole_pitch",
                                 "win_len", "win_h", "snap_len")}
+
+
+@lru_cache(maxsize=1)
+def _label_sizes() -> dict:
+    """The labels' sizes (`shape_study.label_params`, the models' own)."""
+    s = Script("shape-layout labels")
+    SS.form_params(s)
+    SS.label_params(s)
+    return {k: s.v(k) for k in ("label_h", "label_sub_drop", "label_sub_gap", "label_co_w", "label_sub_w", "label_pm_w")}
 
 
 R_PLAN_MAX = _form()["r_plan"]      # the form's plan radius: Layout.r_plan is at most this
@@ -386,12 +404,37 @@ def part_boxes(lay: Layout) -> dict:
 FACE_KINDS = ("window_co2", "window_pm", "light", "usb")    # the openings a hole field keeps WEB clear of
 
 
+def label_boxes(lay: Layout) -> dict:
+    """{`label_co2`, `label_pm`: (kind, face, box)}: each light window's label on the face, as the models deboss it
+    (`shape_study.labels`): under a horizontal window (A) centred on it, LAB_GAP below; beside a vertical one (B) on
+    its -u side, LAB_GAP away, its cap height centred on it. The CO2 label's subscript drops label_sub_drop; the box is
+    LABEL_OVERSHOOT larger above and below (the font's round glyphs). A keep-out for the hole fields (Task 5b)."""
+    L = _label_sizes()
+    h, ov = L["label_h"], LABEL_OVERSHOOT
+    out = {}
+    for k, fc, b in lay.openings:
+        if k not in ("window_co2", "window_pm"):
+            continue
+        half = k[len("window_"):]
+        w = L["label_co_w"] + L["label_sub_gap"] + L["label_sub_w"] if half == "co2" else L["label_pm_w"]
+        drop = L["label_sub_drop"] if half == "co2" else 0.0
+        u0, u1, z0, z1 = _face_uz(fc, b)
+        if u1 - u0 >= z1 - z0:
+            base, c = z0 - LAB_GAP - h, (u0 + u1) / 2
+            box = (c - w / 2, c + w / 2, base - drop - ov, base + h + ov)
+        else:
+            base = (z0 + z1) / 2 - h / 2
+            box = (u0 - LAB_GAP - w, u0 - LAB_GAP, base - drop - ov, base + h + ov)
+        out[f"label_{half}"] = _opening(f"label_{half}", fc, lay.W, lay.D, *box)
+    return out
+
+
 def keepouts(lay: Layout) -> dict:
     """The plug rooms (J2, J4, the SEN66's, the tongue's), the cable bay and the USB plug, in the world;
     `snap_<side>`, the strip of each snap wall the hand snap takes (from the wall's outer face to the tab, ridge
     and pad, over the pad's width and from the pad's foot to the ledge's top); and `face_<kind>`, each light
-    window, the VEML7700's hole and the USB-C opening on the outer face. No hole field on the strips or within
-    WEB of a face opening (`fields` carves them out)."""
+    window, the VEML7700's hole, the USB-C opening and each window's label (`face_label_<half>`) on the outer face.
+    No hole field on the strips or within WEB of a face opening or a label (`_finish` carves them out)."""
     br, ba = lay.board_rot, lay.board_at
     f = _case(lay)
     out = {"plug_j2": place(br, ba, _conn_local("j_sen66")["plug"]),
@@ -402,6 +445,7 @@ def keepouts(lay: Layout) -> dict:
            "usb_plug": place(br, ba, usb_local(*f["usb"]))}
     out.update(snap_strips(lay))
     out.update({f"face_{k}": b for k, _, b in lay.openings if k in FACE_KINDS})
+    out.update({f"face_{k}": b for k, (_, _, b) in label_boxes(lay).items()})
     return out
 
 
@@ -467,10 +511,59 @@ def carve(field: tuple, obstacles: list) -> list:
     return pieces
 
 
+def _block_in(q: tuple, lu: float, lz: float):
+    """The best whole block in the region q (u0, u1, z0, z1) on the lattice whose row 0, column 0 hole has its box's
+    corner at (lu, lz) (odd rows offset pitch / 2): ((-holes, off-centre, first row), box) or None. A block is R rows
+    (R >= BLOCK_MIN) of C and C - 1 holes in turn (C >= BLOCK_MIN), the short rows centred between the long ones, its
+    box the holes' extent plus BLOCK_SLACK: as many holes as fit, then centred in the region's width (the starts the
+    lattice gives), then the lowest first row."""
+    f = _form()
+    d, p = f["hole_d"], f["hole_pitch"]
+    rp = p * SS.ROW_K
+    u0, u1, z0, z1 = q
+    best = None
+    i = max(0, math.ceil((z0 - lz) / rp - 1e-9))
+    while lz + i * rp + d + (BLOCK_MIN - 1) * rp + BLOCK_SLACK <= z1 + 1e-9:
+        bz0 = lz + i * rp
+        rows = int((z1 - bz0 - d - BLOCK_SLACK) / rp + 1e-9) + 1
+        start = lu + (p / 2 if i % 2 else 0.0)
+        a = start + math.ceil((u0 - start) / p - 1e-9) * p
+        cols = int((u1 - a - d - BLOCK_SLACK) / p + 1e-9) + 1
+        if cols >= BLOCK_MIN:
+            w = d + (cols - 1) * p + BLOCK_SLACK
+            c = (u0 + u1) / 2
+            bu0 = min((a + m * p for m in range(int((u1 - a - w) / p + 1e-9) + 1)), key=lambda x: abs(x + w / 2 - c))
+            n = (rows + 1) // 2 * cols + rows // 2 * (cols - 1)
+            key = (-n, abs(bu0 + w / 2 - c), i)
+            if best is None or key < best[0]:
+                best = (key, (bu0, bu0 + w, bz0, bz0 + d + (rows - 1) * rp + BLOCK_SLACK))
+        i += 1
+    return best
+
+
+def whole_blocks(regions: list, z_base: float) -> list:
+    """Task 5b: one whole hex block in each region (`_block_in`; a region too small for one gets none), every block on
+    one lattice (the same pitch phase) whose rows start at `z_base` (the field's lowest edge: the 10 mm or the 20 mm
+    rule). The phase along u is the one, of PHASE_STEPS across a pitch, with the most holes, then the blocks nearest
+    their regions' centres, then the first."""
+    if not regions:
+        return []
+    p = _form()["hole_pitch"]
+    lo = min(q[0] for q in regions)
+    best = None
+    for k in range(PHASE_STEPS):
+        got = [g for g in (_block_in(q, lo + k * p / PHASE_STEPS, z_base) for q in regions) if g]
+        key = (sum(g[0][0] for g in got), round(sum(g[0][1] for g in got), 6), k)
+        if best is None or key < best[0]:
+            best = (key, [g[1] for g in got])
+    return best[1]
+
+
 def face_obstacles(lay: Layout, face: str) -> list:
-    """The spans (u0, u1, z0, z1) a hole field on `face` must keep WEB clear of: the face openings there and
-    the snap strip of that wall."""
+    """The spans (u0, u1, z0, z1) a hole field on `face` must keep WEB clear of: the face openings there, the windows'
+    labels and the snap strip of that wall."""
     out = [_face_uz(face, b) for k, fc, b in lay.openings if k in FACE_KINDS and fc == face]
+    out += [_face_uz(face, b) for _, fc, b in label_boxes(lay).values() if fc == face]
     strip = snap_strips(lay).get(f"snap_{face}")
     if strip is not None:
         out.append(_face_uz(face, strip))
@@ -517,11 +610,11 @@ def layout_a() -> Layout:
     sen_rot, sen_at = rots["sen66"], (sx0, D - R["pad"] - cA, floor)
     ty0 = R["rim"] + cA                                    # its front edge (the VEML7700) at the base rim's inner face
     tongue_rot, tongue_at = rots["airq-tongue"], (sx0 - m["tongue_back"], ty0, floor + m["tongue_dz"])
-    lay = Layout("a", W, D, H, board_rot, board_at, sen_rot, sen_at, tongue_rot, tongue_at, "front", "rear",
+    lay = Layout("a", W, D, H, board_rot, board_at, sen_rot, sen_at, tongue_rot, tongue_at, "left", "rear",
                  0.0, {}, (0.0,) * 6, snap_sides=("front", "rear"), snap_tab="base")
     parts, f = part_boxes(lay), case_features(W, D, H, ("front", "rear"), "base")
     sen = parts["sen66"]
-    # the slack bay: along the floor in front of the SEN66, under the intake field, behind the rim and the pads
+    # the slack bay: along the floor in front of the SEN66, under the 10 mm rule, behind the rim and the pads
     y0 = max([f["pocket"][1] + cA] + [b[4] + cA for b in f["base"].values()
                                        if b[1] < D / 2 and b[0] < sen[3] and sen[0] < b[3]])
     bay = (max(sen[0], f["pocket"][0]), y0, floor, min(sen[3], f["pocket"][2]), sen[1] - cA, OPEN_MIN)
@@ -541,25 +634,23 @@ def layout_a() -> Layout:
     p4 = apply(board_rot, board_at, _conn_local("j_qwiic_aux")["end"])
     x_q, x_j4 = bx0 - cA - _qw_d() / 2, p4[0] + _qw_d() / 2
     qw_path = (pt, (x_q, pt[1], pt[2]), (x_q, pt[1], p4[2]), (x_j4, pt[1], p4[2]), (x_j4, p4[1], p4[2]))
-    # the intake over the flat of the front face (between the plan fillets: the layout's own r_plan, Task 3), z from
-    # the 10 mm rule to 3 under the board
-    r = _finish(lay, bay, gh_path, qw_path, intake=("front", "x", f["r_plan"], W - f["r_plan"], OPEN_MIN, bz0 - 3.0),
+    # the intake over the flat of the left wall (between the plan fillets: the layout's own r_plan, Task 3), z from
+    # the 10 mm rule to 3 under the board: controller ruling, Task 5b (the front's labels, light hole, button and snap
+    # strip left no room for whole blocks; the spec allows the sides): beside the tongue's passage and the SEN66's
+    # inlet end, the front quiet
+    r = _finish(lay, bay, gh_path, qw_path, intake=("left", "y", f["r_plan"], D - f["r_plan"], OPEN_MIN, bz0 - 3.0),
                 outlet_face="rear").r_plan
     # Task 3 (the spec's outlet >= 296 mm2; straight off the outlet port gives 106): the outlet over the rear wall's
     # outlet half (from midway between the inlets' and the outlet port's edges, so no outlet hole lies behind the
-    # inlets) and over the right wall behind the module's outlet end (from as near the front as the 20 mm rule
-    # allows), z from the 10 mm rule to WEB under the top fillet
+    # inlets) and over the right wall's flat (Task 5b: with the intake on the left wall the 20 mm rule no longer
+    # holds it back from the front), z from the 10 mm rule to WEB under the top fillet
     sl = sen_local()
     x_in = max(apply(sen_rot, sen_at, (S["inlet_sq_x1"], 0.0, 0.0))[0],
                apply(sen_rot, sen_at, (S["inlet_rd_x"] + S["inlet_rd_d"] / 2, 0.0, 0.0))[0])
     x_out = apply(sen_rot, sen_at, (sl["outlet"][0] - S["outlet_d"] / 2, 0.0, 0.0))[0]
     z_top = H - _form()["r_top"] - WEB
-    # the intake's nearest corner (x W - r, through the wall to y wall) to the right field's (x W - wall, y y_r): the
-    # openings measured through the wall's thickness (shape_study_check's probes), SEP_EPS over the rule
-    w = _form()["wall"]
-    y_r = w + math.sqrt(SEP_MIN ** 2 - max(r - w, 0.0) ** 2) + SEP_EPS
-    outlets = (("rear", (x_in + x_out) / 2, W - r, OPEN_MIN, z_top), ("right", y_r, D - r, OPEN_MIN, z_top))
-    return _finish(lay, bay, gh_path, qw_path, intake=("front", "x", r, W - r, OPEN_MIN, bz0 - 3.0),
+    outlets = (("rear", (x_in + x_out) / 2, W - r, OPEN_MIN, z_top), ("right", r, D - r, OPEN_MIN, z_top))
+    return _finish(lay, bay, gh_path, qw_path, intake=("left", "y", r, D - r, OPEN_MIN, bz0 - 3.0),
                    outlet_face="rear", outlets=outlets)
 
 
@@ -567,7 +658,8 @@ def _finish(lay: Layout, bay: Box, gh_path, qw_path, intake: tuple, outlet_face:
     """Fill in the derived fields: antenna distance, routes, openings (the light windows, the light-sensor hole,
     the USB-C opening; the intake field given as (face, axis, u0, u1, z0, z1), the outlet field straight off the
     SEN66's outlet on `outlet_face`, or the fields `outlets` gives ((face, u0, u1, z0, z1), ...), each carved round
-    the face openings and the snap strip on its face, so one kind may have several pieces)."""
+    the face openings, the labels and the snap strip on its face and each piece filled with a whole block
+    (`whole_blocks`), so one kind may have several pieces)."""
     W, D, H = lay.W, lay.D, lay.H
     parts, f = part_boxes(lay), _case(lay)
     sl = sen_local()
@@ -599,7 +691,8 @@ def _finish(lay: Layout, bay: Box, gh_path, qw_path, intake: tuple, outlet_face:
     outs = (("outlet", outlet_face, _face_uz(outlet_face, outlet[2])),) if outlets is None else \
         tuple(("outlet", fc, tuple(q)) for fc, *q in outlets)
     for kind, fc, b in (("intake", face, (u0, u1, z0, z1)),) + outs:
-        fields += [_opening(kind, fc, W, D, *q) for q in carve(b, face_obstacles(out, fc))]
+        blocks = whole_blocks(carve(b, face_obstacles(out, fc)), b[2])
+        fields += [_opening(kind, fc, W, D, *q) for q in blocks]
     out = replace(out, openings=tuple(fields) + fixed)
     return replace(out, r_plan=r_plan_of(plan_radius_max(out)))
 

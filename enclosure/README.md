@@ -1920,13 +1920,17 @@ SEN66, tongue and parts as the airQ mini; only the shell and base differ.
 | Today's airq-mini | 69.5 × 50 × 42 | 69.5 × 50 × 42 |
 | Plan corner radius | 3.0 | 3.0 |
 | Board stands | flat, on the floor | on edge, in the base's rib slots |
-| Intake (front) | 163.5 mm² | 190.1 mm² |
-| Outlet | 345.9 mm² (rear and right) | 330.7 mm² (left and rear) |
+| Intake | 182.5 mm² (left wall, 5 × 10) | 163.5 mm² (front, 8 × 4 and 6 × 3) |
+| Outlet | 429.5 mm² (rear 7 × 7, right 7 × 10) | 304.1 mm² (left 6 × 6 and 3 × 3, rear 6 × 7) |
 | Antenna strip to SEN66 | 1.80 mm (slim, accepted by the owner) | 10.65 mm (today's mini: 10.35) |
 | Cables | GH 100 + Qwiic 50 | GH 100 + Qwiic 100 (slack bay above the board) |
 | Snap | tabs stand up from the base (front and rear); grooves in the shell | tabs on the shell's left and right walls, toward the rear |
 
-The intake and the outlet are 20.05 mm apart in both. The owner's decision of 2026-12-17 is to hedge: A is
+Every hole field is one whole hex block: the table gives rows × the long rows' holes, and the short rows sit centred
+between the long ones. A field's blocks on one face share one lattice and their top row. A's intake is on its left
+wall, beside the tongue's passage and the SEN66's inlet end, so the air comes in where the sensors draw it. A's front
+keeps only the windows, the labels, the light sensor's hole and the button. Measured through the walls (the check),
+the intake and the outlet are 39.58 mm apart in A and 21.91 mm in B. The owner's decision of 2026-12-17 is to hedge: A is
 the slim one, B the wider one, and the Wi-Fi RSSI of each on the shelf settles it.
 
 Files: `enclosure/airq-mini-a.sc`, `enclosure/airq-mini-b.sc` (built from `enclosure/src/airq_mini_a.py` and
@@ -1977,6 +1981,9 @@ The antenna distances in the table are from the check (`shape_study_check`).
 ### Notes for the print
 
 - A's USB opening reaches into the rear top fillet, with 1.22 mm of top wall over the plug pocket.
+- A's left intake looks onto the tongue. 20 of its 48 holes face the tongue's bare back, 2.5 mm behind the wall (the
+  HDC3022 on its other face sits in the intake air). Two more face the end of the tongue's tip rib, 0.5 mm off the
+  wall. The rib grows from the front wall, clear of the hole cuts.
 - B's button is a flexure in the front wall with a sealed shroud behind its slot (1.63 mm² of leak), because SW1
   sits below the 10 mm line. In both, `flex_over` is 0.04: judge the button's feel on the print.
 - Snap strain is 0.68 % and the release force about 27 N on both sides. B's tongue clip is 1.64 %, pushed in with

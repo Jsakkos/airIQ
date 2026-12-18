@@ -91,20 +91,63 @@ def test_openings_meet_their_areas():
     assert cut["Intake"] == V("in_holes") and cut["Outlet"] == V("out_holes")
     assert SS.field_area(int(V("in_holes")), V("hole_d")) >= 154.5
     assert SS.field_area(int(V("out_holes")), V("hole_d")) >= 296.0
-    # the outlet on the rear and the right wall, the intake on the front: different faces, none under 10 mm
+    # the outlet on the rear and the right wall, the intake on the left wall (Task 5b ruling): different faces, the
+    # front quiet, none under 10 mm
     faces = {f for _, f, _ in M.fields(S)}
-    assert {f for k, f, _ in M.fields(S) if k == "intake"} == {"front"}
-    assert {f for k, f, _ in M.fields(S) if k == "outlet"} == {"rear", "right"} and "front" in faces
+    assert {f for k, f, _ in M.fields(S) if k == "intake"} == {"left"}
+    assert {f for k, f, _ in M.fields(S) if k == "outlet"} == {"rear", "right"} and "front" not in faces
     assert min(V(p[2]) for _, _, p in M.fields(S)) >= 10.0
 
 
 def test_holes_keep_off_the_labels_and_the_button():
-    """The generator carves the layout's intake round its own face features (labels, the flexure) with WEB."""
+    """The layout's blocks keep WEB clear of the model's own face features too (labels, the flexure)."""
     for kind, face, (u0, u1, z0, z1) in M.fields(S):
         for o in M.face_features(S).get(face, []):
             a = (V(u0), V(u1), V(z0), V(z1))
             assert (a[1] <= o[0] - SL.WEB + 1e-9 or o[1] + SL.WEB <= a[0] + 1e-9
                     or a[3] <= o[2] - SL.WEB + 1e-9 or o[3] + SL.WEB <= a[2] + 1e-9), (kind, face, a, o)
+
+
+INTAKE_SHADE_DEPTH = 3.0     # Task 5b ruling: what stands within this behind the left wall's inner face shades the intake
+INTAKE_SHADE_MAX = 0.5       # the tongue stands 2.5 behind the wall in the intake's passage (its HDC3022 in the intake air)
+
+
+def _box(name):
+    c = CMDS[name]
+    x, y, z = (V(e) for e in c["corner"])
+    return x, y, z, x + V(c["length"]), y + V(c["width"]), z + V(c["height"])
+
+
+def _intake_holes():
+    return [(V(c["params"]["base"][1]), V(c["params"]["base"][2]), c["params"]) for c in S.commands
+            if c["command"] == "solid.cylinder" and c["params"]["name"].startswith("Intake ") and " hole " in c["params"]["name"]]
+
+
+def test_intake_holes_clear_the_tongue_tip_rib():
+    """Task 5b: the tongue's tip rib stands off the left wall (grown from the front wall), past the intake's hole cuts."""
+    cut_x1 = max(V(p["base"][0]) + V(p["height"]) for _, _, p in _intake_holes())
+    rib = _box("Tongue tip rib")
+    assert rib[0] >= cut_x1 + 0.3 and rib[1] < V("wall")
+    assert rib[3] == pytest.approx(V("tch_x0"))
+
+
+def test_intake_shading_by_what_stands_behind_the_left_wall():
+    """Task 5b ruling: the left intake's holes whose circle meets the projection of a part, a cable's run or a shell or
+    base feature within INTAKE_SHADE_DEPTH behind the wall: at most INTAKE_SHADE_MAX of them (the tongue, by design)."""
+    r = V("hole_d") / 2
+    holes = _intake_holes()
+    assert len(holes) == V("in_holes")
+    x_max = V("wall") + INTAKE_SHADE_DEPTH
+    near = [_box(n) for n, c in CMDS.items() if n in {c2["params"]["name"] for c2 in S.commands if c2["command"] == "solid.box"}
+            and c.get("operation", "join") == "join"]
+    near += list(SL.part_boxes(LAY).values())
+    d = {"gh": SL._gh_d(), "qwiic": SL._qw_d()}
+    for name, pts in LAY.paths:
+        for a, b in zip(pts, pts[1:]):
+            near.append(tuple(min(a[k], b[k]) - d[name] / 2 for k in range(3)) + tuple(max(a[k], b[k]) + d[name] / 2 for k in range(3)))
+    near = [b for b in near if b[0] < x_max and b[3] > V("wall")]
+    hit = sum(1 for y, z, _ in holes if any(b[1] - r < y < b[4] + r and b[2] - r < z < b[5] + r for b in near))
+    assert hit / len(holes) <= INTAKE_SHADE_MAX
 
 
 def test_print_parts_cover_every_body():
@@ -204,7 +247,7 @@ def test_sen66_cradle_takes_the_deep_module():
 def test_slack_bay_holds_the_spare_cable():
     cap = V("(bay_x1 - bay_x0) * (bay_y1 - bay_y0) * (bay_z1 - bay_z0)") / (math.pi * (V("cable_gh_d") / 2) ** 2) * SL.PACKING
     assert cap >= SL.slack_needed(LAY)
-    assert V("bay_z1") <= 10.0 + 1e-9         # under the intake field
+    assert V("bay_z1") <= 10.0 + 1e-9         # under the hole fields (the 10 mm rule)
 
 
 def test_tongue_channel_takes_the_board():

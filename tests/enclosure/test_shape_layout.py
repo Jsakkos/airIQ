@@ -2,6 +2,7 @@
 the SEN66 sit in models A and B, and how B's candidate is chosen. Pure Python, CI included."""
 import pytest
 import shape_layout as SL
+import shape_study as SS
 
 def _det(r): return (r[0][0]*(r[1][1]*r[2][2]-r[1][2]*r[2][1]) - r[0][1]*(r[1][0]*r[2][2]-r[1][2]*r[2][0])
                      + r[0][2]*(r[1][0]*r[2][1]-r[1][1]*r[2][0]))
@@ -257,3 +258,107 @@ def test_b_fields_meet_the_open_area_minimums():
     assert SL.open_area(b, "intake") >= 154.5 and SL.open_area(b, "outlet") >= 296.0
     assert {f for k, f, _ in b.openings if k == "intake"} == {"front"}
     assert {f for k, f, _ in b.openings if k == "outlet"} == {"left", "rear"}
+
+
+# --- Task 5b: the hole fields as whole aligned blocks ----------------------------------------------------
+
+def _models():
+    import airq_mini_a as MA
+    import airq_mini_b as MB
+    return [(M, M.build()) for M in (MA, MB)]
+
+
+MODELS = _models()
+
+
+def _rows(q):
+    """The holes `hex_grid` cuts in a piece (u0, u1, z0, z1), as rows (lists of u, from the piece's corner)."""
+    f = SL._form()
+    pts = SS.hex_grid(q[1] - q[0], q[3] - q[2], f["hole_d"], f["hole_pitch"])
+    zs = sorted({round(p[1], 6) for p in pts})
+    return [sorted(p[0] for p in pts if abs(p[1] - z) < 1e-6) for z in zs]
+
+
+def _holes(q):
+    f = SL._form()
+    return [(q[0] + du, q[2] + dv) for du, dv in SS.hex_grid(q[1] - q[0], q[3] - q[2], f["hole_d"], f["hole_pitch"])]
+
+
+@pytest.mark.parametrize("model", MODELS, ids=["a", "b"])
+def test_every_field_piece_is_a_whole_block(model):
+    """Task 5b: every piece is one whole symmetric hex block, at least 3 rows by 3 columns: the long rows hold C holes,
+    the short rows C - 1 centred between them, no stray hole and no partial row; and the piece's box is the holes'
+    extent (its probe and its neighbours stay tight)."""
+    M, s = model
+    f = SL._form()
+    d, p, rp = f["hole_d"], f["hole_pitch"], f["hole_pitch"] * SS.ROW_K
+    for kind, face, q in M._field_pieces(s):
+        rows = _rows(q)
+        n = [len(r) for r in rows]
+        c = n[0]
+        assert len(rows) >= 3 and c >= 3, (kind, face, q, n)
+        assert n == [c if i % 2 == 0 else c - 1 for i in range(len(n))], (kind, face, q, n)
+        assert rows[1][0] - rows[0][0] == pytest.approx(p / 2)
+        assert 0.0 <= (q[1] - q[0]) - (d + (c - 1) * p) < 0.01
+        assert 0.0 <= (q[3] - q[2]) - (d + (len(n) - 1) * rp) < 0.01
+
+
+@pytest.mark.parametrize("model", MODELS, ids=["a", "b"])
+def test_field_pieces_clear_every_label_by_web(model):
+    """Task 5b: the labels are keep-outs of the layout (its label boxes are the model's), and no piece comes within WEB
+    of one."""
+    M, s = model
+    labels = M.face_features(s)["front"][3:5]
+    kos = SL.keepouts(M.LAYOUT)
+    assert [SL._face_uz("front", kos[f"face_label_{k}"]) for k in ("co2", "pm")] == [pytest.approx(o, abs=1e-3) for o in labels]
+    for kind, face, q in M._field_pieces(s):
+        if face != "front":
+            continue
+        for o in labels:
+            assert (q[1] <= o[0] - SL.WEB + 1e-9 or o[1] + SL.WEB <= q[0] + 1e-9
+                    or q[3] <= o[2] - SL.WEB + 1e-9 or o[3] + SL.WEB <= q[2] + 1e-9), (kind, q, o)
+
+
+@pytest.mark.parametrize("model", MODELS, ids=["a", "b"])
+def test_pieces_on_a_face_share_the_lattice_and_their_top_row(model):
+    """Task 5b: the pieces of a field on one face sit on one hex lattice (the same pitch phase: any two holes a lattice
+    vector apart) and side by side share their top row."""
+    M, s = model
+    f = SL._form()
+    p, rp = f["hole_pitch"], f["hole_pitch"] * SS.ROW_K
+    by_face = {}
+    for kind, face, q in M._field_pieces(s):
+        by_face.setdefault((kind, face), []).append(q)
+    for (kind, face), qs in by_face.items():
+        holes = [h for q in qs for h in _holes(q)]
+        u0, z0 = holes[0]
+        for u, z in holes:
+            k = (z - z0) / rp
+            assert k == pytest.approx(round(k), abs=1e-3), (kind, face)
+            j = (u - u0) / p - (0.5 if round(k) % 2 else 0.0)
+            assert j == pytest.approx(round(j), abs=1e-3), (kind, face)
+        tops = {round(max(h[1] for h in _holes(q)), 3) for q in qs}
+        assert len(tops) == 1, (kind, face, tops)
+
+
+def test_a_intake_on_the_left_wall_and_a_quiet_front():
+    """Controller ruling (Task 5b, option 1): A's intake is one whole block on its left wall (beside the tongue's passage
+    and the SEN66's inlet end); its front has no holes; the outlet (rear and right) keeps a margin over the minimum."""
+    a = SL.layout_a()
+    assert a.intake_face == "left"
+    ins, outs = SL.openings_of(a, "intake"), SL.openings_of(a, "outlet")
+    assert len(ins) == 1 and {f for k, f, _ in a.openings if k == "intake"} == {"left"}
+    assert not [k for k, f, _ in a.openings if f == "front" and k in ("intake", "outlet")]
+    assert SL.open_area(a, "intake") >= 154.5
+    assert SL.open_area(a, "outlet") >= 310.0
+    assert min(b[2] for b in ins + outs) >= SL.OPEN_MIN
+
+
+def test_b_blocks_as_planned():
+    """Task 5b (controller ruling): B's intake 8 x 4 and 6 x 3 on the front, its outlet 6 x 6 and 3 x 3 on the left wall
+    and 6 x 7 on the rear (rows x long-row holes)."""
+    import airq_mini_b as MB
+    s = MB.build()
+    got = sorted((k, f, len(_rows(q)), len(_rows(q)[0])) for k, f, q in MB._field_pieces(s))
+    assert got == sorted([("intake", "front", 8, 4), ("intake", "front", 6, 3), ("outlet", "left", 6, 6),
+                          ("outlet", "left", 3, 3), ("outlet", "rear", 6, 7)])

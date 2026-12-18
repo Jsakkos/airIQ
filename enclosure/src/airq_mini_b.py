@@ -51,7 +51,7 @@ PRINT_PARTS = {
 }
 EXPORTS = [f"export/{DESIGN}-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
-LABEL_OVERSHOOT = 0.1     # the built-in font's round glyphs pass the baseline and the cap height by 0.07 (measured)
+LABEL_OVERSHOOT = SL.LABEL_OVERSHOOT     # the built-in font's round glyphs pass the baseline and the cap height by 0.07 (measured)
 
 
 def _r(x: float) -> float:
@@ -145,7 +145,7 @@ def _holding_params(s: Script) -> None:
     p("label_co_w", "2.04 * label_h", "width of 'CO' in the built-in font (measured: 2.04 x the cap height)")
     p("label_sub_w", "0.664 * label_sub_h", "width of the subscript '2' in the built-in font (measured: 0.664 x its cap height)")
     p("label_pm_w", "4.03 * label_h", "width of 'PM2.5' in the built-in font (measured: 4.02 x the cap height)")
-    p("lab_gap", 1.0, "shape study B: gap from a label's right end to its window")
+    p("lab_gap", SL.LAB_GAP, "shape study B: gap from a label's right end to its window")
     p("lab_co2_x", "win_x0 - lab_gap - (label_co_w + label_sub_gap + label_sub_w) / 2", "derived: the CO2 label's centre, left of its window")
     p("lab_pm_x", "win_x0 - lab_gap - label_pm_w / 2", "derived: the PM2.5 label's centre, left of its window")
     p("lab_co2_z", "win_co2_z0 + win_len / 2 - label_h / 2", "derived: the CO2 label's baseline, its cap height centred on its window")
@@ -249,15 +249,18 @@ def face_features(s: Script) -> dict:
 
 
 def _field_pieces(s: Script) -> list[tuple[str, str, tuple]]:
-    """(kind, face, (u0, u1, z0, z1)) numbers: the layout's intake and outlet pieces, carved round the face's own
-    features (`face_features`, the layout knows only the openings and the snap strips)."""
+    """(kind, face, (u0, u1, z0, z1)) numbers: the layout's intake and outlet blocks (whole hex blocks carved round
+    the openings, the labels and the snap strips: shape_layout.whole_blocks), each WEB clear of the face's own
+    features too (`face_features`: the flexure besides what the layout knows), or the build stops."""
     feats = face_features(s)
     out = []
     for kind, face, b in LAYOUT.openings:
         if kind not in ("intake", "outlet"):
             continue
-        for q in SL.carve(SL._face_uz(face, b), feats.get(face, [])):
-            out.append((kind, face, q))
+        q = SL._face_uz(face, b)
+        if SL.carve(q, feats.get(face, [])) != [q]:
+            raise ValueError(f"{kind} block on the {face} {q} within {SL.WEB} of a face feature")
+        out.append((kind, face, q))
     return out
 
 
@@ -276,7 +279,7 @@ def _hole_fields(s: Script) -> None:
         names = tuple(f"{t}_{e}" for e in ("u0", "u1", "z0", "z1"))
         along = "x" if face in ("front", "rear") else "y"
         for n, val, what in zip(names, q, (f"{along} from", f"{along} to", "z from", "z to")):
-            s.param(n, _r(val), f"{LAY_NOTE}: {kind} field {i} on the {face}, {what} (carved round the labels and the flexure, WEB)")
+            s.param(n, _r(val), f"{LAY_NOTE}: {kind} field {i} on the {face}, {what} (a whole hex block, WEB clear of the openings, the labels and the snap strip)")
         at = {"rear": "case_d", "right": "case_w"}.get(face)
         count[kind] += SS.hole_field(s, f"{kind.capitalize()} {i}", face, *names, target="shell", at=at)
         out.append((kind, face, names))
