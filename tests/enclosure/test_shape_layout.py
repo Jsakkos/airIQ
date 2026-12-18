@@ -122,7 +122,7 @@ def test_snap_strips_are_marked_for_the_hole_fields(lay):
     kos = SL.keepouts(lay)
     for side in lay.snap_sides:
         strip = kos[f"snap_{side}"]
-        f = SL.case_features(lay.W, lay.D, lay.H, lay.snap_sides, lay.snap_tab)
+        f = SL.case_features(lay.W, lay.D, lay.H, lay.snap_sides, lay.snap_tab, lay.snap_at)
         for feat in (f["shell"][side], f["base"][side]):
             assert all(strip[i] <= feat[i] and feat[i + 3] <= strip[i + 3] for i in range(3))
 
@@ -205,3 +205,53 @@ def test_carve_keeps_the_web_between_pieces():
         for b in holes[i + 1:]:
             assert ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 >= 2 * r + web - 1e-6
         assert not (15.0 - SL.WEB - r < a[0] < 25.0 + SL.WEB + r and 8.0 - SL.WEB - r < a[1] < 10.0 + SL.WEB + r)
+
+
+# --- Task 4 (model B) ------------------------------------------------------------------------------
+
+def test_b_snap_keeps_off_the_sen66_outlet():
+    """Task 4: with the ports to a side wall the snap tabs sit toward the rear (their ends clr_remove short of the
+    base's pocket, inside the rear rim), so the side wall's strip stays off most of the SEN66's outlet port."""
+    b = SL.layout_b()
+    assert b.snap_at == pytest.approx(b.D - SL.snap_reach()["rim"] - SL.CLR_REMOVE - SL._form()["snap_len"] / 2)
+    oc = SL.apply(b.sen_rot, b.sen_at, SL.sen_local()["outlet"])
+    r = SL.SEN["outlet_d"] / 2
+    strip = SL.keepouts(b)["snap_left"]
+    assert strip[1] >= oc[1] + r * 0.8                  # only the port's far edge reaches the strip's y
+    assert SL.case_features(b.W, b.D, b.H, b.snap_sides, b.snap_tab, b.snap_at)["shell"]["left"][4] <= b.D - SL.snap_reach()["rim"] - SL.CLR_REMOVE + 1e-9
+
+
+def test_b_cable_runs_beside_the_deepest_sen66s_plug():
+    """Task 4 (the check's extremes): the GH cable's run beside the SEN66's plug clears the plug of a 21.8 deep module."""
+    b = SL.layout_b()
+    plug = SL.keepouts(b)["plug_sen66"]
+    r = SL._gh_d() / 2
+    xs = [p[0] for name, pts in b.paths if name == "gh" for p in pts[1:]]
+    assert min(xs) - r >= plug[3] + SL.SEN_D_TOL - 1e-9
+
+
+def test_b_usb_opening_and_its_chamfer_on_the_rear_flat():
+    """Task 4: the USB-C opening's chamfer stays on the rear's flat (the build's chamfer failed past it), and B keeps
+    the owner's plan radius of at least 3."""
+    b = SL.layout_b()
+    usb = SL.keepouts(b)["face_usb"]
+    assert b.r_plan >= SL.R_PLAN_B
+    assert usb[3] + SL.USB_CHAMFER <= b.W - b.r_plan + 1e-9 and usb[0] - SL.USB_CHAMFER >= b.r_plan - 1e-9
+
+
+def test_b_bay_clear_of_the_shell_tabs_way_down():
+    """Task 4 (the check's sweep): the slack bay stays clr_remove clear of the shell tabs' columns."""
+    b = SL.layout_b()
+    for tb in SL.case_features(b.W, b.D, b.H, b.snap_sides, b.snap_tab, b.snap_at)["shell"].values():
+        bay = b.slack_bay
+        apart_x = bay[3] + SL.CLR_REMOVE <= tb[0] + 1e-9 or tb[3] + SL.CLR_REMOVE <= bay[0] + 1e-9
+        apart_y = bay[4] + SL.CLR_REMOVE <= tb[1] + 1e-9 or tb[4] + SL.CLR_REMOVE <= bay[1] + 1e-9
+        assert apart_x or apart_y
+
+
+def test_b_fields_meet_the_open_area_minimums():
+    """Task 4 (controller ruling 3): B's intake on the front, the outlet on the SEN66's side wall and the rear."""
+    b = SL.layout_b()
+    assert SL.open_area(b, "intake") >= 154.5 and SL.open_area(b, "outlet") >= 296.0
+    assert {f for k, f, _ in b.openings if k == "intake"} == {"front"}
+    assert {f for k, f, _ in b.openings if k == "outlet"} == {"left", "rear"}
