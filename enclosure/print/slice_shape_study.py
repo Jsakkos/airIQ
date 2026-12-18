@@ -8,7 +8,9 @@ One project per model, two plates:
 The script writes the process and filament presets (flattened from Bambu Studio's system presets,
 with the few keys this print changes), builds each project 3MF from the committed exports, slices it
 with the Bambu Studio CLI, and fills `different_settings_to_system` in the result: the CLI leaves it
-empty, and Bambu Studio then reopens the file at the parent presets' defaults (commit 8b88379).
+empty, and Bambu Studio then reopens the file at the parent presets' defaults, silently dropping every
+change the presets make (found on the light-guide slice, on the unmerged branch claude/light-guide-tuning-459fda).
+Written for Bambu Studio STUDIO_VERSION: the two stages and the patch work round that version's CLI.
 
     python enclosure/print/slice_shape_study.py            # both models
     python enclosure/print/slice_shape_study.py a          # one
@@ -34,6 +36,7 @@ BUILD = ENC / ".build" / "print"
 MODELS = ("a", "b")
 
 DEFAULT_STUDIO = Path(r"C:\Program Files\Bambu Studio\bambu-studio.exe")
+STUDIO_VERSION = "02.06.00.51"           # the Bambu Studio (exe file version) the committed projects were sliced with
 SYSTEM = Path(os.environ.get("APPDATA", "")) / "BambuStudio" / "system" / "BBL"
 
 MACHINE_JSON = HERE / "p1s_0.4.machine.json"
@@ -79,6 +82,28 @@ def studio_path() -> Path | None:
     if env:
         return Path(env) if Path(env).exists() else None
     return DEFAULT_STUDIO if DEFAULT_STUDIO.exists() else None
+
+
+def studio_version(path: Path) -> str | None:
+    """The exe's file version as Windows shows it ("02.06.00.51"), from its version resource; None where it can't
+    be read (not Windows, no resource)."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+    ver = ctypes.WinDLL("version")
+    size = ver.GetFileVersionInfoSizeW(str(path), None)
+    if not size:
+        return None
+    buf = ctypes.create_string_buffer(size)
+    if not ver.GetFileVersionInfoW(str(path), 0, size, buf):
+        return None
+    ptr, n = ctypes.c_void_p(), wintypes.UINT()
+    if not ver.VerQueryValueW(buf, "\\", ctypes.byref(ptr), ctypes.byref(n)) or n.value < 16:
+        return None
+    ffi = ctypes.cast(ptr, ctypes.POINTER(ctypes.c_uint32 * 4)).contents   # VS_FIXEDFILEINFO's first four words
+    ms, ls = ffi[2], ffi[3]                                                 # dwFileVersionMS, dwFileVersionLS
+    return f"{ms >> 16:02d}.{ms & 0xFFFF:02d}.{ls >> 16:02d}.{ls & 0xFFFF:02d}"
 
 
 # ---------------------------------------------------------------- presets
@@ -494,6 +519,9 @@ def run(models=MODELS) -> int:
     if not studio:
         print("Bambu Studio not found (install it or set BAMBU_STUDIO)")
         return 2
+    found = studio_version(studio)
+    if found != STUDIO_VERSION:
+        print(f"warning: Bambu Studio {found or '(version unreadable)'}, not {STUDIO_VERSION}: check the result")
     presets = write_presets()
     status = 0
     for m in models:

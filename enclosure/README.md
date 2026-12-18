@@ -3,8 +3,10 @@
 Parametric SolidCraft designs for the airQ and airQ mini enclosures (Plan 3,
 `docs/superpowers/plans/2026-11-25-airq-v3-3-enclosure.md`), and the reference parts they are
 checked against. The source is Python: generators under `src/` emit SolidCraft command scripts,
-and `build.py` runs them to write the `.sc` designs. Open a `.sc` file in SolidCraft (0.50 or
-later: the files are format `solidcraft/69`, saved by 0.50.0) to look at it. Every size is a named parameter in its Parameters table, and each
+and `build.py` runs them to write the `.sc` designs. Open a `.sc` file in SolidCraft to look at it. Two save
+formats are committed: `airq.sc`, `airq-mini.sc`, `coupons.sc` and most references are `solidcraft/69`, saved by
+0.50.0; `airq-snap.sc`, `airq-mini-snap.sc`, `reference/airq-tongue.sc`, `airq-mini-a.sc` and `airq-mini-b.sc` are
+`solidcraft/74`, saved by 0.51 (see "Toolchain" below). Every size is a named parameter in its Parameters table, and each
 parameter's comment gives its source.
 
 **Start here** (the owner's path to a printed enclosure):
@@ -115,9 +117,11 @@ is fixed when the generator writes the script:
 Change them in the generator (`layout_study` models, `MODEL` in `airq.py` / `airq_mini.py`) and rebuild.
 The `clr_*`, `wall` and the other favourites rebuild in place (`test_rebuilds_over_wall_and_clearances`).
 
-**Toolchain.** The committed designs were built with SolidCraft 0.50.0 (save format `solidcraft/69`)
-and the tests that compare a fresh build with the committed files assume that toolchain: a different
-SolidCraft can write different bytes for the same design (R38).
+**Toolchain.** Most committed designs were built with SolidCraft 0.50.0 (save format `solidcraft/69`).
+`airq-snap.sc`, `airq-mini-snap.sc` and `reference/airq-tongue.sc` were saved by SolidCraft 0.51 (format
+`solidcraft/74`), and the shape-study designs `airq-mini-a.sc` and `airq-mini-b.sc` by 0.51.2 (also
+`solidcraft/74`). The tests that compare a fresh build with the committed files assume the SolidCraft that saved
+each file: a different SolidCraft can write different bytes for the same design (R38).
 
 An unchanged design leaves the committed file untouched. When comparing builds, the random
 identities SolidCraft gives configuration rows are ignored.
@@ -1918,6 +1922,7 @@ SEN66, tongue and parts as the airQ mini; only the shell and base differ.
 | Front, left three-quarter | ![A](../docs/user-guide/img/study_a.png) | ![B](../docs/user-guide/img/study_b.png) |
 | Rear, right three-quarter | ![A rear](../docs/user-guide/img/study_a_rear.png) | ![B rear](../docs/user-guide/img/study_b_rear.png) |
 | Size (W × D × H, mm) | 68.45 × 41.09 × 35.45 | 45.98 × 41.09 × 75.6 |
+| Target (spec; owner's revision of 2026-12-17) | about 66 × 42 × 40; revised to about 68.5 wide | about 37 × 41 × 65; revised to about 76 tall |
 | Today's airq-mini | 69.5 × 50 × 42 | 69.5 × 50 × 42 |
 | Plan corner radius | 3.0 | 3.0 |
 | Board | flat on top, 27.6 up, on a pin from the floor | on edge, in the base's rib slots |
@@ -1927,6 +1932,8 @@ SEN66, tongue and parts as the airQ mini; only the shell and base differ.
 | Cables | GH 100 + Qwiic 50 | GH 100 + Qwiic 100 (slack bay above the board) |
 | Snap | tabs stand up from the base (front and rear); grooves in the shell | tabs on the shell's left and right walls, toward the rear |
 
+The antenna distances in the table are from the check (`shape_study_check`).
+
 Every piece of a hole field is a whole hex block: the table gives rows × the long rows' holes, and the short rows sit centred
 between the long ones. A field's blocks on one face share one lattice and their top row. A's intake is on its left
 wall, beside the tongue's passage and the SEN66's inlet end, so the air comes in where the sensors draw it. A's front
@@ -1935,7 +1942,8 @@ the intake and the outlet are 39.58 mm apart in A and 21.91 mm in B. The owner's
 the slim one, B the wider one, and the Wi-Fi RSSI of each on the shelf settles it.
 
 Files: `enclosure/airq-mini-a.sc`, `enclosure/airq-mini-b.sc` (built from `enclosure/src/airq_mini_a.py` and
-`airq_mini_b.py` with SolidCraft 0.51.2; the older designs are 0.50.0) and, per part,
+`airq_mini_b.py` with SolidCraft 0.51.2, save format `solidcraft/74`; most older designs are 0.50.0's
+`solidcraft/69`, see "Toolchain") and, per part,
 `enclosure/export/airq-mini-{a,b}-{shell,base,window_co2,window_pm}.{3mf,step}`. The renders come from
 `docs/user-guide/tools/shape_study_render.py`, which needs `solidcraft-cli` (on its default install path, or named in
 `SOLIDCRAFT_CLI`) to export the meshes into `enclosure/.build/render/`, and re-exports them whenever a `.sc` is newer:
@@ -1980,13 +1988,17 @@ include the supports, the prime tower and the purge.
   so Bambu Studio shows them as changes on top of the parent presets.
 - **Avocado preset.** "Bambu PETG Matte (avocado)" is Bambu PETG Basic's profile, renamed and given the
   avocado colour. If your Bambu Studio has an official PETG Matte profile, you can select it for filament 1
-  and reslice.
+  and reslice, but set the flushing volumes back first (next item).
 - **Colour changes.** The windows are 2.8 mm deep, so the clear prints only in the first 14 layers: about
   15 filament changes per shell, about 4.1 g of clear and 1.9 g of avocado purged, and a prime tower of
   1.3 g. The flush volumes are set, not computed: 450 mm³ from avocado to clear and 200 mm³ back (flush
-  multiplier 1). Bambu Studio's colour formula gives about 350 to 390 and 170. Every window layer is seen
-  through the whole window, so the flush into the clear is set well over the formula. If the windows still
-  come out tinted green, raise avocado-to-clear under Flushing volumes and reslice.
+  multiplier 1). Every window layer is seen through the whole window, so the flush into the clear is set
+  above what Bambu Studio's colour formula would give (an estimate, not read from Bambu Studio: about 350
+  to 390 and 170).
+  - **After switching a filament profile** (or a filament's colour), Bambu Studio may recompute the flushing
+    volumes from the colours. Open Flushing volumes, set avocado to clear back to 450 and clear to avocado
+    back to 200, then reslice.
+  - If the windows still come out tinted green, raise avocado-to-clear under Flushing volumes and reslice.
 - **Bed temperature warning.** Bambu Studio warns that the textured plate's 70 °C (PETG Basic's own
   setting) is above the filament's softening temperature. This is Bambu's usual PETG warning: print
   with the door open or the top glass off, as Bambu advises for PETG.
@@ -1994,16 +2006,26 @@ include the supports, the prime tower and the purge.
   bottom, reach in through it, and hold up the rear wall (the ceiling when face down), A's H1 clamp rib
   and B's rear top rib. They come out through the open bottom: A has 8.2 g, B has 8.1 g. Blockers keep
   supports out of the first 2.2 mm of the front wall (the windows, labels and button) and out of the
-  space over B's intake holes.
+  space over B's intake holes, with one exception: blockers remove only branch tips, not trunks, so B's
+  rear-top-rib support still stands on B's intake field and passes through one of its holes (next items).
 - **A's H2 clamp rib needs no support.** It stands over the button, where no tree reaches, so its front
   is a 45° chamfer from the roof down to its stop, which starts on H2's centre line and passes over SW1.
 - **B's rear top rib stands on the front wall (B).** The rib is 62 mm from the open bottom and 28 mm up,
   so no tree from outside can reach it. It can't be sloped either: J4's plug room and the slack bay fill
-  the whole space under it in print (see `PRINT_UNSLOPED` in `airq_mini_b.py`). Its tree is a trunk about
-  4 mm across. The trunk stands on the inside of the front wall, over the 6 × 3 intake field beside the
-  CO₂ window, with a single-line stub down through one of its holes to the bed: the right-hand hole of the
-  second row up. After printing, snap the tree off inside, then push the stub out of the hole. Check that
-  the holes under the trunk's foot are clear.
+  the whole space under it in print (see `PRINT_UNSLOPED` in `airq_mini_b.py`). Its support is in two
+  separate pieces, both at the 6 × 3 intake field beside the CO₂ window. The hole they use is the
+  right-hand hole of the field's second row up (counting up the device, as it stands on the shelf).
+  - **The stub** is a single line standing on the bed inside that hole, from 0.2 to 2.0 mm up in the print.
+  - **The tube** carries the rib. It is hollow, about 4.6 mm across, and starts 2.2 mm up. Its foot rests
+    on the front wall's inner face in a ring round the stub's hole. At the foot, the ring overhangs the
+    edges of the five holes round that hole by up to about 0.2 mm: the two below it, the one to its left
+    and the two above it.
+  - The stub doesn't hold the tube up. If the tube's foot lets go of the wall during the print, the tube
+    tips and the rear top rib droops.
+  - After printing, snap the tube off inside, then push the stub out of its hole. Clear six holes: the
+    stub's hole and the five round it.
+  - At assembly, check that the rear top rib is straight and still clamps the board's top end at the
+    rear: with the shell on, the board must not lift in its rear slot.
 - **Left unsupported.** These were checked on the slice:
   - B's snap tabs: the slicer doesn't ask for support under them.
   - B's tongue rail: the closed end of its groove bridges the groove's 1.9 mm. The slicer prints the walls
@@ -2013,15 +2035,17 @@ include the supports, the prime tower and the purge.
 
 To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It
 needs Bambu Studio, writes the process and filament presets next to the projects, and slices both models in
-about 20 s. `tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on
-filament 2, the filaments per plate, the listed changes and the flush. It also slices both models into a
-temporary folder and checks the same things there; that part is skipped without Bambu Studio. The presets
+about 20 s. The projects were sliced with Bambu Studio 02.06.00.51, and the script is written for that version:
+its two slicing stages and the patch that lists the changed settings work round that version's CLI. On another
+version the script prints a warning; check its result in Bambu Studio before printing.
+`tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on filament 2, the
+filaments per plate, the listed changes and the flush. It also slices both models into a temporary folder and
+checks the same things there; that part is skipped without Bambu Studio or with a version other than
+02.06.00.51. The presets
 (`shape_study.process.json`, `avocado_petg_matte.filament.json`, `clear_petg.filament.json`,
 `p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import > Import Configs.
 
 ### Assembly and taking apart
-
-The antenna distances in the table are from the check (`shape_study_check`).
 
 **airq-mini-a** (the board lies flat over the SEN66 and the tongue, so everything under it goes in first)
 
@@ -2029,12 +2053,19 @@ The antenna distances in the table are from the check (`shape_study_check`).
 2. Plug the Qwiic into the tongue, then drop the tongue into its channel at the left.
 3. Lay both cables on their routes: the GH runs up beside the SEN66's plug, left over the tongue and under where the
    board will be, then up the left side to J2; the Qwiic runs up the left of the tongue to J4.
+   - Their spare length goes in the slack bay: about 28 mm of GH (100 mm cable, 72 mm route) and about 9 mm of
+     Qwiic (50 mm cable, 41 mm route).
+   - The bay is the floor in front of the SEN66, between the base's front tab and the cradle's front ribs. It
+     runs from the SEN66's left end to H2's standoff and is 10 mm high.
+   - Keep the loops in it: under 10 mm, out of the tongue's passage at the left, and off the board's underside.
 4. Set the board on the H2 pin, over the SEN66 (its H1 corner may rest on the SEN66's top, a 0.2 gap: support, not a
    defect).
 5. Plug J2 and J4 from the left; that side is open while the shell is off.
 6. Lower the shell straight down onto the base: its H1 clamp rib and the tongue's tip rib find the board and the
    tongue, and the base's front and rear tabs click into the shell's grooves.
-7. To take it apart, pull the shell straight up and off, unplug J2 and J4, then lift the board.
+7. To take it apart, pull the shell straight up and off, unplug J2 and J4, then lift the board. Then lift the
+   tongue out of its channel with its Qwiic still in it, unplug the GH from the SEN66, and lift the SEN66 out of its
+   cradle.
 
 **airq-mini-b**
 
@@ -2042,10 +2073,14 @@ The antenna distances in the table are from the check (`shape_study_check`).
    about 3.6 mm from the SEN66's plug, which is too little room to plug it.
 2. Drop the board into its base slots: its front and rear edges go into the vertical rib slots, below the
    components.
-3. Plug the GH's other end into J2. The slack bay above the board takes the loop.
+3. Plug the GH's other end into J2. Its spare, about 37 mm (100 mm cable, 63 mm route), goes in the slack bay
+   above the board.
+   - The bay sits on the board's top end, round J2's and J4's plugs, so the loops lie on the board's top edge.
+   - Let them rest there; don't push them down onto it. The spec says the cables must not press on the boards.
 4. Clip the tongue into the shell (tilt it about 7.6° under the hook) and plug its Qwiic.
-5. Hold the shell over the base and plug the Qwiic's other end into J4 from the side, then lower the shell until the
-   side tabs click.
+5. Hold the shell over the base and plug the Qwiic's other end into J4 from the side. Its spare, about 47 mm (100 mm
+   cable, 53 mm route), goes in the slack bay with the GH's loop, resting the same way. Then lower the shell until
+   the side tabs click.
 6. To take it apart, pull the shell straight up and off; the tongue comes with it. Unplug the Qwiic at J4, or
    support the tongue: its clip is weakest in +x.
 
@@ -2057,9 +2092,23 @@ The antenna distances in the table are from the check (`shape_study_check`).
   wall. The rib grows from the front wall, clear of the hole cuts.
 - B's button is a flexure in the front wall with a sealed shroud behind its slot (1.63 mm² of leak), because SW1
   sits below the 10 mm line. In both, `flex_over` is 0.04: judge the button's feel on the print.
-- Snap strain is 0.68 % and the release force about 27 N on both sides. B's tongue clip is 1.64 %, pushed in with
-  about 3.5 N; cycle it only when servicing the tongue.
+- Snap strain is 0.68 % in both models. The release force is about 27 N for the two tabs together (pulled at
+  once), the same in A and B. B's tongue clip is 1.64 %, pushed in with about 3.5 N; cycle it only when servicing
+  the tongue.
 - B's snap sits toward the rear, which blocks 0.78 % of the SEN66's outlet.
+- 7 of B's 43 intake holes sit in front of the tongue. It lies across the 8 × 4 field, 61.5 to 66.1 mm up, its
+  front edge 0.2 mm behind the front wall's inner face. 3 of the 7 face the PCB's edge and 4 the space its parts
+  take under it.
+
+### First-print checks
+
+- B's snap tabs flex free of the wall. Each tab stands 0.45 mm off the inside of its side wall. Face down, its first
+  layers are an overhang about 10 mm long beside the wall, so check that the tab didn't sag or fuse to the wall and
+  still springs.
+- The board doesn't rock at A's H2. Since the rib's front became a 45° chamfer, the H2 clamp rib's stop (the
+  face over the board) is only 1.5 mm long: the rear half of the 3 mm square, from H2's centre line back. On the
+  first assembly, shake the closed unit gently: the board must not rattle.
+- B's intake holes round the rear-top-rib stub are clear, and the rear top rib holds the board ("Printing" above).
 
 ### Owner's comparison checklist
 

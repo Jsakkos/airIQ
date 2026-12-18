@@ -1,9 +1,11 @@
 """The airQ mini shape study's shared form language (models A and B).
 
 One look for both models: a rounded block (vertical edges `r_plan`, top edges `r_top`) shelled from below,
-a base that closes it with a `reveal` shadow line, a hand snap (free internal tabs on two opposite walls, a
-45 degree ridge on each in a groove of the base, no tools), hex-packed hole fields for the airflow, clear PETG
-windows for the light, and a flexure button in the face wall. Both generators (`airq_mini_a`, `airq_mini_b`) import this module; it holds no positions,
+a base that closes it with a `reveal` shadow line, a hand snap (no tools: a cantilever tab on each of two opposite
+walls with a 45 degree ridge at its free end; `hand_snap` tab_on "shell", model B: the tab hangs inside the shell's
+wall and its ridge seats in a groove of the base; tab_on "base", model A: the tab stands up from the base's rim and
+its ridge seats in a groove in the shell's wall), hex-packed hole fields for the airflow, clear PETG windows for the
+light, and a flexure button in the face wall. Both generators (`airq_mini_a`, `airq_mini_b`) import this module; it holds no positions,
 every helper takes parameter expressions.
 
 Frame: the front face is the plane y = 0 (outward normal -y), x runs right, z up from the shelf, the
@@ -53,8 +55,9 @@ def field_area(n: int, d: float = 2.2) -> float:
 
 
 def hand_snap_specs(v) -> dict:
-    """The hand snap's numbers. Each ridge sits at the free end of an internal tab (width snap_len, load arm
-    snap_arm, thickness wall, PETG: `hand_snap`); `v` evaluates parameter expressions (`Script.v`). strain = 1.5 t d / L^2,
+    """The hand snap's numbers, the same for both `hand_snap` cases: each ridge sits at the free end of a cantilever
+    tab (width snap_len, load arm snap_arm, thickness wall, PETG) that hangs inside the shell's wall (tab_on "shell")
+    or stands up from the base's rim (tab_on "base"); `v` evaluates parameter expressions (`Script.v`). strain = 1.5 t d / L^2,
     k = 3 E I / L^3 with I = b t^3 / 12, release (both sides together) = 2 k d (tan 45 + mu) / (1 - mu tan 45)
     with mu = tan(FRICTION_DEG); hold equals release (symmetric 45 degree flanks)."""
     b, L, t, d = v("snap_len"), v("snap_arm"), v("wall"), v("snap_bump")

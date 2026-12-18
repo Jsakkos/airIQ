@@ -16,7 +16,9 @@ one into the insert matrix.
   right wall; the SEN66 stands under it, ports to the rear (`airq_mini_check.placements`' pose); the
   tongue stands on edge in the passage left of the SEN66 (`airq_mini`). Owner 2026-12-17 (the slim
   option): W follows J2's plug room (its plug ends at the left wall), so A is about 68.5 wide; the SEN66
-  stands clear of the base rim on the right and of the rear snap pad (port gap 4.45); the antenna strip
+  stands clear of the base rim on the right and, at the rear, clr_align in front of where a shell-tab snap's
+  pad would reach (`snap_reach` "pad", 6.1 in from the outer face; A's own snap is a base tab, whose ridge and
+  flex room end 1.9 behind the module's port face) (port gap 4.45); the antenna strip
   is about 1.8 from the SEN66, accepted. The tongue's front edge stands clr_align inside the base rim (the
   VEML7700 2.45 behind the wall's inner face: the rim keeps it there); the GH cable rises up the module's
   front, crosses over the tongue under the board and rises past the board's left edge to J2. The intake is on
@@ -586,7 +588,8 @@ def _opening(kind: str, face: str, W: float, D: float, u0: float, u1: float, z0:
 
 def layout_a() -> Layout:
     """Model A: today's mini arrangement in a vertical-faced block (the brief), widened for J2's and J4's plug
-    room and with the SEN66 clear of the base rim and the rear snap pad (owner 2026-12-17)."""
+    room and with the SEN66 clear of the base rim and, at the rear, of a shell-tab snap pad's reach (A's snap is a
+    base tab, which that reach also clears; owner 2026-12-17)."""
     L, Dp = MAIN["outline"]
     t, hp = MAIN["thickness"], MAIN["max_part_height"]
     over = -MAIN["antenna"]["module_body"][0][1]
@@ -605,7 +608,8 @@ def layout_a() -> Layout:
     rots = _mini_rots()
     board_rot, board_at = rots["airq-main"], (bx0, yf + Dp, bz0)
     # the SEN66 clr_align inside the base rim on the right (the rest of the width widens the passage), its port
-    # face clr_align in front of the rear snap pad (the outlet field straight behind it); ports rear, inlet end left
+    # face clr_align in front of a shell-tab snap pad's reach (snap_reach "pad"; A's rear base tab, its ridge and
+    # its flex room end behind that) with the outlet field straight behind it; ports rear, inlet end left
     sx0 = W - R["rim"] - cA - S["L"]
     sen_rot, sen_at = rots["sen66"], (sx0, D - R["pad"] - cA, floor)
     ty0 = R["rim"] + cA                                    # its front edge (the VEML7700) at the base rim's inner face
@@ -614,7 +618,8 @@ def layout_a() -> Layout:
                  0.0, {}, (0.0,) * 6, snap_sides=("front", "rear"), snap_tab="base")
     parts, f = part_boxes(lay), case_features(W, D, H, ("front", "rear"), "base")
     sen = parts["sen66"]
-    # the slack bay: along the floor in front of the SEN66, under the 10 mm rule, behind the rim and the pads
+    # the slack bay: along the floor in front of the SEN66, under the 10 mm rule, behind the rim and the base's front
+    # snap tab (f["base"]: tab_on "base" gives the tabs, their ridges and flex room)
     y0 = max([f["pocket"][1] + cA] + [b[4] + cA for b in f["base"].values()
                                        if b[1] < D / 2 and b[0] < sen[3] and sen[0] < b[3]])
     bay = (max(sen[0], f["pocket"][0]), y0, floor, min(sen[3], f["pocket"][2]), sen[1] - cA, OPEN_MIN)
@@ -634,10 +639,11 @@ def layout_a() -> Layout:
     p4 = apply(board_rot, board_at, _conn_local("j_qwiic_aux")["end"])
     x_q, x_j4 = bx0 - cA - _qw_d() / 2, p4[0] + _qw_d() / 2
     qw_path = (pt, (x_q, pt[1], pt[2]), (x_q, pt[1], p4[2]), (x_j4, pt[1], p4[2]), (x_j4, p4[1], p4[2]))
-    # the intake over the flat of the left wall (between the plan fillets: the layout's own r_plan, Task 3), z from
-    # the 10 mm rule to 3 under the board: controller ruling, Task 5b (the front's labels, light hole, button and snap
-    # strip left no room for whole blocks; the spec allows the sides): beside the tongue's passage and the SEN66's
-    # inlet end, the front quiet
+    # the intake over the flat of the left wall (between the plan fillets, Task 3: this first pass spans it inside the
+    # form's r_plan, f["r_plan"], only to find the plan radius the layout allows, r; the return below spans it inside
+    # r), z from the 10 mm rule to 3 under the board: controller ruling, Task 5b (the front's labels, light hole, button
+    # and snap strip left no room for whole blocks; the spec allows the sides): beside the tongue's passage and the
+    # SEN66's inlet end, the front quiet
     r = _finish(lay, bay, gh_path, qw_path, intake=("left", "y", f["r_plan"], D - f["r_plan"], OPEN_MIN, bz0 - 3.0),
                 outlet_face="rear").r_plan
     # Task 3 (the spec's outlet >= 296 mm2; straight off the outlet port gives 106): the outlet over the rear wall's
