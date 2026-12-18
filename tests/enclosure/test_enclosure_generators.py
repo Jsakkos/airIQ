@@ -70,10 +70,10 @@ def test_component_names_are_the_plan_interfaces():
     ref_fpc_adapter; Task 2 adds the coupons design. insert_design names the component after
     the design."""
     assert {encbuild.module(n).DESIGN for n in encbuild.DESIGNS} == {
-        "ref_sen66", "ref_epd", "ref_sfa40", "ref_main", "ref_tongue", "ref_fpc_adapter", "coupons", "airq", "airq-mini", "airq-snap", "airq-mini-snap", "airq-mini-a"}
+        "ref_sen66", "ref_epd", "ref_sfa40", "ref_main", "ref_tongue", "ref_fpc_adapter", "coupons", "airq", "airq-mini", "airq-snap", "airq-mini-snap", "airq-mini-a", "airq-mini-b"}
     for name, s in SCRIPTS.items():
         assert s.commands[0] == {"command": "file.new", "params": {"name": encbuild.module(name).DESIGN}}
-        assert encbuild.module(name).OUTPUT.startswith("reference/") == (name not in ("coupons", "airq", "airq-mini", "airq-snap", "airq-mini-snap", "airq-mini-a"))
+        assert encbuild.module(name).OUTPUT.startswith("reference/") == (name not in ("coupons", "airq", "airq-mini", "airq-snap", "airq-mini-snap", "airq-mini-a", "airq-mini-b"))
 
 
 @pytest.mark.parametrize("name", list(encbuild.DESIGNS))
@@ -122,6 +122,7 @@ def test_every_body_is_named(name):
     # the fastener-free variants: the same bodies, and the release key (a tool) last
     expected |= {f"{n}-snap": [*expected[n], "release_key"] for n in ("airq", "airq-mini")}
     expected["airq-mini-a"] = ["shell", "base", "window_co2", "window_pm"]       # the shape study's model A
+    expected["airq-mini-b"] = ["shell", "base", "window_co2", "window_pm"]       # the shape study's model B
     assert SCRIPTS[name].bodies == expected[name]
 
 
