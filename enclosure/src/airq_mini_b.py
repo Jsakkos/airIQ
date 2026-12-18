@@ -14,9 +14,11 @@ rear edges low, under its parts (a tall lip on the bare face, a low toe on the p
 edge), resting on their seats; the shell's top ribs stop clr_align over its top end, with prongs either side. The
 SEN66 stands on two rails in a cradle of corner ribs (clr_align round it, its port face the datum; the port side's
 ribs under the outlet port). The tongue clips into the shell and comes down with it (the check's RIDES_WITH_SHELL):
-its left end slides into a groove of a rail on the left wall, its right end swings up past a hook on a clip arm;
-front stops, a rear stop and stubs over it locate it to clr_align. The button's beam is sealed from the inside by
-a shroud plate, the rod through a hole rod_d + 2 clr_remove across. The cables' spare
+its left end slides (tilted) into a groove of a rail on the left wall, its right end swings up past a hook on a
+clip fin along y; a top fin over it and the groove locate it to clr_align (the front wall to clr_remove). B prints
+front-face down, so the shell's inner features grow from the front wall or are sloped (PRINT_UNSLOPED lists what is
+not). The button's beam is sealed from the inside by a shroud plate (clear of the beam's largest excursion and a
+bridge's sag), the rod through a hole rod_d + 2 clr_remove across. The cables' spare
 lies in the layout's bay over the board's top end, round J2's and J4's plugs (the check's `ko_bay`).
 
 Every position comes from the layout (comment "shape_layout.layout_b") or from interface.yaml (the board), as
@@ -24,6 +26,7 @@ parameters; `placements` puts the references where the layout does. The check is
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import board_sources as B
@@ -152,8 +155,11 @@ def _holding_params(s: Script) -> None:
     p("flex_slot", 0.5, "slots round the flexure beam (cut through its skin; shape_study.face_flexure)")
     p("rod_d", 2.4, "pad rod diameter (the actuator is 2.0 wide; shape_study.face_flexure's)")
     p("shroud_m", 0.5, "button shroud: the plate's margin round the beam's slot, sealed into the wall")
-    p("shroud_in", 0.1, "button shroud: the plate's reach past the wall's inner face (clr_align short of the base core and the board slot at wall + clr_snap)")
-    p("shroud_y0", "flex_t + sw_travel + flex_gap + clr_align", "derived: the shroud plate's front: clr_align behind the beam at its full travel (flex_gap + sw_travel)")
+    p("flex_free", "flex_stop * (1 + 1.5 * (rod_d / 2 + 0.5) / flex_len)", "derived: the beam's largest excursion: its free end (rod_d / 2 + 0.5 past SW1's axis) with the rod at the hard stop flex_stop (a cantilever runs straight past its load: slope 1.5 d / L)")
+    p("shroud_sag", 0.2, "button shroud: allowance for the plate's bridge sagging toward the beam (B prints front-face down)")
+    p("shroud_y0", "flex_t + flex_free + clr_align + shroud_sag", "derived: the shroud plate's front: clr_align and the sag allowance behind the beam at its largest excursion")
+    p("shroud_t", 0.4, "button shroud: the plate's thickness in front of the board's front slot (two 0.2 layers)")
+    p("shroud_thick", 0.8, "button shroud: the plate's thickness either side of the board's front slot")
     p("shroud_hole_d", "rod_d + 2 * clr_remove", "button shroud: the rod's hole through the plate (review: rod_d + 2 clr_remove at most)")
     p("prong_chamfer", 0.5, "top ribs: lead-in chamfer on the prongs' tips (the shell closed blind lands on the board)")
     p("flex_ring_d", 3.4, "shape study B: the button's debossed ring, outer diameter: inside the beam's free end (rod_d / 2 + 0.5 past SW1's axis)")
@@ -172,7 +178,8 @@ def _holding_params(s: Script) -> None:
     p("toe_h", 0.55, "board slots: the parts-face toe's height over the board's lower end: under SW1's body (STEP z 6.65) and the module (from X 59) less clr_align")
     p("slot_lx0", "board_x0 - clr_align - slot_t", "derived: the bare-face lip's outer face")
     p("slot_tx0", "board_x1 + clr_align", "derived: the parts-face toe's inner face")
-    p("slot_y0", "wall + clr_snap", "derived: the front slot's front, on the base core's outer line (behind the shell's wall)")
+    p("slot_y0", "shroud_y0 + shroud_t + clr_align", "derived: the front slot's front, clr_align behind the button shroud's plate (inside the base core's outer line, wall + clr_snap)")
+    p("top_fx0", "slot_lx0 + 0.2", "derived: the front top rib's and bare prong's outer face, off the intake's last column (they reach the front wall)")
     p("prong_d", 4.0, "top ribs: the prongs' reach down the board's faces")
     p("prong_fd", 1.0, "top ribs: the front prong on the parts face, over J3 (its top 1.4 under the board's end)")
     p("top_fy1", _r(SL.keepouts(LAYOUT)["plug_j2"][1] - SL._form()["clr_align"]), f"{LAY_NOTE}: the front top rib's rear, clr_align short of J2's plug room (and the bay)")
@@ -189,21 +196,20 @@ def _holding_params(s: Script) -> None:
     p("crib_pry1", "snap_mid - snap_len / 2 - clr_remove", "derived: the port side's rear rib ends clr_remove short of the left snap tab")
     p("rail_w", 2.0, "SEN66 seat rails: width")
     p("rail_in", 2.0, "SEN66 seat rails: inset from the module's faces (inside a 20.8 deep module)")
-    # tongue posts (base) and cage (shell)
+    # the tongue's clip (shell)
     p("tongue_pcb0", "tongue_top - tongue_t", "derived: the tongue's PCB underside (its parts below)")
     p("tg_ledge", 1.4, "tongue clip: the left groove's ledge under the tongue's left end (its part-free strip, short of the HDC3022 island's slot at 1.5)")
     p("tg_ledge_t", 1.0, "tongue clip: the left ledge's and the hook's thickness")
-    p("tg_rail_y0", "tongue_y0 + 2.5", "derived: the left rail's front, 2.5 behind the tongue's front edge (off the intake's front band)")
+    p("tg_mouth", 0.5, "tongue clip: lead-in on the left ledge's mouth (the tongue goes in tilted: the groove's height takes it over tg_ledge - tg_mouth)")
     p("tg_hook", 0.8, "tongue clip: the hook's reach under the tongue's right end (its part-free strip behind the VEML7700)")
-    p("tg_clip_t", 1.2, "tongue clip: the clip arm's thickness (x)")
-    p("tg_clip_y0", "tongue_y0 + 5", "derived: the clip arm's front")
-    p("tg_clip_y1", "tongue_y0 + 11", "derived: the clip arm's rear (6 wide, round the tongue's centre of mass at about 6.5 back)")
+    p("tg_clip_t", 1.2, "tongue clip: the clip fin's thickness (x; it flexes in x)")
+    p("tg_clip_h", 2.4, "tongue clip: the clip fin's height (z), from the hook's underside")
+    p("tg_hook_y0", "tongue_y1 - 3", "derived: the hook's front: 3 long at the fin's free end (the fin bends most at the hook's front)")
     p("tg_ramp", 0.8, "tongue clip: the hook's lead-in chamfer, the whole reach (the right end swings up past it)")
-    p("tg_stop_w", 0.8, "tongue clip: the front stops' width, either side of the light window (in the intake fields' gap)")
-    p("tg_rear_x0", "tongue_x0 + 3", "derived: the rear stop's left end")
-    p("tg_rear_x1", "tongue_x0 + 11.5", "derived: the rear stop's right end, short of the Qwiic plug's room")
-    p("tstub_w", 2.0, "tongue clip: the stubs over the tongue, square")
-    p("tlip_t", 1.2, "tongue clip: the rear stop's thickness")
+    p("tg_top_x0", "veml_x - veml_d / 2", "derived: the top fin's left face, over the light window (in the intake fields' gap)")
+    p("tg_top_x1", "veml_x + veml_d / 2", "derived: the top fin's right face")
+    p("tg_top_y1", "tongue_y0 + 10", "derived: the top fin's rear end")
+    p("tlip_t", 1.2, "tongue clip: the left groove's closed rear end (the +y stop), its thickness")
     p("roof_in", "H - wall + 0.3", "derived: into the shell's top wall (what hangs from it joins)")
     # slack bay (kept free: the check's ko_bay)
     bay = LAYOUT.slack_bay
@@ -299,14 +305,16 @@ def _board_holding(s: Script) -> None:
         sy0, sy1 = ("slot_y0", "board_y0 - clr_align") if end == "front" else ("board_y1 + clr_align", y1)
         _box(s, f"Board slot {end} stop", "slot_lx0", sy0, f0, stop_x1, sy1, lip_top, "base")
     z_rib = "board_z1 + clr_align"
-    for end, y0, y1, fd in (("front", "board_y0", "top_fy1", "prong_fd"), ("rear", "top_ry0", "board_y1", "prong_d")):
-        _box(s, f"Board top rib {end}", "slot_lx0", y0, z_rib, "slot_tx0 + slot_t", y1, "roof_in", "shell")
-        _box(s, f"Board top prong {end} bare", "slot_lx0", y0, "board_z1 - prong_d", "board_x0 - clr_align", y1, f"{z_rib} + 0.3", "shell")
+    # the front rib and its prongs reach the front wall (B prints front-face down: they grow from it); the rear's hang
+    # from the roof (PRINT_UNSLOPED)
+    for end, y0, y1, fd, lx in (("front", "wall - 0.3", "top_fy1", "prong_fd", "top_fx0"), ("rear", "top_ry0", "board_y1", "prong_d", "slot_lx0")):
+        _box(s, f"Board top rib {end}", lx, y0, z_rib, "slot_tx0 + slot_t", y1, "roof_in", "shell")
+        _box(s, f"Board top prong {end} bare", lx, y0, "board_z1 - prong_d", "board_x0 - clr_align", y1, f"{z_rib} + 0.3", "shell")
         _box(s, f"Board top prong {end} parts", "slot_tx0", y0, f"board_z1 - {fd}", "slot_tx0 + slot_t", y1, f"{z_rib} + 0.3", "shell")
     # lead-ins on the prongs' tips, on the edge toward the board
     v = s.v
     for end, y0, y1, fd in (("front", "board_y0", "top_fy1", "prong_fd"), ("rear", "top_ry0", "board_y1", "prong_d")):
-        ym = v(f"({y0} + {y1}) / 2")
+        ym = v(f"({y0} + {y1}) / 2")                       # over the board's edge (the front prongs run on to the wall)
         s.chamfer(f"Board top prong {end} bare lead", [[v("board_x0 - clr_align"), ym, v("board_z1 - prong_d")]], "prong_chamfer", body="shell")
         s.chamfer(f"Board top prong {end} parts lead", [[v("slot_tx0"), ym, v(f"board_z1 - {fd}")]], "prong_chamfer", body="shell")
 
@@ -330,71 +338,107 @@ def _sen66_cradle(s: Script) -> None:
             _box(s, f"Cradle end {end} {side}", x0, y0, f0, x1, y1, top, "base")
 
 
-TONGUE_HOLD = ("Tongue rail left", "Tongue clip arm", "Tongue clip hook", "Tongue stop front 1", "Tongue stop front 2",
-               "Tongue stop rear", "Tongue stub 1", "Tongue stub 2")
+TONGUE_HOLD = ("Tongue rail left", "Tongue clip fin", "Tongue clip hook", "Tongue top fin")
+
+# B prints front-face down (+y up): what hangs from the roof or a side wall has a -y underside. These could not be
+# sloped (review fix round 2): the rear top rib and its prongs stand behind the cable bay (J4's plug room), so no
+# 45 degree gusset fits in front of them, and their -y face is no working face to chamfer away.
+PRINT_UNSLOPED = {
+    "Board top rib rear": "hangs 7.7 from the roof, 5.25 deep: the cable bay (ko_bay, J4's plug) in front of it",
+    "Board top prong rear bare": "under the rear rib, 4.0 more",
+    "Board top prong rear parts": "under the rear rib, 4.0 more",
+}
+# bridges (supported at both ends; no cantilever): the left groove's closed rear end over the groove's height, and
+# the button shroud's plate over the beam's pocket (its sag allowed for in shroud_y0)
+PRINT_BRIDGES = {"Tongue groove left": "tongue_t + 2 * clr_align", "Button shroud": "flex_w + 2 * flex_slot"}
 
 
 def _tongue_holding(s: Script) -> None:
-    """The tongue's clip in the shell (it comes down with it): a rail on the left wall with a groove its left end
-    slides into (ledge under, rail over, back wall clr_align off its end), a clip arm off its right end with a hook
-    under it (the right end swings up past the hook's lead-in), front stops either side of the light window, a rear
-    stop behind its rear edge, stubs over it; everything clr_align off it."""
+    """The tongue's clip in the shell (it comes down with it), everything grown from the front wall (B prints
+    front-face down): on the left a rail with a groove the tongue's left end slides into (ledge under with a lead-in
+    on its mouth, rail over, back wall clr_align off its end, closed clr_align behind its rear edge); on the right a
+    fin along y off its right edge (flexing in x) with a hook under its right end at the fin's free end (the right
+    end swings up past the hook's lead-in); over its right part a top fin in the intake fields' gap. The front wall
+    is the -y stop, clr_remove off its front edge."""
     v = s.v
     pcb0, z_hook = "tongue_pcb0 - clr_align", "tongue_pcb0 - clr_align - tg_ledge_t"
-    _box(s, "Tongue rail left", "wall - 0.3", "tg_rail_y0", z_hook, "tongue_x0 + tg_ledge", "tongue_y1", "roof_in", "shell")
-    _box(s, "Tongue groove left", "tongue_x0 - clr_align", "tg_rail_y0 - 0.1", pcb0, "tongue_x0 + tg_ledge + 0.1", "tongue_y1 + 0.1",
+    _box(s, "Tongue rail left", "wall - 0.3", "wall - 0.3", z_hook, "tongue_x0 + tg_ledge", "tongue_y1 + clr_align + tlip_t", "roof_in", "shell")
+    _box(s, "Tongue groove left", "tongue_x0 - clr_align", "wall", pcb0, "tongue_x0 + tg_ledge + 0.1", "tongue_y1 + clr_align",
          "tongue_top + clr_align", "shell", op="cut")
-    _box(s, "Tongue clip arm", "tongue_x1 + clr_align", "tg_clip_y0", z_hook, "tongue_x1 + clr_align + tg_clip_t", "tg_clip_y1", "roof_in", "shell")
-    _box(s, "Tongue clip hook", "tongue_x1 - tg_hook", "tg_clip_y0", z_hook, "tongue_x1 + clr_align + 0.3", "tg_clip_y1", pcb0, "shell")
-    s.chamfer("Tongue clip hook lead", [[v("tongue_x1 - tg_hook"), v("(tg_clip_y0 + tg_clip_y1) / 2"), v(z_hook)]], "tg_ramp", body="shell")
-    for i, (x0, x1) in enumerate((("veml_x - veml_d / 2 - tg_stop_w", "veml_x - veml_d / 2"),
-                                  ("veml_x + veml_d / 2", "veml_x + veml_d / 2 + tg_stop_w")), 1):
-        _box(s, f"Tongue stop front {i}", x0, "wall - 0.3", "tongue_pcb0", x1, "tongue_y0 - clr_align", "roof_in", "shell")
-    _box(s, "Tongue stop rear", "tg_rear_x0", "tongue_y1 + clr_align", "tongue_pcb0", "tg_rear_x1", "tongue_y1 + clr_align + tlip_t",
-         "roof_in", "shell")
-    for i, (dx, dy) in enumerate(((7.0, 5.0), (17.0, 8.0)), 1):
-        x0, y0 = f"tongue_x0 + {dx:g}", f"tongue_y0 + {dy:g}"
-        _box(s, f"Tongue stub {i}", x0, y0, "tongue_top + clr_align", f"{x0} + tstub_w", f"{y0} + tstub_w", "roof_in", "shell")
+    s.chamfer("Tongue groove mouth", [[v("tongue_x0 + tg_ledge"), v("(wall + tongue_y1) / 2"), v(pcb0)]], "tg_mouth", body="shell")
+    _box(s, "Tongue clip fin", "tongue_x1 + clr_align", "wall - 0.3", z_hook, "tongue_x1 + clr_align + tg_clip_t", "tongue_y1",
+         f"{z_hook} + tg_clip_h", "shell")
+    _box(s, "Tongue clip hook", "tongue_x1 - tg_hook", "tg_hook_y0", z_hook, "tongue_x1 + clr_align + 0.3", "tongue_y1", pcb0, "shell")
+    # the hook's front sloped 45 degrees in plan (it grows out of the fin), then its lead-in under the tongue's edge
+    s.chamfer("Tongue clip hook front", [[v("tongue_x1 - tg_hook"), v("tg_hook_y0"), v(f"({z_hook} + {pcb0}) / 2")]], "tg_hook", body="shell")
+    s.chamfer("Tongue clip hook lead", [[v("tongue_x1 - tg_hook"), v("tongue_y1 - 0.5"), v(z_hook)]], "tg_ramp", body="shell")
+    _box(s, "Tongue top fin", "tg_top_x0", "wall - 0.3", "tongue_top + clr_align", "tg_top_x1", "tg_top_y1", "roof_in", "shell")
 
 
 def tongue_hold_specs(v) -> dict:
-    """The tongue clip's stiffness at the tongue (N/mm) in each direction, PETG (snapfit.E_PETG), and the clip's
-    insertion: +x the clip arm, a cantilever tg_clip_t thick and as wide as its y span, from the roof to the hook;
-    -x the left rail's back wall (in compression, from the left wall); +y the rear stop, a cantilever from the roof
-    to the tongue's mid thickness; -y the front stops (joined to the front wall, in compression); +z the stubs and
-    the rail (in compression); -z the left ledge (a cantilever tg_ledge + clr_align long) and the hook (the arm in
-    tension, bent by the hook's offset). strain = 1.5 t d / L^2 at the hook's deflection tg_hook + clr_align."""
+    """The tongue clip's stiffness at the tongue (N/mm) in each direction, PETG (snapfit.E_PETG), and its fit.
+    +x the clip fin, a cantilever along y from the front wall (tg_clip_t thick, tg_clip_h high) loaded at the hook's
+    middle (the tongue's edge bears along it: conservative); -x the groove's back wall in compression; +y the
+    groove's closed rear end in compression; -y the front wall in compression (clr_remove off the tongue); +z the
+    groove's ceiling and the top fin (both joined to the roof) in compression; -z the left ledge (a cantilever from
+    the left wall) and the hook (the fin bent in z).
+    The clip: the hook must clear the tongue's edge by tg_hook + clr_align, bending the fin most at the hook's front:
+    `clip_strain` = 1.5 t d / L^2 there; `clip_lateral_n` the fin's lateral force at that deflection; `clip_push_n`
+    the hand's push on the tongue's right end to drive it up the 45 degree ramp, mu = tan(snapfit.FRICTION_DEG).
+    The insertion: the tongue goes in tilted `tilt_deg` (its right end under the hook's underside while its left end
+    is in the groove), so the groove must be t / cos + (tg_ledge - tg_mouth) tan high (`groove_need`)."""
     E = snapfit.E_PETG
-    roof = v("H - wall")
-    L_arm = roof - v("tongue_pcb0 - clr_align - tg_ledge_t / 2")
-    w_arm, t_arm = v("tg_clip_y1 - tg_clip_y0"), v("tg_clip_t")
-    I_arm = w_arm * t_arm ** 3 / 12
-    k_x = 3 * E * I_arm / L_arm ** 3
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    t, h = v("tg_clip_t"), v("tg_clip_h")
+    L_front = v("tg_hook_y0 - wall")
+    L_mid = v("(tg_hook_y0 + tongue_y1) / 2 - wall")
     d = v("tg_hook + clr_align")
-    L_rear = roof - v("tongue_top - tongue_t / 2")
-    w_rear = v("tg_rear_x1 - tg_rear_x0")
-    k_y = 3 * E * (w_rear * v("tlip_t") ** 3 / 12) / L_rear ** 3
-    L_stub = roof - v("tongue_top + clr_align")
-    k_up = 2 * E * v("tstub_w") ** 2 / L_stub
-    w_ledge = v("tongue_y1 - tg_rail_y0")
-    L_ledge = v("tg_ledge + clr_align")
-    k_ledge = 3 * E * (w_ledge * v("tg_ledge_t") ** 3 / 12) / L_ledge ** 3
-    e = v("(tg_hook + clr_align) / 2 + tg_clip_t / 2")              # the hook's load off the arm's axis
-    k_hook = 1.0 / (L_arm / (E * w_arm * t_arm) + e * e * L_arm / (E * I_arm))
-    back = v("tongue_x0 - clr_align - (wall - 0.3)")
-    k_left = E * w_ledge * v("tongue_top + clr_align - tongue_pcb0 + clr_align") / back
-    k_front = E * v("tg_stop_w * tongue_t") * 2 / v("tongue_y0 - clr_align - (wall - 0.3)")
-    return {"+x": k_x, "-x": k_left, "+y": k_y, "-y": k_front, "+z": k_up, "-z": k_ledge + k_hook,
-            "clip_strain": snapfit.strain(t_arm, d, L_arm), "clip_force_n": k_x * d}
+    k_fin = lambda L, I: 3 * E * I / L ** 3                    # noqa: E731
+    k_x = k_fin(L_mid, h * t ** 3 / 12)
+    lateral = k_fin(L_front, h * t ** 3 / 12) * d
+    depth = v("tongue_y1 - tongue_y0")
+    k_left = E * v("tongue_t") * depth / v("tongue_x0 - clr_align - (wall - 0.3)")
+    k_rear = E * v("(tongue_t + 2 * clr_align) * (tg_ledge + clr_align)") / v("tlip_t")
+    k_front = E * v("tongue_t * (tongue_x1 - tongue_x0)") / v("wall")
+    roof = v("H - wall")
+    k_up = E * (v("tg_ledge") * depth + v("(tg_top_x1 - tg_top_x0) * (tg_top_y1 - tongue_y0)")) / (roof - v("tongue_top + clr_align"))
+    L_ledge = v("tongue_x0 + tg_ledge - tg_mouth - wall")
+    k_ledge = k_fin(L_ledge, v("tongue_y1 + clr_align - wall") * v("tg_ledge_t") ** 3 / 12)
+    k_hook = k_fin(L_mid, t * h ** 3 / 12)
+    lift = v("tongue_top + clr_align - (tongue_pcb0 - clr_align - tg_ledge_t)")
+    tilt = math.asin(lift / v("tongue_x1 - tongue_x0"))
+    need = v("tongue_t") / math.cos(tilt) + v("tg_ledge - tg_mouth") * math.tan(tilt)
+    groove = v("tongue_t + 2 * clr_align")
+    return {"+x": k_x, "-x": k_left, "+y": k_rear, "-y": k_front, "+z": k_up, "-z": k_ledge + k_hook,
+            "clip_strain": snapfit.strain(t, d, L_front), "clip_lateral_n": lateral,
+            "clip_push_n": lateral * (1 + mu) / (1 - mu), "tilt_deg": math.degrees(tilt),
+            "groove_need": need, "groove_margin": groove - need}
+
+
+def button_shroud_specs(v) -> dict:
+    """The shroud plate's clearance to the beam (its front at shroud_y0, a bridge that may sag shroud_sag toward
+    it): at the rod and at the beam's free end, at the switch bottoming (flex_gap + sw_travel at the rod) and at the
+    hard stop (flex_stop), sag taken off; and the leak, the ring round the rod in its hole."""
+    lf = 1 + 1.5 * v("(rod_d / 2 + 0.5) / flex_len")
+    face = v("shroud_y0 - shroud_sag - flex_t")
+    out = {}
+    for tag, d in (("bottom", v("flex_gap + sw_travel")), ("stop", v("flex_stop"))):
+        out[f"rod_{tag}"] = face - d
+        out[f"free_{tag}"] = face - d * lf
+    out["leak_mm2"] = math.pi / 4 * (v("shroud_hole_d") ** 2 - v("rod_d") ** 2)
+    return out
 
 
 def _button_shroud(s: Script) -> None:
     """The button's slot sealed from the inside: a plate over the beam's U slot (shroud_m round it, joined into the
-    wall), shroud_y0 behind the beam's inner face at its full travel, with the rod through a hole shroud_hole_d
+    wall), its front shroud_y0 (clr_align and a bridge's sag behind the beam at its largest excursion), shroud_t
+    thick in front of the board's front slot and shroud_thick either side, with the rod through a hole shroud_hole_d
     across (the rod rejoined whole through it)."""
     x0, x1, z0, z1 = "sw_x - flex_len", "sw_x + rod_d / 2 + 0.5 + flex_slot", "sw_z - flex_w / 2 - flex_slot", "sw_z + flex_w / 2 + flex_slot"
-    _box(s, "Button shroud", f"{x0} - shroud_m", "shroud_y0", f"{z0} - shroud_m", f"{x1} + shroud_m", "wall + shroud_in",
-         f"{z1} + shroud_m", "shell")
+    X0, X1, Z0, Z1 = f"{x0} - shroud_m", f"{x1} + shroud_m", f"{z0} - shroud_m", f"{z1} + shroud_m"
+    _box(s, "Button shroud", X0, "shroud_y0", Z0, X1, "shroud_y0 + shroud_t", Z1, "shell")
+    for side, a, b in (("left", X0, "slot_lx0 - clr_align"), ("right", "board_x1", X1)):
+        _box(s, f"Button shroud thick {side}", a, "shroud_y0 + shroud_t - 0.1", "board_z0 + clr_align", b, "shroud_y0 + shroud_thick", Z1, "shell")
     # the hole: a disc cut through the plate and on past the rod's tip (no piece of the rod left loose), then the
     # rod rejoined whole from its root in the beam (as face_flexure's "Pad rod")
     s.cylinder("Button shroud rod hole", ["sw_x", "shroud_y0 - 0.1", "sw_z"], "shroud_hole_d", "y_pad + 0.1 - (shroud_y0 - 0.1)",
@@ -492,15 +536,18 @@ def opening_probes(s: Script) -> list[tuple[dict, str, str | None, str]]:
 def low_probes(s: Script) -> list:
     """Nothing opens below the 10 mm rule: a slab over each wall's thickness, from over the bed chamfer at the
     skirt's foot to open_min, on the walls' flats (r_plan in from the corners). Over the button's U slot (SW1's axis
-    is under 10) the front's slab is the shroud's seal, from the shroud plate's front to the wall's inner face and up
-    over its rod hole: open there only that hole's ring round the rod (its expected area, the check's gate)."""
+    is under 10) the front's slab is the wall under the slot and a layer through the shroud's plate (behind the wall)
+    from there up over its rod hole: open in it only that hole's ring round the rod (its expected area, the check's
+    gate)."""
     import shape_study_check as C
     z0, z1 = "reveal + bed_chamfer", "open_min"
     fx0, fx1 = "sw_x - flex_len", "sw_x + rod_d / 2 + 0.5 + flex_slot"
     ring = "3.141592653589793 / 4 * (shroud_hole_d * shroud_hole_d - rod_d * rod_d)"
-    seal = C.box("low_front_seal", fx0, "shroud_y0", z0, fx1, "wall", "sw_z + shroud_hole_d / 2 + 0.1")
+    sz0 = "sw_z - flex_w / 2 - flex_slot"
+    under = C.box("low_front_under", fx0, 0, z0, fx1, "wall", sz0)
+    seal = C.box("low_front_seal", fx0, "shroud_y0 + 0.05", f"{sz0} - shroud_m", fx1, "shroud_y0 + shroud_t - 0.05", "sw_z + shroud_hole_d / 2 + 0.1")
     return [C.box("low_front_l", "r_plan", 0, z0, fx0, "wall", z1),
-            (seal, ring, "wall - shroud_y0"),
+            under, (seal, ring, "shroud_t - 0.1"),
             C.box("low_front_r", fx1, 0, z0, "case_w - r_plan", "wall", z1),
             C.box("low_rear", "r_plan", "case_d - wall", z0, "case_w - r_plan", "case_d", z1),
             C.box("low_left", 0, "r_plan", z0, "wall", "case_d - r_plan", z1),
