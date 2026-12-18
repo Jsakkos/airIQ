@@ -5,7 +5,9 @@
 Meshes: the CLI exports each body of the committed .sc designs as STL (the shelf frame, no print turn) and the
 reference parts (board, SEN66, tongue) as STL, into enclosure/.build/render/ (gitignored). The references are
 placed with each model's LAYOUT (shape_layout), so the board shows through the clear windows. Writes
-docs/user-guide/img/study_a.png, study_b.png and study_ab.png (both models at one scale).
+docs/user-guide/img/study_a.png, study_b.png, study_ab.png (both models at one scale) and the rear views
+study_a_rear.png, study_b_rear.png. Needs solidcraft-cli (on its default path or in SOLIDCRAFT_CLI); the STLs are
+re-exported whenever a .sc is newer than them.
 """
 import json
 import os
@@ -55,17 +57,22 @@ def _body_names(src: Path) -> list[str]:
     return [b["name"] for b in json.loads(j.read_text(encoding="utf-8"))["bodies"]]
 
 
+def _fresh(outputs, src: Path) -> bool:
+    """True when every output exists and is newer than its source design (a rebuilt .sc re-exports)."""
+    return all(o.exists() and o.stat().st_mtime >= src.stat().st_mtime for o in outputs)
+
+
 def meshes(design: str) -> dict:
     """STL paths for a design's four bodies and the three references (made once, reused)."""
     d = MESH / design
     parts = {p: d / f"{p}.stl" for p in ("shell", "base", "window_co2", "window_pm")}
-    if not all(p.exists() for p in parts.values()):
+    if not _fresh(parts.values(), ENC / f"{design}.sc"):
         _export(ENC / f"{design}.sc", [([k], v) for k, v in parts.items()])
     refs = {}
     for k, name in REFS.items():
         pcb, comp = MESH / "ref" / f"{name}_pcb.stl", MESH / "ref" / f"{name}_parts.stl"
-        if not (pcb.exists() and (comp.exists() or k == "sen66")):
-            src = ENC / "reference" / f"{name}.sc"
+        src = ENC / "reference" / f"{name}.sc"
+        if not _fresh([pcb] if k == "sen66" else [pcb, comp], src):
             names = _body_names(src)
             if k == "sen66":
                 _export(src, [(names, pcb)])
@@ -148,4 +155,5 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for d, n in (("airq-mini-a", "study_a"), ("airq-mini-b", "study_b")):
         print(render(d, OUT / f"{n}.png"))
+        print(render(d, OUT / f"{n}_rear.png", cam_angles=(148.0, 22.0)))
     print(render_pair(OUT / "study_ab.png"))

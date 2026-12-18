@@ -1915,18 +1915,19 @@ SEN66, tongue and parts as the airQ mini; only the shell and base differ.
 
 | | airq-mini-a, the soft block | airq-mini-b, the upright slab |
 |---|---|---|
-| Picture | ![A](../docs/user-guide/img/study_a.png) | ![B](../docs/user-guide/img/study_b.png) |
+| Front, left three-quarter | ![A](../docs/user-guide/img/study_a.png) | ![B](../docs/user-guide/img/study_b.png) |
+| Rear, right three-quarter | ![A rear](../docs/user-guide/img/study_a_rear.png) | ![B rear](../docs/user-guide/img/study_b_rear.png) |
 | Size (W × D × H, mm) | 68.45 × 41.09 × 35.45 | 45.98 × 41.09 × 75.6 |
 | Today's airq-mini | 69.5 × 50 × 42 | 69.5 × 50 × 42 |
 | Plan corner radius | 3.0 | 3.0 |
-| Board stands | flat, on the floor | on edge, in the base's rib slots |
+| Board | flat on top, 27.6 up, on a pin from the floor | on edge, in the base's rib slots |
 | Intake | 182.5 mm² (left wall, 5 × 10) | 163.5 mm² (front, 8 × 4 and 6 × 3) |
 | Outlet | 429.5 mm² (rear 7 × 7, right 7 × 10) | 304.1 mm² (left 6 × 6 and 3 × 3, rear 6 × 7) |
 | Antenna strip to SEN66 | 1.80 mm (slim, accepted by the owner) | 10.65 mm (today's mini: 10.35) |
 | Cables | GH 100 + Qwiic 50 | GH 100 + Qwiic 100 (slack bay above the board) |
 | Snap | tabs stand up from the base (front and rear); grooves in the shell | tabs on the shell's left and right walls, toward the rear |
 
-Every hole field is one whole hex block: the table gives rows × the long rows' holes, and the short rows sit centred
+Every piece of a hole field is a whole hex block: the table gives rows × the long rows' holes, and the short rows sit centred
 between the long ones. A field's blocks on one face share one lattice and their top row. A's intake is on its left
 wall, beside the tongue's passage and the SEN66's inlet end, so the air comes in where the sensors draw it. A's front
 keeps only the windows, the labels, the light sensor's hole and the button. Measured through the walls (the check),
@@ -1936,7 +1937,8 @@ the slim one, B the wider one, and the Wi-Fi RSSI of each on the shelf settles i
 Files: `enclosure/airq-mini-a.sc`, `enclosure/airq-mini-b.sc` (built from `enclosure/src/airq_mini_a.py` and
 `airq_mini_b.py` with SolidCraft 0.51.2; the older designs are 0.50.0) and, per part,
 `enclosure/export/airq-mini-{a,b}-{shell,base,window_co2,window_pm}.{3mf,step}`. The renders come from
-`docs/user-guide/tools/shape_study_render.py`:
+`docs/user-guide/tools/shape_study_render.py`, which needs `solidcraft-cli` (on its default install path, or named in
+`SOLIDCRAFT_CLI`) to export the meshes into `enclosure/.build/render/`, and re-exports them whenever a `.sc` is newer:
 
 ```
 uv run --with pyvista --with pyyaml python docs/user-guide/tools/shape_study_render.py
@@ -1959,22 +1961,27 @@ Print from the 3MF exports (each is in its print frame). A sliced project will f
 
 The antenna distances in the table are from the check (`shape_study_check`).
 
-**airq-mini-a**
+**airq-mini-a** (the board lies flat over the SEN66 and the tongue, so everything under it goes in first)
 
-1. Set the board on its floor pin at H2; the H1 corner hangs from a clamp rib in the shell, and may rest on the
-   SEN66's top (a 0.2 gap, support and not a defect).
-2. Seat the SEN66 on the floor and plug the GH cable at the SEN66 and the Qwiic at the tongue, **before** the
-   board goes in.
-3. Lay the cables on the planned route, set the tongue, then lower the shell straight onto the base until the
-   tabs click.
-4. To take it apart, pull the shell straight up and off, then lift the board.
+1. Seat the SEN66 on the base floor and plug the GH cable into it.
+2. Plug the Qwiic into the tongue, then drop the tongue into its channel at the left.
+3. Lay both cables on their routes: the GH runs up beside the SEN66's plug, left over the tongue and under where the
+   board will be, then up the left side to J2; the Qwiic runs up the left of the tongue to J4.
+4. Set the board on the H2 pin, over the SEN66 (its H1 corner may rest on the SEN66's top, a 0.2 gap: support, not a
+   defect).
+5. Plug J2 and J4 from the left; that side is open while the shell is off.
+6. Lower the shell straight down onto the base: its H1 clamp rib and the tongue's tip rib find the board and the
+   tongue, and the base's front and rear tabs click into the shell's grooves.
+7. To take it apart, pull the shell straight up and off, unplug J2 and J4, then lift the board.
 
 **airq-mini-b**
 
-1. Put the board, the SEN66 and the GH cable into the base: the board's front and rear edges go into the vertical
-   rib slots, below the components.
+1. Put the SEN66 and the board into the base (the board's front and rear edges go into the vertical rib slots,
+   below the components) and plug the GH cable into the SEN66 and into J2; the slack bay above the board takes the
+   loop.
 2. Clip the tongue into the shell (tilt it about 7.6° under the hook) and plug its Qwiic.
-3. Hold the shell over the base and plug J4 from the side, then lower the shell until the side tabs click.
+3. Hold the shell over the base and plug the Qwiic's other end into J4 from the side, then lower the shell until the
+   side tabs click.
 4. To take it apart, pull the shell straight up and off; the tongue comes with it. Unplug the Qwiic at J4, or
    support the tongue: its clip is weakest in +x.
 
@@ -1982,7 +1989,7 @@ The antenna distances in the table are from the check (`shape_study_check`).
 
 - A's USB opening reaches into the rear top fillet, with 1.22 mm of top wall over the plug pocket.
 - A's left intake looks onto the tongue. 20 of its 48 holes face the tongue's bare back, 2.5 mm behind the wall (the
-  HDC3022 on its other face sits in the intake air). Two more face the end of the tongue's tip rib, 0.5 mm off the
+  HDC3022 on its other face sits in the intake air), and 3 more are shaded by the Qwiic riser: 23 of 48 in all. Two more face the end of the tongue's tip rib, 0.5 mm off the
   wall. The rib grows from the front wall, clear of the hole cuts.
 - B's button is a flexure in the front wall with a sealed shroud behind its slot (1.63 mm² of leak), because SW1
   sits below the 10 mm line. In both, `flex_over` is 0.04: judge the button's feel on the print.
