@@ -67,6 +67,7 @@ PIPE = 1.0          # brief: the light pipe's length in front of the LED faces (
 PORT_GAP = 4.0      # brief: the SEN66's port face to the wall it looks at (the outlet field straight behind it)
 SEN_D_TOL = 0.5     # spec: the SEN66 20.8 to 21.8 deep (its port face the datum): its plug's end moves this far
 USB_CHAMFER = 0.5   # shape_study.usb_opening: the chamfer round the USB-C opening's outer edge (on the flat too)
+USB_FLAT_MARGIN = 0.1   # Task 4 review: B's USB-C chamfer this far inside the rear's flat end (the full 0.5 fits)
 R_PLAN_B = 3.0      # owner 2026-12-17: B's plan radius about 3 to 3.5 (B side ports: the case keeps at least this)
 PLUG_BEND = 10.0    # brief: route allowance per plug, for its bend
 CABLE_MARGIN = 5.0  # coordinator 2026-12-17: a route plus this must fit its cable
@@ -644,11 +645,12 @@ def _b(up: bool, ports: str, tongue_u: float | None = None) -> Layout:
     else:
         # Task 4: beside the snap tabs (the case's lowest skirt_free + rim) stand the antenna end's parts, the module
         # and SW1 (board_sources.module_h, sw_body_h), lower than the tallest (J2, J4, at the board's top end, where
-        # the wall has no tab); and the USB-C opening with its chamfer stays R_PLAN_B inside the rear's corner
+        # the wall has no tab); and the USB-C opening with its chamfer stays USB_FLAT_MARGIN + R_PLAN_B inside the
+        # rear's corner
         tab_h = max(B.module_h(), B.sw_body_h())
         usb_h = case_features(60.0, 40.0, 40.0, ("left", "right"))["usb"][1]          # the opening: J1 turned, 6.5 across
         usb_u1 = bare + t + MAIN["usb_c"]["shell"][1] / 2 + usb_h / 2 + cR
-        W = max(parts_u + w + cR, bare + t + tab_h + side_clear, usb_u1 + USB_CHAMFER + R_PLAN_B)
+        W = max(parts_u + w + cR, bare + t + tab_h + side_clear, usb_u1 + USB_CHAMFER + USB_FLAT_MARGIN + R_PLAN_B)
     yf = board_front_y()
     D = yf + Dp + over + cR + w
     bay_len = -bay_local()[0]               # the bay's reach past the board's X = 0 edge

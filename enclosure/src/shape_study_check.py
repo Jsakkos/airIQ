@@ -44,8 +44,14 @@ The model contract (`contract_faults(mod)` lists what a module misses):
   (they move with the SEN66); `PLUG_REFS` {ko name: the REFS entry whose connector it mates};
 - `opening_probes(s)`: (probe `op_<kind>_...`, kind, expected open area expression or None, depth expression),
   the kinds "intake" and "outlet" among them;
-- `low_probes(s)`: `low_*` slabs that must be all material; `board_column(s)`: the body `board_in` (and cuts of it);
-  `extremes(s)`: `ext_*` boxes; `antenna_probe(s)`: the box `cl_antenna`.
+- `low_probes(s)`: `low_*` slabs that must be all material, or (slab, expected open area expression, depth
+  expression) for a slab with one opening the model accounts for (B: the button shroud's rod hole; `open_mm2` and
+  `open_expect` report it, `low` faults it when more is open); `board_column(s)`: the body `board_in` (and cuts of
+  it); `extremes(s)`: `ext_*` boxes; `antenna_probe(s)`: the box `cl_antenna`;
+- optional `RIDES_WITH_SHELL`: REFS entries the shell carries (B: the tongue in its clip), with `rider_box(s, ref)`
+  (x0, y0, z0, x1, y1, z1 expressions, the part's envelope): the sweep raises that box with the shell
+  (`ride_<ref>_up_<dz>`) and checks it like the shell's copies; the shell's copies and the riders skip the rider at
+  rest and the plug rooms that mate it.
 """
 from __future__ import annotations
 
@@ -67,6 +73,7 @@ SHELL_PARTS = ("shell", "window_co2", "window_pm")      # what comes down togeth
 VOL_EPS = 1e-3              # mm3: an overlap under this is a touch
 LOW_EPS = 0.05              # mm3: a low slab missing less than this is all material (one hole is 6.8)
 EXCLUDE_MAX = 10000         # solidcraft-cli: one interference run's exclude_pairs at most
+LOW_EXPECT_MARGIN = 1.05    # a low slab's accounted opening may measure this much over its expected area (meshing)
 
 
 def _num(*v) -> bool:
@@ -99,9 +106,21 @@ def sweep_dz(case_h: float) -> list[int]:
     return [*range(1, int(math.floor(case_h / SWEEP_STEP)) + 1), *(d for d in PLAN_DZ if d > case_h)]
 
 
-def sweeps(s) -> list[dict]:
-    return [_moved(f"{tag}_up_{dz}", body, (0, 0, dz)) for dz in sweep_dz(s.v("case_h"))
-            for body, tag in (("shell", "shell"), ("window_co2", "wco2"), ("window_pm", "wpm"))]
+def _riders(mod) -> tuple:
+    return tuple(getattr(mod, "RIDES_WITH_SHELL", ()) or ()) if mod is not None else ()
+
+
+def sweeps(s, mod=None) -> list[dict]:
+    """Per raise: the shell and its windows moved up, and each part that rides with the shell (its envelope box)."""
+    out = []
+    for dz in sweep_dz(s.v("case_h")):
+        out += [_moved(f"{tag}_up_{dz}", body, (0, 0, dz))
+                for body, tag in (("shell", "shell"), ("window_co2", "wco2"), ("window_pm", "wpm"))]
+        for ref in _riders(mod):
+            x0, y0, z0, x1, y1, z1 = mod.rider_box(s, ref)
+            up = [z + dz if _num(z) else f"({z}) + {dz}" for z in (z0, z1)]
+            out.append(box(f"ride_{ref}_up_{dz}", x0, y0, up[0], x1, y1, up[1]))
+    return out
 
 
 def flex_probes(mod, s) -> list[dict]:
@@ -113,7 +132,7 @@ def flex_probes(mod, s) -> list[dict]:
 
 def _groups(mod, s) -> dict:
     ko = _names(mod.keepouts(s))
-    return {"ko": ko, "sweep": _names(sweeps(s)), "board_in": ["board_in"], "ext": _names(mod.extremes(s)),
+    return {"ko": ko, "sweep": _names(sweeps(s, mod)), "board_in": ["board_in"], "ext": _names(mod.extremes(s)),
             "flex": _names(flex_probes(mod, s))}
 
 
@@ -128,6 +147,10 @@ def exclusions(mod, s) -> list[list[str]]:
     # the shell's copies: not with each other nor with what comes down with them, nor the plug that goes in after
     out += _pairs(g["sweep"])
     out += [[a, p] for a in g["sweep"] for p in SHELL_PARTS + ("ko_usb_plug",)]
+    # what rides with the shell: not with the shell's copies nor its own raised envelope, at rest (it comes down with them)
+    for ref in _riders(mod):
+        rest = [f"{ref}:1", *(k for k, r in mod.PLUG_REFS.items() if r == ref)]
+        out += [[a, n] for a in g["sweep"] for n in rest]
     # the board's column: only against the base and the parts under it
     keep = {"base", "ref_sen66:1", "ref_tongue:1"}
     out += [["board_in", n] for n in everything if n not in keep and n != "board_in"]
@@ -148,13 +171,13 @@ def sweep_chunks(mod, s) -> tuple[list[list[dict]], list[list[list[str]]]]:
     """The sweep's copies in chunks of whole raises, and each chunk's run's excluded pairs: one chunk (the main run's
     exclusions, unchanged) when they fit EXCLUDE_MAX, else as few as fit. A further chunk's run leaves out every pair
     of what is not the sweep (the main run checked them) besides the main run's exclusions among its bodies."""
-    excl, sw = exclusions(mod, s), sweeps(s)
+    excl, sw = exclusions(mod, s), sweeps(s, mod)
     if len(excl) <= EXCLUDE_MAX:
         return [sw], [excl]
     g = _groups(mod, s)
     static = [*PARTS, *(f"{r}:1" for r in mod.REFS), *g["ko"], *g["board_in"], *g["ext"], *g["flex"]]
     done = [[r, r] for r in (f"{r}:1" for r in mod.REFS)] + _pairs(static)
-    per = 3                                                    # copies per raise (sweeps: shell and both windows)
+    per = 3 + len(_riders(mod))                                # copies per raise (the shell, both windows, the riders)
     for k in range(2, len(sw) // per + 1):
         n = -(-len(sw) // per // k) * per
         chunks = [sw[i:i + n] for i in range(0, len(sw), n)]
@@ -165,6 +188,11 @@ def sweep_chunks(mod, s) -> tuple[list[list[dict]], list[list[list[str]]]]:
         if all(len(r) <= EXCLUDE_MAX for r in runs):
             return chunks, runs
     raise RuntimeError("the sweep does not fit EXCLUDE_MAX in chunks of one raise")
+
+
+def _low_box(c) -> dict:
+    """A low probe's slab (a `low_probes` entry is the slab, or (slab, expected open area, depth))."""
+    return c[0] if isinstance(c, tuple) else c
 
 
 def check_script(mod, save: Path | None = None, budget_s: float = 900) -> dict:
@@ -191,7 +219,7 @@ def check_script(mod, save: Path | None = None, budget_s: float = 900) -> dict:
                                                                 "exclude_pairs": _pairs(_names(nudged))}})
     # the openings' areas and the low slabs (probes that overlap the shell by design)
     ops = [c for c, *_ in mod.opening_probes(s)]
-    lows = mod.low_probes(s)
+    lows = [_low_box(c) for c in mod.low_probes(s)]
     steps += ops + lows
     mark["openings"] = len(steps)
     names_o = _names(ops + lows)
@@ -292,10 +320,16 @@ def open_areas(mod, s, res: dict) -> tuple[dict, dict, list[str]]:
         if exp is not None:
             expect[n] = s.v(exp)
     low = []
-    for c in mod.low_probes(s):
+    for entry in mod.low_probes(s):
+        c = _low_box(entry)
         n = c["params"]["body_name"]
         miss = A._volume(c, s) - got.get(n, 0.0)
-        if miss > LOW_EPS:
+        if isinstance(entry, tuple):                # one opening the model accounts for: its area, and no more
+            exp, depth = s.v(entry[1]), s.v(entry[2])
+            areas[n], expect[n] = miss / depth, exp
+            if miss > exp * depth * LOW_EXPECT_MARGIN + LOW_EPS:
+                low.append(f"{n}: {miss / depth:.2f} mm2 open under the 10 mm rule, {exp:.2f} expected")
+        elif miss > LOW_EPS:
             low.append(f"{n}: {miss:.2f} mm3 not material under the 10 mm rule")
     return areas, expect, low
 
@@ -386,7 +420,8 @@ def contract_faults(mod) -> list[str]:
                     s.v(exp)
             except Exception as e:      # noqa: BLE001 - reported, not raised
                 out.append(f"opening probe {c['params']['body_name']}: {e}")
-    out += [f"low probe {n} is not low_*" for n in _names(mod.low_probes(s)) if not n.startswith("low_")]
+    out += [f"low probe {n} is not low_*" for n in _names([_low_box(c) for c in mod.low_probes(s)]) if not n.startswith("low_")]
+    out += [f"RIDES_WITH_SHELL: {r} not in REFS or no rider_box" for r in _riders(mod) if r not in mod.REFS or not hasattr(mod, "rider_box")]
     if "board_in" not in _names(mod.board_column(s)):
         out.append("board_column makes no board_in body")
     out += [f"extreme {n} is not ext_*" for n in _names(mod.extremes(s)) if not n.startswith("ext_")]

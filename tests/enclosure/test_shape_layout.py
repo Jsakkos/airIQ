@@ -236,7 +236,9 @@ def test_b_usb_opening_and_its_chamfer_on_the_rear_flat():
     b = SL.layout_b()
     usb = SL.keepouts(b)["face_usb"]
     assert b.r_plan >= SL.R_PLAN_B
-    assert usb[3] + SL.USB_CHAMFER <= b.W - b.r_plan + 1e-9 and usb[0] - SL.USB_CHAMFER >= b.r_plan - 1e-9
+    assert usb[3] + SL.USB_CHAMFER + SL.USB_FLAT_MARGIN <= b.W - b.r_plan + 1e-9 and usb[0] - SL.USB_CHAMFER >= b.r_plan - 1e-9
+    # the width the USB-C opening sets (review fix round 1: the chamfer USB_FLAT_MARGIN inside the flat)
+    assert b.W == pytest.approx(usb[3] + SL.USB_CHAMFER + SL.USB_FLAT_MARGIN + SL.R_PLAN_B)
 
 
 def test_b_bay_clear_of_the_shell_tabs_way_down():
