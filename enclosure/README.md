@@ -34,6 +34,7 @@ Contents:
 - [airQ mini enclosure](#airq-mini-enclosure)
 - [Print and assembly guide (airQ)](#print-and-assembly-guide-airq)
 - [Print and assembly guide (airQ mini)](#print-and-assembly-guide-airq-mini)
+- [Shape study (airq-mini-a, airq-mini-b)](#shape-study-airq-mini-a-airq-mini-b)
 - [Sources](#sources)
 - [To confirm](#to-confirm)
 
@@ -1902,6 +1903,99 @@ where that is an estimate:
 - **Print orientation.** In the shell's print orientation (face down, turned 120°) the front beams, the
   rear beam's front face and the finger posts lean about 30° from the bed: check their surfaces, they
   are the springs.
+
+## Shape study (airq-mini-a, airq-mini-b)
+
+Two look-and-fit enclosures for the airQ mini's boards, to print and set side by side on a shelf, so the
+owner can pick a shape before any more work goes into one. Neither is a finished design: they are a
+shape study. Design: `docs/superpowers/specs/2026-12-17-mini-shape-study-design.md`. Same boards,
+SEN66, tongue and parts as the airQ mini; only the shell and base differ.
+
+![Both models at one scale](../docs/user-guide/img/study_ab.png)
+
+| | airq-mini-a, the soft block | airq-mini-b, the upright slab |
+|---|---|---|
+| Picture | ![A](../docs/user-guide/img/study_a.png) | ![B](../docs/user-guide/img/study_b.png) |
+| Size (W × D × H, mm) | 68.45 × 41.09 × 35.45 | 45.98 × 41.09 × 75.6 |
+| Today's airq-mini | 69.5 × 50 × 42 | 69.5 × 50 × 42 |
+| Plan corner radius | 3.0 | 3.0 |
+| Board stands | flat, on the floor | on edge, in the base's rib slots |
+| Intake (front) | 163.5 mm² | 190.1 mm² |
+| Outlet | 345.9 mm² (rear and right) | 330.7 mm² (left and rear) |
+| Antenna strip to SEN66 | 1.80 mm (slim, accepted by the owner) | 10.65 mm (today's mini: 10.35) |
+| Cables | GH 100 + Qwiic 50 | GH 100 + Qwiic 100 (slack bay above the board) |
+| Snap | tabs stand up from the base (front and rear); grooves in the shell | tabs on the shell's left and right walls, toward the rear |
+
+The intake and the outlet are 20.05 mm apart in both. The owner's decision of 2026-12-17 is to hedge: A is
+the slim one, B the wider one, and the Wi-Fi RSSI of each on the shelf settles it.
+
+Files: `enclosure/airq-mini-a.sc`, `enclosure/airq-mini-b.sc` (built from `enclosure/src/airq_mini_a.py` and
+`airq_mini_b.py` with SolidCraft 0.51.2; the older designs are 0.50.0) and, per part,
+`enclosure/export/airq-mini-{a,b}-{shell,base,window_co2,window_pm}.{3mf,step}`. The renders come from
+`docs/user-guide/tools/shape_study_render.py`:
+
+```
+uv run --with pyvista --with pyyaml python docs/user-guide/tools/shape_study_render.py
+```
+
+### Printing
+
+Print from the 3MF exports (each is in its print frame). A sliced project will follow in `enclosure/print/`.
+
+- **Filaments (Bambu AMS).** Avocado PETG Matte for `shell` and `base`; clear PETG for `window_co2` and
+  `window_pm`.
+- **Windows.** Import the two windows with the shell and keep them where they are: they are the shell's own
+  second colour, printed in place in the window openings.
+- **Orientation.** The shell prints front face down on the textured PEI plate (the windows turn with it);
+  the base prints as built, floor on the bed.
+- **Overhangs.** B's rear top rib and prongs, and the snap ledges and tabs of both, overhang with the shell
+  face down. Supports are decided at slicing.
+
+### Assembly and taking apart
+
+The antenna distances in the table are from the check (`shape_study_check`).
+
+**airq-mini-a**
+
+1. Set the board on its floor pin at H2; the H1 corner hangs from a clamp rib in the shell, and may rest on the
+   SEN66's top (a 0.2 gap, support and not a defect).
+2. Seat the SEN66 on the floor and plug the GH cable at the SEN66 and the Qwiic at the tongue, **before** the
+   board goes in.
+3. Lay the cables on the planned route, set the tongue, then lower the shell straight onto the base until the
+   tabs click.
+4. To take it apart, pull the shell straight up and off, then lift the board.
+
+**airq-mini-b**
+
+1. Put the board, the SEN66 and the GH cable into the base: the board's front and rear edges go into the vertical
+   rib slots, below the components.
+2. Clip the tongue into the shell (tilt it about 7.6° under the hook) and plug its Qwiic.
+3. Hold the shell over the base and plug J4 from the side, then lower the shell until the side tabs click.
+4. To take it apart, pull the shell straight up and off; the tongue comes with it. Unplug the Qwiic at J4, or
+   support the tongue: its clip is weakest in +x.
+
+### Notes for the print
+
+- A's USB opening reaches into the rear top fillet, with 1.22 mm of top wall over the plug pocket.
+- B's button is a flexure in the front wall with a sealed shroud behind its slot (1.63 mm² of leak), because SW1
+  sits below the 10 mm line. In both, `flex_over` is 0.04: judge the button's feel on the print.
+- Snap strain is 0.68 % and the release force about 27 N on both sides. B's tongue clip is 1.64 %, pushed in with
+  about 3.5 N; cycle it only when servicing the tongue.
+- B's snap sits toward the rear, which blocks 0.78 % of the SEN66's outlet.
+
+### Owner's comparison checklist
+
+Print both, run both on the shelf, and note which wins on each line.
+
+| Check | A | B |
+|---|---|---|
+| Shelf look: next to the other things on the shelf | | |
+| Size: right for the spot | | |
+| Lights from across the room: even, CO₂ and PM2.5 distinct, colours true through the clear | | |
+| Button feel (`flex_over` 0.04) | | |
+| Assembly ease: cables, board, shell | | |
+| Snap after 20 open and close cycles: still holds, no whitening | | |
+| Wi-Fi RSSI on the shelf (A's antenna strip is 1.80 mm from the SEN66, B's 10.65) | | |
 
 ## Sources
 
