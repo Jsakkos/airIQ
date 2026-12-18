@@ -122,9 +122,22 @@ def test_snap_strips_are_marked_for_the_hole_fields(lay):
     kos = SL.keepouts(lay)
     for side in lay.snap_sides:
         strip = kos[f"snap_{side}"]
-        f = SL.case_features(lay.W, lay.D, lay.H, lay.snap_sides)
+        f = SL.case_features(lay.W, lay.D, lay.H, lay.snap_sides, lay.snap_tab)
         for feat in (f["shell"][side], f["base"][side]):
             assert all(strip[i] <= feat[i] and feat[i + 3] <= strip[i + 3] for i in range(3))
+
+
+def test_a_shell_comes_down_past_the_board():
+    """Task 3 (the check's sweep): nothing of the shell's snap lies in the board's plan below it, else the shell
+    cannot be lowered over the board: A's tabs are on the base (controller ruling)."""
+    a = SL.layout_a()
+    assert a.snap_tab == "base"
+    board = SL.part_boxes(a)["board"]
+    f = SL.case_features(a.W, a.D, a.H, a.snap_sides, a.snap_tab)
+    for side, b in f["shell"].items():
+        below = b[2] < board[2]
+        in_plan = b[0] < board[3] and board[0] < b[3] and b[1] < board[4] and board[1] < b[4]
+        assert not (below and in_plan), side
 
 
 # --- review fix round 1 ------------------------------------------------------------------------------

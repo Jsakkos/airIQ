@@ -72,6 +72,7 @@ PACKING = 0.5       # brief: a slack loop fills half of its bay
 CABLES = {"gh": (100.0,), "qwiic": (50.0, 100.0)}   # owner: the cables on hand (mm)
 OPEN_MIN = 10.0     # spec "Air": every opening's lower edge at least this far above the shelf
 SEP_MIN = 20.0      # spec "Air": intake and outlet on different faces, at least this far apart
+SEP_EPS = 0.05      # Task 3: margin over SEP_MIN where a field is placed at the rule (the check measures it in floats)
 LSW_D = 2.0         # brief: the VEML7700's round window in the front
 WEB = 1.2           # opaque face a hole field keeps round a window, a hole or a snap strip (airq_mini: 1.2 under its band)
 B_MAX_W, B_MAX_D, B_MAX_ASPECT = 46.0, 43.0, 2.0     # the B footprint test (owner 2026-12-17: wider B for antenna margin)
@@ -120,7 +121,7 @@ def _mini_rots() -> dict:
 def _form() -> dict:
     s = Script("shape-layout form")
     SS.form_params(s)
-    return {k: s.v(k) for k in ("lg_gap", "r_plan", "wall", "clr_align", "clr_remove", "hole_d", "hole_pitch",
+    return {k: s.v(k) for k in ("lg_gap", "r_plan", "r_top", "wall", "clr_align", "clr_remove", "hole_d", "hole_pitch",
                                 "win_len", "win_h")}
 
 
@@ -147,14 +148,15 @@ def board_front_y() -> float:
 # --- the case's features (shape_study, read back from its commands) -----------------------------
 
 @lru_cache(maxsize=None)
-def case_features(W: float, D: float, H: float, sides: tuple[str, ...]) -> dict:
-    """The W x D x H case of `shape_study`: `shell` {side: box of the snap tab, its ledge and ridge},
-    `base` {side: box of the snap pad}, `pocket` (x0, y0, x1, y1) the base rim's inner plan, `rim_top`,
-    `floor` (the floor's top) and `usb` (the plug overmold's w, h)."""
+def case_features(W: float, D: float, H: float, sides: tuple[str, ...], tab_on: str = "shell") -> dict:
+    """The W x D x H case of `shape_study`: `shell` {side: box of the snap tab, its ledge and ridge; tab_on
+    "base": of the groove in the wall}, `base` {side: box of the snap pad; tab_on "base": of the tab, its ridge
+    and the air it flexes into}, `pocket` (x0, y0, x1, y1) the base rim's inner plan, `rim_top`, `floor` (the
+    floor's top) and `usb` (the plug overmold's w, h)."""
     s = Script("shape-layout case")
     SS.form_params(s)
     SS.shell_and_base(s, W, D, H)
-    SS.hand_snap(s, tuple(sides))
+    SS.hand_snap(s, tuple(sides), tab_on=tab_on)
     SS.usb_opening(s, "case_w / 2", "case_h / 2")
     v = s.v
     boxes, lines, last = {}, {}, None
@@ -169,6 +171,20 @@ def case_features(W: float, D: float, H: float, sides: tuple[str, ...]) -> dict:
             lines[last] = [(v(a), v(b)) for a, b in p["points"]]
     shell, base = {}, {}
     for side in sides:
+        if tab_on == "base":
+            tab = boxes[f"Snap tab {side}"]
+            k = 0 if side in ("left", "right") else 1
+            prof = {}
+            for part in ("ridge", "groove"):
+                pts = lines[f"Snap {part} {side} outline"]
+                b = list(tab)
+                b[k], b[k + 3] = min(q[0] for q in pts), max(q[0] for q in pts)
+                b[2], b[5] = min(q[1] for q in pts), max(q[1] for q in pts)
+                prof[part] = tuple(b)
+            room = tuple(v(e) for e in SS.snap_flex_room(s, side))
+            shell[side] = prof["groove"]
+            base[side] = _union(tab, prof["ridge"], room)
+            continue
         tab, ledge = boxes[f"Snap tab {side}"], boxes[f"Snap ledge {side}"]
         pts = lines[f"Snap ridge {side} outline"]
         k = 0 if side in ("left", "right") else 1           # the ridge's sketch u is x (left, right) or y
@@ -344,6 +360,7 @@ class Layout:
     openings: tuple = ()
     paths: tuple = ()
     r_plan: float = 0.0
+    snap_tab: str = "shell"      # shape_study.hand_snap's tab_on (A: "base", controller ruling Task 3)
 
 
 def part_boxes(lay: Layout) -> dict:
@@ -364,7 +381,7 @@ def keepouts(lay: Layout) -> dict:
     window, the VEML7700's hole and the USB-C opening on the outer face. No hole field on the strips or within
     WEB of a face opening (`fields` carves them out)."""
     br, ba = lay.board_rot, lay.board_at
-    f = case_features(lay.W, lay.D, lay.H, lay.snap_sides)
+    f = case_features(lay.W, lay.D, lay.H, lay.snap_sides, lay.snap_tab)
     out = {"plug_j2": place(br, ba, _conn_local("j_sen66")["plug"]),
            "plug_j4": place(br, ba, _conn_local("j_qwiic_aux")["plug"]),
            "plug_sen66": place(lay.sen_rot, lay.sen_at, sen_local()["plug"]),
@@ -378,7 +395,7 @@ def keepouts(lay: Layout) -> dict:
 
 def snap_strips(lay: Layout) -> dict:
     """`snap_<side>`: the hand snap's strip on each snap wall (see `keepouts`)."""
-    f = case_features(lay.W, lay.D, lay.H, lay.snap_sides)
+    f = case_features(lay.W, lay.D, lay.H, lay.snap_sides, lay.snap_tab)
     out = {}
     for side in lay.snap_sides:
         b = list(_union(f["shell"][side], f["base"][side]))
@@ -489,8 +506,8 @@ def layout_a() -> Layout:
     ty0 = R["rim"] + cA                                    # its front edge (the VEML7700) at the base rim's inner face
     tongue_rot, tongue_at = rots["airq-tongue"], (sx0 - m["tongue_back"], ty0, floor + m["tongue_dz"])
     lay = Layout("a", W, D, H, board_rot, board_at, sen_rot, sen_at, tongue_rot, tongue_at, "front", "rear",
-                 0.0, {}, (0.0,) * 6, snap_sides=("front", "rear"))
-    parts, f = part_boxes(lay), case_features(W, D, H, ("front", "rear"))
+                 0.0, {}, (0.0,) * 6, snap_sides=("front", "rear"), snap_tab="base")
+    parts, f = part_boxes(lay), case_features(W, D, H, ("front", "rear"), "base")
     sen = parts["sen66"]
     # the slack bay: along the floor in front of the SEN66, under the intake field, behind the rim and the pads
     y0 = max([f["pocket"][1] + cA] + [b[4] + cA for b in f["base"].values()
@@ -503,23 +520,44 @@ def layout_a() -> Layout:
     z_h, x_up = bz0 - cA - gh / 2, bx0 - cA - gh / 2
     if z_h < parts["tongue"][5] + cA + gh / 2:
         raise ValueError("A: no room for the GH cable between the tongue and the board")
-    gh_path = (ps, (ps[0], ps[1], z_h), (x_up, ps[1], z_h), (x_up, ps[1], pj[2]), (pj[0], ps[1], pj[2]), pj)
+    # J2's and J4's plug rooms end at the left wall's inner face: the cable's centre runs its radius inside
+    # (Task 3: a centre line on the wall's face put half the cable in the wall)
+    x_j2 = pj[0] + gh / 2
+    gh_path = (ps, (ps[0], ps[1], z_h), (x_up, ps[1], z_h), (x_up, ps[1], pj[2]), (x_j2, ps[1], pj[2]), (x_j2, pj[1], pj[2]))
     # Qwiic: from the tongue's plug left to beside the board's left edge, up, to J4
     pt = apply(tongue_rot, tongue_at, tongue_local()["end"])
     p4 = apply(board_rot, board_at, _conn_local("j_qwiic_aux")["end"])
-    x_q = bx0 - cA - _qw_d() / 2
-    qw_path = (pt, (x_q, pt[1], pt[2]), (x_q, pt[1], p4[2]), (p4[0], pt[1], p4[2]), p4)
-    return _finish(lay, bay, gh_path, qw_path, intake=("front", "x", f["r_plan"], W - f["r_plan"], OPEN_MIN, bz0 - 3.0),
-                   outlet_face="rear")
+    x_q, x_j4 = bx0 - cA - _qw_d() / 2, p4[0] + _qw_d() / 2
+    qw_path = (pt, (x_q, pt[1], pt[2]), (x_q, pt[1], p4[2]), (x_j4, pt[1], p4[2]), (x_j4, p4[1], p4[2]))
+    # the intake over the flat of the front face (between the plan fillets: the layout's own r_plan, Task 3), z from
+    # the 10 mm rule to 3 under the board
+    r = _finish(lay, bay, gh_path, qw_path, intake=("front", "x", f["r_plan"], W - f["r_plan"], OPEN_MIN, bz0 - 3.0),
+                outlet_face="rear").r_plan
+    # Task 3 (the spec's outlet >= 296 mm2; straight off the outlet port gives 106): the outlet over the rear wall's
+    # outlet half (from midway between the inlets' and the outlet port's edges, so no outlet hole lies behind the
+    # inlets) and over the right wall behind the module's outlet end (from as near the front as the 20 mm rule
+    # allows), z from the 10 mm rule to WEB under the top fillet
+    sl = sen_local()
+    x_in = max(apply(sen_rot, sen_at, (S["inlet_sq_x1"], 0.0, 0.0))[0],
+               apply(sen_rot, sen_at, (S["inlet_rd_x"] + S["inlet_rd_d"] / 2, 0.0, 0.0))[0])
+    x_out = apply(sen_rot, sen_at, (sl["outlet"][0] - S["outlet_d"] / 2, 0.0, 0.0))[0]
+    z_top = H - _form()["r_top"] - WEB
+    # the intake's nearest corner (x W - r, through the wall to y wall) to the right field's (x W - wall, y y_r): the
+    # openings measured through the wall's thickness (shape_study_check's probes), SEP_EPS over the rule
+    w = _form()["wall"]
+    y_r = w + math.sqrt(SEP_MIN ** 2 - max(r - w, 0.0) ** 2) + SEP_EPS
+    outlets = (("rear", (x_in + x_out) / 2, W - r, OPEN_MIN, z_top), ("right", y_r, D - r, OPEN_MIN, z_top))
+    return _finish(lay, bay, gh_path, qw_path, intake=("front", "x", r, W - r, OPEN_MIN, bz0 - 3.0),
+                   outlet_face="rear", outlets=outlets)
 
 
-def _finish(lay: Layout, bay: Box, gh_path, qw_path, intake: tuple, outlet_face: str) -> Layout:
+def _finish(lay: Layout, bay: Box, gh_path, qw_path, intake: tuple, outlet_face: str, outlets: tuple | None = None) -> Layout:
     """Fill in the derived fields: antenna distance, routes, openings (the light windows, the light-sensor hole,
     the USB-C opening; the intake field given as (face, axis, u0, u1, z0, z1), the outlet field straight off the
-    SEN66's outlet on `outlet_face`, each carved round the face openings and the snap strip on its face, so one
-    kind may have several pieces)."""
+    SEN66's outlet on `outlet_face`, or the fields `outlets` gives ((face, u0, u1, z0, z1), ...), each carved round
+    the face openings and the snap strip on its face, so one kind may have several pieces)."""
     W, D, H = lay.W, lay.D, lay.H
-    parts, f = part_boxes(lay), case_features(W, D, H, lay.snap_sides)
+    parts, f = part_boxes(lay), case_features(W, D, H, lay.snap_sides, lay.snap_tab)
     sl = sen_local()
     oc = apply(lay.sen_rot, lay.sen_at, sl["outlet"])
     r = SEN["outlet_d"] / 2
@@ -543,9 +581,11 @@ def _finish(lay: Layout, bay: Box, gh_path, qw_path, intake: tuple, outlet_face:
     routes = _routes(_manhattan(gh_path) + 2 * PLUG_BEND, _manhattan(qw_path) + 2 * PLUG_BEND)
     out = Layout(lay.name, W, D, H, lay.board_rot, lay.board_at, lay.sen_rot, lay.sen_at, lay.tongue_rot,
                  lay.tongue_at, face, outlet_face, box_gap(parts["antenna"], parts["sen66"]), routes, bay,
-                 lay.snap_sides, fixed, (("gh", gh_path), ("qwiic", qw_path)))
+                 lay.snap_sides, fixed, (("gh", gh_path), ("qwiic", qw_path)), snap_tab=lay.snap_tab)
     fields = []
-    for kind, fc, b in (("intake", face, (u0, u1, z0, z1)), ("outlet", outlet_face, _face_uz(outlet_face, outlet[2]))):
+    outs = (("outlet", outlet_face, _face_uz(outlet_face, outlet[2])),) if outlets is None else \
+        tuple(("outlet", fc, tuple(q)) for fc, *q in outlets)
+    for kind, fc, b in (("intake", face, (u0, u1, z0, z1)),) + outs:
         fields += [_opening(kind, fc, W, D, *q) for q in carve(b, face_obstacles(out, fc))]
     out = replace(out, openings=tuple(fields) + fixed)
     return replace(out, r_plan=r_plan_of(plan_radius_max(out)))
@@ -779,7 +819,7 @@ def violations(lay: Layout) -> list[str]:
     """Every hard constraint the layout breaks, with its numbers (empty: hard_ok)."""
     out: list[str] = []
     W, D, H = lay.W, lay.D, lay.H
-    f = case_features(W, D, H, lay.snap_sides)
+    f = case_features(W, D, H, lay.snap_sides, lay.snap_tab)
     parts, kos = part_boxes(lay), _checked_keepouts(lay)
     inner = (WALL, WALL, f["floor"], W - WALL, D - WALL, H - WALL)
     px0, py0, px1, py1 = f["pocket"]
