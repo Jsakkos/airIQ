@@ -63,3 +63,68 @@ def test_hand_snap_tabs_are_free_cantilevers():
     assert all(abs((root_z - z) - s.v("snap_arm")) < 1e-9 for z in tips)
     assert SS.hand_snap_specs(s.v)["arm"] == s.v("snap_arm")
     assert s.bodies == ["shell", "base"]
+
+
+def _snap_script(tab_on):
+    s = _s()
+    for n, v in (("W", 60), ("D", 40), ("H", 40)):
+        s.param(n, v, "smoke-test size")
+    SS.shell_and_base(s, "W", "D", "H")
+    SS.hand_snap(s, ("front", "rear"), tab_on=tab_on)
+    return s
+
+
+def test_hand_snap_on_the_base_is_the_same_cantilever():
+    """Controller ruling (Task 3): tab_on "base" puts the tab and ridge on the base, the groove in the shell; the
+    arm is snap_arm from the root (the rim's top) to the ridge's centre, so hand_snap_specs holds unchanged."""
+    s = _snap_script("base")
+    cmds = {c["params"]["name"]: c for c in s.commands if "name" in c["params"]}
+    for side in ("front", "rear"):
+        tab = cmds[f"Snap tab {side}"]["params"]
+        assert tab["targets"] == ["base"] and tab["operation"] == "join"
+        assert cmds[f"Snap ridge {side}"]["params"]["targets"] == ["base"]
+        assert cmds[f"Snap groove {side}"]["params"]["targets"] == ["shell"]
+        assert f"Snap pad {side}" not in s.features and f"Snap notch {side}" not in s.features
+        assert f"Snap ledge {side}" not in s.features
+        # the tab: snap_len wide, wall thick, clr_snap inside the skirt (in line with the rim)
+        assert s.v(tab["width"]) == pytest.approx(s.v("wall"))
+        assert s.v(tab["length"]) == pytest.approx(s.v("snap_len"))
+    front = cmds["Snap tab front"]["params"]
+    assert s.v(front["corner"][1]) == pytest.approx(s.v("wall + clr_snap"))
+    ridges = [c["params"]["points"] for c in s.commands if c["command"] == "sketch.line" and len(c["params"]["points"]) == 5]
+    assert len(ridges) == 4                       # a ridge and a groove per side
+    root = s.v(SS.SNAP_ROOT)
+    assert all(abs(s.v(p[2][1]) - root - s.v("snap_arm")) < 1e-9 for p in ridges)
+    assert s.v(front["corner"][2]) < root < s.v(front["corner"][2]) + s.v(front["height"])
+    assert SS.hand_snap_specs(s.v)["arm"] == s.v("snap_arm")
+    # the ridge reaches snap_bump into the wall; the groove is snap_seat deeper than that
+    tip = min(s.v(q[0]) for q in ridges[0])
+    assert s.v("wall") - tip == pytest.approx(s.v("snap_bump"))
+    assert s.bodies == ["shell", "base"]
+
+
+def test_base_tab_flex_room():
+    s = _snap_script("base")
+    x0, y0, z0, x1, y1, z1 = (s.v(e) for e in SS.snap_flex_room(s, "front"))
+    assert y0 == pytest.approx(s.v("2 * wall + clr_snap")) and y1 - y0 == pytest.approx(s.v("snap_bump + clr_snap"))
+    assert x1 - x0 == pytest.approx(s.v("snap_len")) and z0 == pytest.approx(s.v(SS.SNAP_ROOT))
+    _, ry0, _, _, ry1, _ = (s.v(e) for e in SS.snap_flex_room(s, "rear"))
+    assert ry1 == pytest.approx(s.v("case_d - (2 * wall + clr_snap)"))
+
+
+def test_hand_snap_default_is_still_the_shell_tab():
+    s = _snap_script("shell")
+    assert "Snap pad front" in s.features and "Snap ledge rear" in s.features
+    with pytest.raises(ValueError):
+        _snap_script("lid")
+
+
+def test_flexure_specs_follow_the_beam_width():
+    s = _s()
+    for n, v in (("sw_travel", 0.2), ("sw_force", 1.6), ("flex_stop", 0.34), ("flex_w", 4.0)):
+        s.param(n, v, "smoke-test value", unit="" if n == "sw_force" else "mm")
+    sp = SS.flexure_specs(s.v)
+    k = 3 * 2000.0 * (4.0 * s.v("flex_t") ** 3 / 12) / s.v("flex_len") ** 3
+    assert sp["k_n_per_mm"] == pytest.approx(k)
+    assert sp["push_n"] == pytest.approx(k * (s.v("flex_gap") + 0.2) + 1.6)
+    assert sp["over"] == pytest.approx(0.34 - s.v("flex_gap") - 0.2)

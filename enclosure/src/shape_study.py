@@ -1,9 +1,9 @@
 """The airQ mini shape study's shared form language (models A and B).
 
 One look for both models: a rounded block (vertical edges `r_plan`, top edges `r_top`) shelled from below,
-a base that closes it with a `reveal` shadow line, a hand snap (45 degree ridges on two skirt walls, no
-tools), hex-packed hole fields for the airflow, clear PETG windows for the light, and a flexure button
-in the face wall. Both generators (`airq_mini_a`, `airq_mini_b`) import this module; it holds no positions,
+a base that closes it with a `reveal` shadow line, a hand snap (free internal tabs on two opposite walls, a
+45 degree ridge on each in a groove of the base, no tools), hex-packed hole fields for the airflow, clear PETG
+windows for the light, and a flexure button in the face wall. Both generators (`airq_mini_a`, `airq_mini_b`) import this module; it holds no positions,
 every helper takes parameter expressions.
 
 Frame: the front face is the plane y = 0 (outward normal -y), x runs right, z up from the shelf, the
@@ -53,8 +53,8 @@ def field_area(n: int, d: float = 2.2) -> float:
 
 
 def hand_snap_specs(v) -> dict:
-    """The hand snap's numbers. Each bump sits on a skirt strip (width snap_len, load arm snap_arm,
-    thickness wall, PETG); `v` evaluates parameter expressions (`Script.v`). strain = 1.5 t d / L^2,
+    """The hand snap's numbers. Each ridge sits at the free end of an internal tab (width snap_len, load arm
+    snap_arm, thickness wall, PETG: `hand_snap`); `v` evaluates parameter expressions (`Script.v`). strain = 1.5 t d / L^2,
     k = 3 E I / L^3 with I = b t^3 / 12, release (both sides together) = 2 k d (tan 45 + mu) / (1 - mu tan 45)
     with mu = tan(FRICTION_DEG); hold equals release (symmetric 45 degree flanks)."""
     b, L, t, d = v("snap_len"), v("snap_arm"), v("wall"), v("snap_bump")
@@ -64,6 +64,17 @@ def hand_snap_specs(v) -> dict:
     return {"arm": L, "strain": 1.5 * t * d / L ** 2, "k_n_per_mm": k, "hold_n": release, "release_n": release}
 
 
+def flexure_specs(v) -> dict:
+    """The face flexure's numbers (airq_face.flex_params' arithmetic, for any beam width): the beam a PETG
+    cantilever flex_w x flex_t x flex_len, k = 3 E I / L^3 with I = flex_w flex_t^3 / 12; the push to bottom SW1
+    is the beam's flex_gap + sw_travel deflection plus the switch's force; `over` the rod's travel left after it
+    (flex_stop - flex_gap - sw_travel)."""
+    k = 3.0 * snapfit.E_PETG * (v("flex_w") * v("flex_t") ** 3 / 12.0) / v("flex_len") ** 3
+    stroke = v("flex_gap") + v("sw_travel")
+    return {"k_n_per_mm": k, "stroke": stroke, "push_n": k * stroke + v("sw_force"),
+            "over": v("flex_stop") - v("flex_gap") - v("sw_travel")}
+
+
 def divider_ok(v) -> bool:
     """The avocado between the two windows' nearest edges stays opaque: win_gap >= 2.0 mm."""
     return v("win_gap") >= WIN_GAP_MIN
@@ -71,10 +82,15 @@ def divider_ok(v) -> bool:
 
 # --- parameters -------------------------------------------------------------------------------
 
-def form_params(s: Script) -> None:
-    """The clearances plus the form language's sizes."""
+def form_params(s: Script, over: dict | None = None) -> None:
+    """The clearances plus the form language's sizes. `over` {name: (value, comment)} replaces a size a model
+    sets for itself (A: the layout's r_plan)."""
     clearances.add_params(s)
-    p = s.param
+    over = over or {}
+
+    def p(name, value, comment, **kw):
+        value, comment = over.get(name, (value, comment))
+        s.param(name, value, comment, **kw)
     p("r_plan", 6.0, "shape study: radius on the four vertical edges (the family's rounded plan)")
     p("r_top", 2.0, "shape study: radius on the top edges")
     p("bed_chamfer", 0.5, "shape study: chamfer on the edges that lie on the print bed (stops elephant's foot)")
@@ -125,20 +141,26 @@ def shell_and_base(s: Script, W, D, H) -> None:
     _ensure(s, "case_h", H, "shape study: case height (z), the shell's outer size")
     w, d, h = s.v("case_w"), s.v("case_d"), s.v("case_h")
     rv = s.v("reveal")
-    rounded_block(s, "Shell", "0", "0", "0", "case_w", "case_d", "case_h", "shell")
+    rounded_block(s, "Shell", 0, 0, 0, "case_w", "case_d", "case_h", "shell")
     s.shell("Shell hollow", [[w / 2, d / 2, 0.0]], "wall")
-    s.box("Shell skirt trim", ["-1", "-1", "-1"], ["case_w + 2", "case_d + 2", "reveal + 1"], operation="cut", targets=["shell"])
+    s.box("Shell skirt trim", ["-wall", "-wall", "-wall"], ["case_w + 2 * wall", "case_d + 2 * wall", "reveal + wall"], operation="cut", targets=["shell"])
     # the face's outline blends tangentially into the plan and top fillets (nothing to chamfer there): the one
     # real edge is the skirt's outer lower edge along the face
     s.chamfer("Shell face chamfer", [[w / 2, 0.0, rv]], "bed_chamfer", body="shell")
     # base: foot slab, core, hollow rim
     ins = "wall + clr_snap"
-    r_foot, r_core = "r_plan - reveal", f"r_plan - ({ins})"
-    rounded_block(s, "Base foot", "reveal", "reveal", "0", "case_w - reveal", "case_d - reveal", "reveal", "base", r=r_foot, r_top=None)
-    rounded_block(s, "Base core", ins, ins, "reveal", f"case_w - ({ins})", f"case_d - ({ins})", "wall + rim_h", "base_core", r=r_core, r_top=None)
     pk = f"({ins}) + wall"
+
+    def offset_r(inset):
+        # the plan radius offset inward by `inset`: a sharp corner once the offset passes the radius (Task 3: A's
+        # r_plan 3.0 is under the pocket's 3.85 inset)
+        r = f"r_plan - ({inset})"
+        return r if s.v(r) > 0 else None
+
+    rounded_block(s, "Base foot", "reveal", "reveal", 0, "case_w - reveal", "case_d - reveal", "reveal", "base", r=offset_r("reveal"), r_top=None)
+    rounded_block(s, "Base core", ins, ins, "reveal", f"case_w - ({ins})", f"case_d - ({ins})", "wall + rim_h", "base_core", r=offset_r(ins), r_top=None)
     rounded_block(s, "Base pocket", pk, pk, "wall", f"case_w - ({pk})", f"case_d - ({pk})", "wall + rim_h + 1", "base_pocket",
-                  r=f"r_plan - ({pk})", r_top=None)
+                  r=offset_r(pk), r_top=None)
     s.combine("Base rim hollow", "base_core", ["base_pocket"], "cut")
     s.combine("Base join", "base", ["base_core"], "join")
     s.chamfer("Base bed chamfer", [[w / 2, s.v("reveal"), 0.0], [w / 2, d - s.v("reveal"), 0.0],
@@ -167,7 +189,7 @@ def hole_field(s: Script, tag: str, face: str, u0, u1, v0, v1, target: str, at: 
     ukey, _, axis, plane = _field_axes(face, at)
     pts = hex_grid(s.v(u1) - s.v(u0), s.v(v1) - s.v(v0), s.v("hole_d"), s.v("hole_pitch"))
     rear = face in ("rear", "right")
-    start = f"({plane}) - wall - 0.5" if rear else f"({plane}) - 0.5"
+    start = f"({plane}) - wall - 0.5" if rear else "-wall / 2"      # through the wall, 0.5 (rear) or 0.1 past its inner face
     for i, (du, dv) in enumerate(pts):
         u, v = f"({u0}) + {du:.4f}", f"({v0}) + {dv:.4f}"
         base = [u, start, v] if axis == "Y" else [start, u, v]
@@ -183,37 +205,43 @@ def clear_window(s: Script, half: str, u0, v0, u_len, v_len, y_back, vertical: b
         raise ValueError(f"unknown half {half!r}")
     dx, dz = (v_len, u_len) if vertical else (u_len, v_len)
     name = f"Window {half}"
-    with s.sketch(f"{name} outline", _XZ, offset="0") as sk:
+    with s.sketch(f"{name} outline", _XZ, offset=0) as sk:
         sk.rect(u0, v0, f"({u0}) + ({dx})", f"({v0}) + ({dz})")
     s.extrude(f"{name} recess", f"{name} outline", y_back, operation="cut", targets=["shell"], direction="negative")
     s.extrude(name, f"{name} outline", y_back, body=f"window_{half}", direction="negative")
 
 
-def face_flexure(s: Script, sw_x, sw_z, y_pad) -> None:
+def face_flexure(s: Script, sw_x, sw_z, y_pad, bx0=None, bx1=None, ring_x=None) -> None:
     """`airq_face.flexure`'s beam, U slot and rod on the vertical face wall: a beam of the wall's skin (`flex_t`
     thick, `flex_w` wide), its root `flex_len` below SW1's axis and its free end just past it (the rod's
     radius and 0.5 more, to carry the rod), cut free by a U slot, the wall's inner part cut away over it. A rod
     along +y from the beam to `y_pad` (the actuator's tip - `flex_gap`). No dot: a debossed ring on the face
-    marks the button."""
+    marks the button. `bx0`, `bx1`: the beam's edges when it is not centred on SW1's axis (a model keeps it on the
+    face's flat); the rod stays on the axis and must lie on the beam. `ring_x`: the ring's centre (default SW1's
+    axis; a model with an offset beam centres it on the beam)."""
     _ensure(s, "flex_w", 4.9, "flexure beam width (the coupon's 1.0 x 4.9 x 12 cantilever, clearances.py flex_t comment)")
     _ensure(s, "flex_slot", 0.5, "slots round the flexure beam (cut through its skin)")
     _ensure(s, "rod_d", 2.4, "pad rod diameter (the actuator is 2.0 wide)")
     _ensure(s, "flex_ring_d", 4.0, "shape study: the button's debossed ring, outer diameter")
     _ensure(s, "flex_ring_w", 0.4, "shape study: the button's debossed ring, groove width")
     _ensure(s, "flex_ring_depth", 0.3, "shape study: the button's debossed ring, depth")
-    bx0, bx1 = f"({sw_x}) - flex_w / 2", f"({sw_x}) + flex_w / 2"
+    bx0 = bx0 or f"({sw_x}) - flex_w / 2"
+    bx1 = bx1 or f"({sw_x}) + flex_w / 2"
+    if s.v(f"({sw_x}) - rod_d / 2") < s.v(bx0) - 1e-9 or s.v(f"({sw_x}) + rod_d / 2") > s.v(bx1) + 1e-9:
+        raise ValueError("face_flexure: the rod is not on the beam")
     z0, z1 = f"({sw_z}) - flex_len", f"({sw_z}) + rod_d / 2 + 0.5"
     sx0, sx1, zt = f"({bx0}) - flex_slot", f"({bx1}) + flex_slot", f"({z1}) + flex_slot"
     with s.sketch("Flex thin outline", _XZ, offset="-flex_t") as sk:
         sk.rect(sx0, z0, sx1, zt)
     s.extrude("Flex thin", "Flex thin outline", "wall - flex_t + 0.3", operation="cut", targets=["shell"], direction="negative")
     pts = [(sx0, z0), (bx0, z0), (bx0, z1), (bx1, z1), (bx1, z0), (sx1, z0), (sx1, zt), (sx0, zt)]
-    with s.sketch("Flex slot outline", _XZ, offset="1") as sk:
+    with s.sketch("Flex slot outline", _XZ, offset="flex_slot") as sk:
         sk.polyline(pts)
-    s.extrude("Flex slot", "Flex slot outline", "1 + flex_t + 0.2", operation="cut", targets=["shell"], direction="negative")
+    s.extrude("Flex slot", "Flex slot outline", "flex_slot + flex_t + 0.2", operation="cut", targets=["shell"], direction="negative")
     s.cylinder("Pad rod", [sw_x, "flex_t - 0.3", sw_z], "rod_d", f"({y_pad}) - (flex_t - 0.3)", axis="Y", operation="join", targets=["shell"])
-    s.cylinder("Flex ring recess", [sw_x, "-0.1", sw_z], "flex_ring_d", "flex_ring_depth + 0.1", axis="Y", operation="cut", targets=["shell"])
-    s.cylinder("Flex ring island", [sw_x, "0", sw_z], "flex_ring_d - 2 * flex_ring_w", "flex_ring_depth + 0.1", axis="Y", operation="join", targets=["shell"])
+    ring_x = ring_x or sw_x
+    s.cylinder("Flex ring recess", [ring_x, "-flex_ring_depth", sw_z], "flex_ring_d", "2 * flex_ring_depth", axis="Y", operation="cut", targets=["shell"])
+    s.cylinder("Flex ring island", [ring_x, 0, sw_z], "flex_ring_d - 2 * flex_ring_w", "flex_ring_depth + 0.1", axis="Y", operation="join", targets=["shell"])
 
 
 def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
@@ -224,7 +252,7 @@ def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
     _ensure(s, "label_sub_gap", 0.4, "gap between the label's O and its subscript")
     _ensure(s, "label_co_w", "2.04 * label_h", "width of 'CO' in the built-in font (measured: 2.04 x the cap height)")
     _ensure(s, "label_sub_w", "0.664 * label_sub_h", "width of the subscript '2' in the built-in font (measured: 0.664 x its cap height)")
-    with s.sketch("Labels outline", _XZ, offset="0") as sk:
+    with s.sketch("Labels outline", _XZ, offset=0) as sk:
         for text, x, z in items:
             if text in ("CO2", "CO\u2082"):
                 co_x = f"({x}) - (label_sub_gap + label_sub_w) / 2"
@@ -236,16 +264,29 @@ def labels(s: Script, items: list[tuple[str, str, str]]) -> None:
     s.extrude("Labels deboss", "Labels outline", "label_depth", operation="cut", targets=["shell"], direction="negative")
 
 
-def hand_snap(s: Script, sides: tuple[str, str]) -> None:
-    """The hand snap on each named wall ("left", "right", "front", "rear"): a free internal tab on the shell, as
+def hand_snap(s: Script, sides: tuple[str, str], tab_on: str = "shell") -> None:
+    """The hand snap on each named wall ("left", "right", "front", "rear"). `tab_on` "shell" (the default): a free
+    internal tab on the shell, as
     `hand_snap_specs` models it. The tab is `snap_len` wide, `wall` thick and `snap_arm` (skirt_free) from its root to the ridge's centre, hangs down inside the
     skirt with an air gap `snap_gap` (clr_remove + snap_bump, room for its deflection) to the outer wall, and is
     rooted on a ledge on the wall's inside, so the outer face stays clean. Its 45/45 ridge, `clr_snap + snap_bump`
-    high, centred at the rim's mid height, engages a groove (`snap_bump` deep) in a pad on the base: the rim is
-    notched where the tab passes and the pad stands in the notch, its face `clr_snap` from the ridge's root."""
+    high, centred at the rim's mid height, engages a groove in a pad on the base: the rim is notched where the tab
+    passes and the pad stands in the notch, its face `clr_snap` from the ridge's root. The groove is `snap_bump +
+    snap_seat` deep and half high, so the seated ridge has `snap_seat` of play (the hold is unchanged: the tab still
+    deflects snap_bump to pass the pad's face).
+
+    `tab_on` "base" (controller ruling, Task 3: nothing of the shell behind the wall, so the shell comes down past a
+    board that overhangs the snap): the same cantilever stands up from the base, rooted on the rim's top, in line
+    with the rim (`clr_snap` inside the skirt), its free end `snap_arm` above the root carrying the ridge on its
+    outer face; the ridge engages a groove (`snap_bump + snap_seat` deep, half high) in the wall's inner face. The
+    tab flexes inward as the wall rides over the ridge: `snap_flex_room` is the air it needs. No pad, no notch, the
+    skirt unslotted."""
+    if tab_on not in ("shell", "base"):
+        raise ValueError(f"unknown tab_on {tab_on!r}")
     _ensure(s, "snap_gap", "clr_remove + snap_bump", "shape study: air gap between a snap tab and the outer wall (clr_remove, plus the tab's deflection)")
+    _ensure(s, "snap_seat", 0.1, "shape study: the snap groove's allowance round the seated ridge (Task 1 review: no zero-clearance seat)")
     zc = "wall + rim_h / 2"
-    b, h, e = "snap_bump", "(clr_snap + snap_bump)", "0.3"
+    b, h, e = "(snap_bump + snap_seat)", "(clr_snap + snap_bump)", "0.3"
     o_tab = "wall + snap_gap"                            # the tab's outer face, measured inward from the wall's outside
     o_ti = "2 * wall + snap_gap"                         # the tab's inner face
     o_pad = f"({o_ti}) + clr_snap"                       # the pad's face
@@ -253,6 +294,9 @@ def hand_snap(s: Script, sides: tuple[str, str]) -> None:
     z_top = f"({zc}) + snap_arm"                         # the tab's root, snap_arm above the ridge's centre
     wid = "snap_len + 2 * clr_remove"                    # notch and pad width
     for side in sides:
+        if tab_on == "base":
+            _base_tab(s, side, zc, b, h, e)
+            continue
         if side in ("left", "right"):
             plane, mid, c0 = _XZ, "case_d / 2", "0" if side == "left" else "case_w"
         elif side in ("front", "rear"):
@@ -288,6 +332,54 @@ def hand_snap(s: Script, sides: tuple[str, str]) -> None:
         with s.sketch(f"Snap groove {side} outline", plane, offset=off) as sk:
             sk.polyline(groove)
         s.extrude(f"Snap groove {side}", f"Snap groove {side} outline", "snap_len", operation="cut", targets=["base"], direction=sdir)
+
+
+def _side_frame(side: str):
+    """(sketch plane, along-the-wall centre, the wall's outer plane, inward sign, along axis) of a snap wall."""
+    if side in ("left", "right"):
+        plane, mid, c0 = _XZ, "case_d / 2", "0" if side == "left" else "case_w"
+    elif side in ("front", "rear"):
+        plane, mid, c0 = _YZ, "case_w / 2", "0" if side == "front" else "case_d"
+    else:
+        raise ValueError(f"unknown side {side!r}")
+    return plane, mid, c0, (1 if side in ("left", "front") else -1), ("x" if side in ("front", "rear") else "y")
+
+
+SNAP_ROOT = "wall + rim_h"                   # tab_on "base": the tab's root, the rim's top
+
+
+def _base_tab(s: Script, side: str, zc0, b, h, e) -> None:
+    """`hand_snap`'s tab_on "base" on one wall: tab and ridge on the base, the groove in the shell."""
+    plane, mid, c0, sg, along = _side_frame(side)
+    zc = f"{SNAP_ROOT} + snap_arm"                       # the ridge's centre, snap_arm over the root
+    o_to, o_ti = "wall + clr_snap", "2 * wall + clr_snap"   # the tab's outer and inner faces (the rim's)
+
+    def pos(o):
+        return f"({c0}) + ({sg}) * ({o})"
+
+    corner, size = _tab_box(along, c0, sg, mid, o_to, o_ti, "snap_len", f"{SNAP_ROOT} - {e}", f"snap_arm + {h} + {e}")
+    s.box(f"Snap tab {side}", corner, size, operation="join", targets=["base"])
+    off = f"-(({mid}) - snap_len / 2)" if plane is _XZ else f"({mid}) - snap_len / 2"
+    sdir = "positive" if plane is _YZ else "negative"
+    ridge = [(pos(f"({o_to}) + {e}"), f"({zc}) - {h}"), (pos(o_to), f"({zc}) - {h}"), (pos(f"({o_to}) - {h}"), zc),
+             (pos(o_to), f"({zc}) + {h}"), (pos(f"({o_to}) + {e}"), f"({zc}) + {h}")]
+    with s.sketch(f"Snap ridge {side} outline", plane, offset=off) as sk:
+        sk.polyline(ridge)
+    s.extrude(f"Snap ridge {side}", f"Snap ridge {side} outline", "snap_len", operation="join", targets=["base"], direction=sdir)
+    groove = [(pos(f"wall + {e}"), f"({zc}) - {b}"), (pos("wall"), f"({zc}) - {b}"), (pos(f"wall - {b}"), zc),
+              (pos("wall"), f"({zc}) + {b}"), (pos(f"wall + {e}"), f"({zc}) + {b}")]
+    with s.sketch(f"Snap groove {side} outline", plane, offset=off) as sk:
+        sk.polyline(groove)
+    s.extrude(f"Snap groove {side}", f"Snap groove {side} outline", "snap_len", operation="cut", targets=["shell"], direction=sdir)
+
+
+def snap_flex_room(s: Script, side: str) -> tuple[str, ...]:
+    """tab_on "base": the air (x0, y0, z0, x1, y1, z1, expressions) a base tab needs on its inner side to flex
+    inward as the wall rides over its ridge: `snap_bump + clr_snap` deep, the tab's width, from its root to its top."""
+    _, mid, c0, sg, along = _side_frame(side)
+    o0, o1 = "2 * wall + clr_snap", "2 * wall + 2 * clr_snap + snap_bump"
+    corner, size = _tab_box(along, c0, sg, mid, o0, o1, "snap_len", SNAP_ROOT, "snap_arm + clr_snap + snap_bump")
+    return (*corner, *(f"({c}) + ({d})" for c, d in zip(corner, size)))
 
 
 def _tab_box(along, c0, sg, mid, o0, o1, a_len, z0, z_len):
