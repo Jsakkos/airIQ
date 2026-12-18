@@ -329,9 +329,6 @@ REFS = ("ref_sen66", "ref_tongue", "ref_main")
 # each plug keep-out mates with a connector of one reference (it may meet that one)
 PLUG_REFS = {"ko_plug_j2": "ref_main", "ko_plug_j4": "ref_main", "ko_usb_plug": "ref_main", "ko_plug_sen66": "ref_sen66",
              "ko_plug_tongue": "ref_tongue"}
-CABLE_D = {"gh": "cable_gh_d", "qwiic": "cable_qw_d"}
-
-
 def keepouts(s: Script) -> list[dict]:
     """The plugs' rooms (shape_layout.keepouts) and the cables' runs (shape_layout's paths, a square of the cable's
     diameter round each segment, past its ends by the radius), plus the slack bay, as `ko_*` boxes."""
@@ -350,22 +347,24 @@ def keepouts(s: Script) -> list[dict]:
     return out
 
 
-def opening_probes(s: Script) -> list[tuple[dict, str, str]]:
-    """(probe, kind, expected open area expression) per opening: a box over the opening through the wall's thickness
-    (op_intake_<i>, op_outlet_<i>, op_usb, op_veml). Open area = (volume - overlap with the shell) / wall."""
+def opening_probes(s: Script) -> list[tuple[dict, str, str | None, str]]:
+    """(probe, kind, expected open area expression or None, depth expression) per opening: a box over the opening
+    through `depth` of the wall (op_intake_<i>, op_outlet_<i>, op_usb, op_veml). Open area = (volume - overlap with
+    the shell) / depth. The hole fields' expected area is the hole count's (the tests); the USB-C and light windows'
+    is their section."""
     import shape_study_check as C
     out = []
     for kind, face, (u0, u1, z0, z1) in fields(s):
-        i = sum(1 for _, k, _ in out if k == kind) + 1
+        i = sum(1 for _, k, _, _ in out if k == kind) + 1
         x0, y0, x1, y1 = {"front": (u0, 0, u1, "wall"), "rear": (u0, "case_d - wall", u1, "case_d"),
-                          "right": ("case_w - wall", u0, "case_w", u1)}[face]
-        out.append((C.box(f"op_{kind}_{i}", x0, y0, z0, x1, y1, z1), kind, None))
+                          "left": (0, u0, "wall", u1), "right": ("case_w - wall", u0, "case_w", u1)}[face]
+        out.append((C.box(f"op_{kind}_{i}", x0, y0, z0, x1, y1, z1), kind, None, "wall"))
     w, h = "(usb_w + 2 * clr_remove)", "(usb_h + 2 * clr_remove)"
     # the USB probe through the straight part of the wall (the chamfer's depth left out)
     out.append((C.box("op_usb", f"usb_x - {w} / 2 - 0.5", "case_d - wall", f"usb_z - {h} / 2 - 0.5", f"usb_x + {w} / 2 + 0.5",
-                      "case_d - usb_chamfer - 0.05", f"usb_z + {h} / 2 + 0.5"), "usb", f"{w} * {h}"))
+                      "case_d - usb_chamfer - 0.05", f"usb_z + {h} / 2 + 0.5"), "usb", f"{w} * {h}", "wall - usb_chamfer - 0.05"))
     out.append((C.box("op_veml", "veml_x - veml_d / 2 - 0.5", 0, "veml_z - veml_d / 2 - 0.5", "veml_x + veml_d / 2 + 0.5", "wall",
-                      "veml_z + veml_d / 2 + 0.5"), "veml", "3.141592653589793 * veml_d * veml_d / 4"))
+                      "veml_z + veml_d / 2 + 0.5"), "veml", "3.141592653589793 * veml_d * veml_d / 4", "wall"))
     return out
 
 

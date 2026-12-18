@@ -9,7 +9,8 @@ on `enclosure/<mod.OUTPUT>` and returns:
 - `shell_base`: the shell's overlaps with the base at rest (they may only touch: the seat, the snap);
 - `windows`: {overlap_mm3: the clear windows' overlap with the shell at rest (they fill their recesses),
   nudged_mm3: the overlap once moved NUDGE along x (> 0: they touch it)};
-- `sweep`: the shell's way on, the shell and its windows raised along +z by SWEEP_DZ: what they meet but each other
+- `sweep`: the shell's way on, the shell and its windows raised along +z by `sweep_dz` (every 1.0 up to case_h,
+  then the plan's larger steps beyond it): what they meet but each other
   (the USB-C plug goes in after closing; the ridges riding over the pads, or the walls over the base tabs' ridges,
   in the snap strips are `snap_engage`);
 - `flex_room`: with base tabs, what is in the air each tab flexes into (snap_bump + clr_snap inward of it);
@@ -17,9 +18,29 @@ on `enclosure/<mod.OUTPUT>` and returns:
   SEN66 and the tongue;
 - `extremes`: the SEN66 20.8 and 21.8 deep (port face the datum) and its plug, against everything but the SEN66;
 - `low`: the wall slabs under the 10 mm rule that are not all material (an opening there);
-- `open_mm2`: each opening's open area, (probe volume - its overlap with the shell) / wall, per kind and per probe;
+- `open_mm2`: each opening's open area, (probe volume - its overlap with the shell) / the probe's depth, per kind
+  and per probe;
 - `apart_mm`: the least distance between the intake and outlet probes (through the walls);
-- `antenna_mm`: the antenna strip to the SEN66's body.
+- `antenna_mm`: the antenna strip to the SEN66's body;
+- `open_expect`: {probe: expected open area} where the model gives one (USB-C, light window);
+- `unchecked`: pairs any run could not evaluate; `pairs`: the main run's counts (candidate, intersected, ...).
+
+`run` raises when a run stops early (budget, truncation) or a distance finds nothing (inf), so no check passes
+because nothing was measured.
+
+The model contract (`contract_faults(mod)` lists what a module misses):
+
+- `DESIGN`, `OUTPUT` (the committed design `run` opens), `LAYOUT` (a `shape_layout.Layout`: `snap_sides`,
+  `snap_tab`), `build()` -> Script with the bodies PARTS ("shell", "base", "window_co2", "window_pm") and the
+  parameters `wall`, `case_h`, `snap_len`, `snap_bump`;
+- `REFS`: the component names its placements make ("ref_sen66", "ref_tongue", "ref_main": the SEN66's body is
+  `sen66_body`); `placements(s)`: one insert_design step {path, matrix} per REFS entry;
+- `keepouts(s)`: `ko_*` boxes, among them `ko_usb_plug` (it goes in after closing), `ko_plug_sen66` and `ko_gh_1`
+  (they move with the SEN66); `PLUG_REFS` {ko name: the REFS entry whose connector it mates};
+- `opening_probes(s)`: (probe `op_<kind>_...`, kind, expected open area expression or None, depth expression),
+  the kinds "intake" and "outlet" among them;
+- `low_probes(s)`: `low_*` slabs that must be all material; `board_column(s)`: the body `board_in` (and cuts of it);
+  `extremes(s)`: `ext_*` boxes; `antenna_probe(s)`: the box `cl_antenna`.
 """
 from __future__ import annotations
 
@@ -32,7 +53,9 @@ import shape_layout as SL
 import shape_study as SS
 
 ENCLOSURE = Path(__file__).resolve().parents[1]
-SWEEP_DZ = (1, 2, 4, 8, 16, 32, 64)
+PLAN_DZ = (1, 2, 4, 8, 16, 32, 64)     # the plan's raises; inside the case's height every 1.0 (review: a feature
+SWEEP_STEP = 1.0                       # passing a 1.6 board can slip between doubling steps)
+RIDE_MARGIN = 1.02                     # the ride bound's allowance for the boolean's meshing
 NUDGE = 0.05                # the windows moved this far along x (less than any clearance)
 PARTS = ("shell", "base", "window_co2", "window_pm")
 SHELL_PARTS = ("shell", "window_co2", "window_pm")      # what comes down together
@@ -65,8 +88,13 @@ def _pairs(names: list[str]) -> list[list[str]]:
     return [[a, b] for i, a in enumerate(names) for b in names[i + 1:]]
 
 
-def sweeps() -> list[dict]:
-    return [_moved(f"{tag}_up_{dz}", body, (0, 0, dz)) for dz in SWEEP_DZ
+def sweep_dz(case_h: float) -> list[int]:
+    """The raises: every SWEEP_STEP from 1 up to the case's height, then the plan's larger steps beyond it."""
+    return [*range(1, int(math.floor(case_h / SWEEP_STEP)) + 1), *(d for d in PLAN_DZ if d > case_h)]
+
+
+def sweeps(s) -> list[dict]:
+    return [_moved(f"{tag}_up_{dz}", body, (0, 0, dz)) for dz in sweep_dz(s.v("case_h"))
             for body, tag in (("shell", "shell"), ("window_co2", "wco2"), ("window_pm", "wpm"))]
 
 
@@ -79,7 +107,7 @@ def flex_probes(mod, s) -> list[dict]:
 
 def _groups(mod, s) -> dict:
     ko = _names(mod.keepouts(s))
-    return {"ko": ko, "sweep": _names(sweeps()), "board_in": ["board_in"], "ext": _names(mod.extremes(s)),
+    return {"ko": ko, "sweep": _names(sweeps(s)), "board_in": ["board_in"], "ext": _names(mod.extremes(s)),
             "flex": _names(flex_probes(mod, s))}
 
 
@@ -109,7 +137,7 @@ def check_script(mod, save: Path | None = None, budget_s: float = 900) -> dict:
     s = mod.build()
     steps = [{"command": "component.insert_design", "params": {"path": str(pl["path"]), "matrix": pl["matrix"]}}
              for pl in mod.placements(s)]
-    steps += mod.keepouts(s) + sweeps() + mod.board_column(s) + mod.extremes(s) + flex_probes(mod, s)
+    steps += mod.keepouts(s) + sweeps(s) + mod.board_column(s) + mod.extremes(s) + flex_probes(mod, s)
     mark = {"interference": len(steps)}
     steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": exclusions(mod, s)}})
     mark["measure"] = len(steps)
@@ -121,7 +149,7 @@ def check_script(mod, save: Path | None = None, budget_s: float = 900) -> dict:
     steps.append({"command": "inspect.interference", "params": {"budget_s": 120, "bodies": [*_names(nudged), "shell"],
                                                                 "exclude_pairs": _pairs(_names(nudged))}})
     # the openings' areas and the low slabs (probes that overlap the shell by design)
-    ops = [c for c, _, _ in mod.opening_probes(s)]
+    ops = [c for c, *_ in mod.opening_probes(s)]
     lows = mod.low_probes(s)
     steps += ops + lows
     mark["openings"] = len(steps)
@@ -163,7 +191,7 @@ def classify(mod, s, res: dict) -> dict:
     strips = list(SL.snap_strips(mod.LAYOUT).values())
     # the most a raised shell may overlap the base in the snap strips: per side the ridge's part past the face it
     # rides on (the pad's, or with tab_on "base" the wall's), a triangle snap_bump deep and 2 snap_bump high, along snap_len
-    ride = len(strips) * s.v("snap_len * snap_bump * snap_bump") + VOL_EPS
+    ride = len(strips) * s.v("snap_len * snap_bump * snap_bump") * RIDE_MARGIN + VOL_EPS
     sweep = set(g["sweep"])
     out = {"interference": [], "shell_base": [], "sweep": [], "board_in": [], "extremes": [], "flex_room": [],
            "snap_engage": False, "windows_mm3": 0.0}
@@ -206,26 +234,48 @@ def _snap_ride(p: dict, strips: list, ride: float) -> bool:
     return _inside(bb, (*lo, *hi)) and ends_in and p["volume_mm3"] <= ride
 
 
-def open_areas(mod, s, res: dict) -> tuple[dict, list[str]]:
-    """({kind: mm2, probe: mm2}, low faults) from the openings run."""
+def open_areas(mod, s, res: dict) -> tuple[dict, dict, list[str]]:
+    """({kind: mm2, probe: mm2}, {probe: expected mm2}, low faults) from the openings run: each probe's open area is
+    (its volume - its overlap with the shell) / its own depth."""
     got = {}
     for p in res["interferences"]:
         n = p["a"] if p["a"].startswith(("op_", "low_")) else p["b"]
         got[n] = got.get(n, 0.0) + p["volume_mm3"]
-    wall = s.v("wall")
     areas: dict = {}
-    for c, kind, _ in mod.opening_probes(s):
+    expect: dict = {}
+    for c, kind, exp, depth in mod.opening_probes(s):
         n = c["params"]["body_name"]
-        a = (A._volume(c, s) - got.get(n, 0.0)) / wall
+        a = (A._volume(c, s) - got.get(n, 0.0)) / s.v(depth)
         areas[n] = a
         areas[kind] = areas.get(kind, 0.0) + a
+        if exp is not None:
+            expect[n] = s.v(exp)
     low = []
     for c in mod.low_probes(s):
         n = c["params"]["body_name"]
         miss = A._volume(c, s) - got.get(n, 0.0)
         if miss > LOW_EPS:
             low.append(f"{n}: {miss:.2f} mm3 not material under the 10 mm rule")
-    return areas, low
+    return areas, expect, low
+
+
+PAIR_STATS = ("checked", "pairs_candidate", "pairs_cleared", "pairs_excluded", "pairs_intersected", "pairs_not_checked",
+              "skipped_pairs")
+
+
+def _finished(res: dict, what: str) -> dict:
+    """An interference run's result, or an error when it stopped early."""
+    if res.get("budget_exceeded") or res.get("truncated"):
+        raise RuntimeError(f"the {what} run did not finish: budget_exceeded {res.get('budget_exceeded')}, "
+                           f"truncated {res.get('truncated')}")
+    return res
+
+
+def _distance(res: dict, what: str) -> float:
+    d = A._near(res)
+    if not math.isfinite(d):
+        raise RuntimeError(f"{what}: the clearance found nothing (inf): the probes are missing or out of range")
+    return d
 
 
 def run(mod, cli: str | None = None) -> dict:
@@ -233,15 +283,68 @@ def run(mod, cli: str | None = None) -> dict:
     s = mod.build()
     res = A.run_commands(sc["commands"], f"{mod.DESIGN}-check", ENCLOSURE / mod.OUTPUT, cli)
     m = sc["mark"]
-    main = res[m["interference"]]
-    if main.get("budget_exceeded") or main.get("truncated"):
-        raise RuntimeError(f"the interference run did not finish: {main.get('budget_exceeded')}, {main.get('truncated')}")
+    main = _finished(res[m["interference"]], "main interference")
+    nudge = _finished(res[m["nudge"]], "windows nudge")
+    opening = _finished(res[m["openings"]], "openings")
     out = classify(mod, s, main)
-    nudge = res[m["nudge"]]
     out["windows"] = {"overlap_mm3": out.pop("windows_mm3"), "nudged_mm3": sum(p["volume_mm3"] for p in nudge["interferences"])}
-    out["open_mm2"], out["low"] = open_areas(mod, s, res[m["openings"]])
-    out["apart_mm"] = A._near(res[m["clearance"]])
-    out["antenna_mm"] = A._near(res[m["clearance"] + 1])
-    out["unchecked"] = [*main.get("unchecked", []), *nudge.get("unchecked", []), *res[m["openings"]].get("unchecked", [])]
+    out["open_mm2"], out["open_expect"], out["low"] = open_areas(mod, s, opening)
+    out["apart_mm"] = _distance(res[m["clearance"]], "intake to outlet")
+    out["antenna_mm"] = _distance(res[m["clearance"] + 1], "antenna to SEN66")
+    out["unchecked"] = [*main.get("unchecked", []), *nudge.get("unchecked", []), *opening.get("unchecked", [])]
+    out["pairs"] = {k: main.get(k) for k in PAIR_STATS} | {"ms": main.get("ms")}
+    out["sweep_dz"] = sweep_dz(s.v("case_h"))
     out["measure"] = res[m["measure"]]
+    return out
+
+
+# --- the model contract -------------------------------------------------------------------------------
+
+CONTRACT_ATTRS = ("DESIGN", "OUTPUT", "LAYOUT", "REFS", "PLUG_REFS", "build", "placements", "keepouts", "opening_probes",
+                  "low_probes", "board_column", "extremes", "antenna_probe")
+CONTRACT_KO = ("ko_usb_plug", "ko_plug_sen66", "ko_gh_1")
+CONTRACT_PARAMS = ("wall", "case_h", "snap_len", "snap_bump")
+
+
+def contract_faults(mod) -> list[str]:
+    """What a model module misses of the contract `run` relies on (the module docstring), as text; [] when none."""
+    miss = [f"missing {a}" for a in CONTRACT_ATTRS if not hasattr(mod, a)]
+    if miss:
+        return miss
+    out = []
+    s = mod.build()
+    if [b for b in PARTS if b not in s.bodies]:
+        out.append(f"bodies {s.bodies} lack {[b for b in PARTS if b not in s.bodies]}")
+    out += [f"parameter {n} missing" for n in CONTRACT_PARAMS if n not in s.params]
+    if not hasattr(mod.LAYOUT, "snap_sides") or not hasattr(mod.LAYOUT, "snap_tab"):
+        out.append("LAYOUT is not a shape_layout.Layout (snap_sides, snap_tab)")
+    if tuple(mod.REFS) != ("ref_sen66", "ref_tongue", "ref_main"):
+        out.append(f"REFS {mod.REFS}: the check names ref_sen66, ref_tongue, ref_main (sen66_body)")
+    pls = mod.placements(s)
+    if len(pls) != len(mod.REFS) or not all({"path", "matrix"} <= set(p) for p in pls):
+        out.append("placements: one {path, matrix} per REFS entry")
+    ko = _names(mod.keepouts(s))
+    out += [f"keepouts: {n} is not ko_*" for n in ko if not n.startswith("ko_")]
+    out += [f"keepouts lack {n}" for n in CONTRACT_KO if n not in ko]
+    out += [f"PLUG_REFS: {k} not a keep-out or {r} not in REFS" for k, r in mod.PLUG_REFS.items() if k not in ko or r not in mod.REFS]
+    ops = mod.opening_probes(s)
+    if not all(isinstance(o, tuple) and len(o) == 4 for o in ops):
+        out.append("opening_probes: (probe, kind, expected or None, depth) tuples")
+    else:
+        out += [f"opening probe {c['params'].get('body_name')} is not op_*" for c, *_ in ops if not str(c["params"].get("body_name")).startswith("op_")]
+        kinds = {k for _, k, _, _ in ops}
+        out += [f"opening_probes lack kind {k}" for k in ("intake", "outlet") if k not in kinds]
+        for c, _, exp, depth in ops:
+            try:
+                s.v(depth)
+                if exp is not None:
+                    s.v(exp)
+            except Exception as e:      # noqa: BLE001 - reported, not raised
+                out.append(f"opening probe {c['params']['body_name']}: {e}")
+    out += [f"low probe {n} is not low_*" for n in _names(mod.low_probes(s)) if not n.startswith("low_")]
+    if "board_in" not in _names(mod.board_column(s)):
+        out.append("board_column makes no board_in body")
+    out += [f"extreme {n} is not ext_*" for n in _names(mod.extremes(s)) if not n.startswith("ext_")]
+    if _names([mod.antenna_probe(s)]) != ["cl_antenna"]:
+        out.append("antenna_probe is not the box cl_antenna")
     return out

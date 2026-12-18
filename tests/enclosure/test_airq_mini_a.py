@@ -134,10 +134,13 @@ def test_flexure_stays_on_the_faces_flat():
     """Controller ruling: the beam and its U slot on the front's flat, at least 0.5 from where the plan fillets start;
     the beam at least 4.0 wide; the rod on SW1's axis and on the beam; the ring on the beam."""
     flat0, flat1 = V("r_plan") + 0.5, V("W - r_plan") - 0.5
-    slot = [c["params"]["points"] for c in S.commands if c["command"] == "sketch.line" and len(c["params"]["points"]) == 8]
-    xs = [V(x) for x, _ in slot[0]]
+    i = next(i for i, c in enumerate(S.commands) if c["command"] == "sketch.create" and c["params"]["name"] == "Flex slot outline")
+    j = next(j for j in range(i, len(S.commands)) if S.commands[j]["command"] == "sketch.finish")
+    xs = [V(x) for c in S.commands[i:j] if c["command"] == "sketch.line" for x, _ in c["params"]["points"]]
+    assert xs
     assert flat0 <= min(xs) and max(xs) <= flat1 + 1e-9
     assert V("flex_w") >= 4.0 and V("flex_bx1") - V("flex_bx0") == pytest.approx(V("flex_w"))
+    assert V("rod_d") >= 2.0
     assert V("flex_bx0") <= V("sw_x - rod_d / 2") + 1e-9 and V("sw_x + rod_d / 2") <= V("flex_bx1") + 1e-9
     assert V(CMDS["Pad rod"]["base"][0]) == pytest.approx(V("sw_x"))
     ring = CMDS["Flex ring recess"]
@@ -208,6 +211,28 @@ def test_tongue_channel_takes_the_board():
     assert V("tch_gap") == pytest.approx(V("tongue_t") + 2 * V("clr_align"))
 
 
+def test_model_meets_the_check_contract():
+    """shape_study_check.run relies on the module contract its docstring lists."""
+    import shape_study_check as C
+    assert C.contract_faults(M) == []
+
+
+def test_sweep_steps_every_mm_through_the_case():
+    """Review ruling: the way-on sweep every 1.0 from 1 up to case_h, the plan's larger steps beyond."""
+    import shape_study_check as C
+    dz = C.sweep_dz(V("case_h"))
+    assert dz[: int(V("case_h"))] == list(range(1, int(V("case_h")) + 1))
+    assert [d for d in dz if d > V("case_h")] == [d for d in C.PLAN_DZ if d > V("case_h")]
+
+
+def test_opening_probes_know_their_depth():
+    """Each probe's open area is its volume over its own depth (the USB-C probe stops short of the chamfer)."""
+    probes = {c["params"]["body_name"]: (kind, exp, depth) for c, kind, exp, depth in M.opening_probes(S)}
+    assert V(probes["op_usb"][2]) == pytest.approx(V("wall - usb_chamfer - 0.05"))
+    assert V(probes["op_veml"][2]) == pytest.approx(V("wall"))
+    assert all(exp is None for k, exp, _ in probes.values() if k in ("intake", "outlet"))
+
+
 def test_registered():
     assert encbuild.DESIGNS["airq-mini-a"] == "airq_mini_a"
     assert M.DESIGN == "airq-mini-a" and M.OUTPUT == "airq-mini-a.sc"
@@ -272,14 +297,28 @@ def test_nothing_opens_below_10_mm(check):
     assert check["low"] == []
 
 
+def test_every_pair_was_checked(check):
+    """No pair left unevaluated in any run, and the main run saw the pairs a full model gives (fix round 1: 10533
+    candidates with the 1.0 sweep, 2320 before it)."""
+    assert check["unchecked"] == []
+    assert check["pairs"]["pairs_candidate"] > 8000 and check["pairs"]["pairs_not_checked"] == 0
+
+
 def test_intake_and_outlet_apart(check):
-    assert check["apart_mm"] >= 20.0
+    assert math.isfinite(check["apart_mm"]) and check["apart_mm"] >= 20.0
 
 
 def test_antenna_distance_reported(check):
-    assert check["antenna_mm"] > 0             # recorded in the report, not a gate (owner: A is the slim option)
+    assert math.isfinite(check["antenna_mm"]) and check["antenna_mm"] > 0             # recorded in the report, not a gate (owner: A is the slim option)
 
 
 def test_open_areas_measured(check):
     assert check["open_mm2"]["intake"] == pytest.approx(SS.field_area(int(V("in_holes")), V("hole_d")), rel=0.02)
     assert check["open_mm2"]["outlet"] == pytest.approx(SS.field_area(int(V("out_holes")), V("hole_d")), rel=0.02)
+
+
+def test_usb_and_light_windows_open_as_drawn(check):
+    """The USB-C and light openings' measured areas against the sections opening_probes expects."""
+    assert set(check["open_expect"]) == {"op_usb", "op_veml"}
+    for n, exp in check["open_expect"].items():
+        assert check["open_mm2"][n] == pytest.approx(exp, rel=0.02), n
