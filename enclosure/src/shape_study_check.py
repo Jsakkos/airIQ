@@ -25,6 +25,11 @@ on `enclosure/<mod.OUTPUT>` and returns:
 - `open_expect`: {probe: expected open area} where the model gives one (USB-C, light window);
 - `unchecked`: pairs any run could not evaluate; `pairs`: the main run's counts (candidate, intersected, ...).
 
+A run takes at most EXCLUDE_MAX excluded pairs (solidcraft-cli's limit). A tall case's sweep (model B: 75 raises of
+three bodies) passes it, so its raises are then checked in chunks: the first chunk in the main run, each further one
+in a run of its own after the last chunk's copies are deleted, with every pair the main run checked left out; their
+overlaps join the main run's and `pairs` sums the runs. Under the limit (model A) the check is one main run.
+
 `run` raises when a run stops early (budget, truncation) or a distance finds nothing (inf), so no check passes
 because nothing was measured.
 
@@ -61,6 +66,7 @@ PARTS = ("shell", "base", "window_co2", "window_pm")
 SHELL_PARTS = ("shell", "window_co2", "window_pm")      # what comes down together
 VOL_EPS = 1e-3              # mm3: an overlap under this is a touch
 LOW_EPS = 0.05              # mm3: a low slab missing less than this is all material (one hole is 6.8)
+EXCLUDE_MAX = 10000         # solidcraft-cli: one interference run's exclude_pairs at most
 
 
 def _num(*v) -> bool:
@@ -133,15 +139,50 @@ def exclusions(mod, s) -> list[list[str]]:
     return out
 
 
+def _among(pairs: list[list[str]], names) -> list[list[str]]:
+    keep = set(names)
+    return [p for p in pairs if p[0] in keep and p[1] in keep]
+
+
+def sweep_chunks(mod, s) -> tuple[list[list[dict]], list[list[list[str]]]]:
+    """The sweep's copies in chunks of whole raises, and each chunk's run's excluded pairs: one chunk (the main run's
+    exclusions, unchanged) when they fit EXCLUDE_MAX, else as few as fit. A further chunk's run leaves out every pair
+    of what is not the sweep (the main run checked them) besides the main run's exclusions among its bodies."""
+    excl, sw = exclusions(mod, s), sweeps(s)
+    if len(excl) <= EXCLUDE_MAX:
+        return [sw], [excl]
+    g = _groups(mod, s)
+    static = [*PARTS, *(f"{r}:1" for r in mod.REFS), *g["ko"], *g["board_in"], *g["ext"], *g["flex"]]
+    done = [[r, r] for r in (f"{r}:1" for r in mod.REFS)] + _pairs(static)
+    per = 3                                                    # copies per raise (sweeps: shell and both windows)
+    for k in range(2, len(sw) // per + 1):
+        n = -(-len(sw) // per // k) * per
+        chunks = [sw[i:i + n] for i in range(0, len(sw), n)]
+        runs = [_among(excl, [*static, *_names(chunks[0])])]
+        for ch in chunks[1:]:
+            own = set(_names(ch))
+            runs.append(done + [p for p in _among(excl, [*static, *own]) if p[0] in own or p[1] in own])
+        if all(len(r) <= EXCLUDE_MAX for r in runs):
+            return chunks, runs
+    raise RuntimeError("the sweep does not fit EXCLUDE_MAX in chunks of one raise")
+
+
 def check_script(mod, save: Path | None = None, budget_s: float = 900) -> dict:
     s = mod.build()
+    chunks, runs = sweep_chunks(mod, s)
     steps = [{"command": "component.insert_design", "params": {"path": str(pl["path"]), "matrix": pl["matrix"]}}
              for pl in mod.placements(s)]
-    steps += mod.keepouts(s) + sweeps(s) + mod.board_column(s) + mod.extremes(s) + flex_probes(mod, s)
+    steps += mod.keepouts(s) + chunks[0] + mod.board_column(s) + mod.extremes(s) + flex_probes(mod, s)
     mark = {"interference": len(steps)}
-    steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": exclusions(mod, s)}})
+    steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": runs[0]}})
     mark["measure"] = len(steps)
     steps.append({"command": "inspect.measure", "params": {"summary": True}})
+    # a tall case's further raises, each chunk in a run of its own once the last chunk's copies are gone
+    for prev, ch, excl in zip(chunks, chunks[1:], runs[1:]):
+        steps.append({"command": "timeline.delete", "params": {"features": _names(prev)}})
+        steps += ch
+        mark.setdefault("sweep_more", []).append(len(steps))
+        steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": excl}})
     # the windows nudged along x: they must meet the shell (they fill their recesses exactly)
     nudged = [_moved(f"{tag}_nx", body, (NUDGE, 0, 0)) for body, tag in (("window_co2", "wco2"), ("window_pm", "wpm"))]
     steps += nudged
@@ -284,15 +325,19 @@ def run(mod, cli: str | None = None) -> dict:
     res = A.run_commands(sc["commands"], f"{mod.DESIGN}-check", ENCLOSURE / mod.OUTPUT, cli)
     m = sc["mark"]
     main = _finished(res[m["interference"]], "main interference")
+    more = [_finished(res[i], "sweep chunk") for i in m.get("sweep_more", [])]
     nudge = _finished(res[m["nudge"]], "windows nudge")
     opening = _finished(res[m["openings"]], "openings")
-    out = classify(mod, s, main)
+    out = classify(mod, s, {"interferences": [p for r in (main, *more) for p in r["interferences"]]})
     out["windows"] = {"overlap_mm3": out.pop("windows_mm3"), "nudged_mm3": sum(p["volume_mm3"] for p in nudge["interferences"])}
     out["open_mm2"], out["open_expect"], out["low"] = open_areas(mod, s, opening)
     out["apart_mm"] = _distance(res[m["clearance"]], "intake to outlet")
     out["antenna_mm"] = _distance(res[m["clearance"] + 1], "antenna to SEN66")
-    out["unchecked"] = [*main.get("unchecked", []), *nudge.get("unchecked", []), *opening.get("unchecked", [])]
+    out["unchecked"] = [*(u for r in (main, *more) for u in r.get("unchecked", [])), *nudge.get("unchecked", []),
+                        *opening.get("unchecked", [])]
     out["pairs"] = {k: main.get(k) for k in PAIR_STATS} | {"ms": main.get("ms")}
+    if more:                                  # the runs' counts summed (the further chunks' own pairs)
+        out["pairs"] = {k: sum(r.get(k) or 0 for r in (main, *more)) for k in (*PAIR_STATS, "ms")}
     out["sweep_dz"] = sweep_dz(s.v("case_h"))
     out["measure"] = res[m["measure"]]
     return out
