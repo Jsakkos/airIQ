@@ -125,3 +125,70 @@ def test_snap_strips_are_marked_for_the_hole_fields(lay):
         f = SL.case_features(lay.W, lay.D, lay.H, lay.snap_sides)
         for feat in (f["shell"][side], f["base"][side]):
             assert all(strip[i] <= feat[i] and feat[i + 3] <= strip[i + 3] for i in range(3))
+
+
+# --- review fix round 1 ------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lay", ALL, ids=IDS)
+def test_cable_paths_go_round_the_parts(lay):
+    """No path segment enters a rigid part: the centre line none, the cable (its diameter) none but the two it joins."""
+    assert SL.path_hits(lay) == []
+    names = {n for n, _ in lay.paths}
+    assert names == {"gh", "qwiic"}
+
+
+def test_r_plan_max_is_the_forms():
+    assert SL.R_PLAN_MAX == SL._form()["r_plan"]
+
+
+@pytest.mark.parametrize("lay", SL.candidates_b(), ids=[c.name for c in SL.candidates_b()])
+def test_b_veml7700_sits_at_the_front_wall(lay):
+    """The VEML7700's face no more than clr_align + lg_gap behind the front wall's inner face, and the
+    tongue's front corner past the plan fillet's tangent (on the flat of the front wall)."""
+    assert SL.veml_behind_wall(lay) <= SL.CLR_ALIGN + SL._form()["lg_gap"] + 1e-9
+    tg = SL.part_boxes(lay)["tongue"]
+    assert min(tg[0], lay.W - tg[3]) >= lay.r_plan - 1e-9
+
+
+def test_a_veml7700_is_as_close_as_the_base_rim_allows():
+    """A's tongue stands on the floor inside the base rim: its front edge clr_align inside the rim's inner face
+    (the VEML7700 2.45 behind the wall's inner face, more than clr_align + lg_gap: the rim prevents it)."""
+    a = SL.layout_a()
+    assert SL.part_boxes(a)["tongue"][1] == pytest.approx(SL.snap_reach()["rim"] + SL.CLR_ALIGN)
+    assert SL.veml_behind_wall(a) == pytest.approx(2.45, abs=0.01)
+
+
+@pytest.mark.parametrize("lay", ALL, ids=IDS)
+def test_hole_fields_skip_the_light_openings(lay):
+    """Every light opening (both windows, the VEML7700's hole) is a keep-out, and no intake or outlet piece comes
+    within WEB of one, of the USB-C opening or of a snap strip on its face."""
+    kos = SL.keepouts(lay)
+    kinds = {k for k, _, _ in lay.openings}
+    assert {"window_co2", "window_pm", "light", "usb", "intake", "outlet"} <= kinds
+    for k in ("window_co2", "window_pm", "light", "usb"):
+        assert kos[f"face_{k}"] == SL.opening(lay, k)
+    for kind, face, b in lay.openings:
+        if kind not in ("intake", "outlet"):
+            continue
+        u0, u1, z0, z1 = SL._face_uz(face, b)
+        assert SL._holes(u1 - u0, z1 - z0) > 0
+        for o in SL.face_obstacles(lay, face):
+            apart = (u1 <= o[0] - SL.WEB + 1e-9 or o[1] + SL.WEB <= u0 + 1e-9
+                     or z1 <= o[2] - SL.WEB + 1e-9 or o[3] + SL.WEB <= z0 + 1e-9)
+            assert apart, (kind, face, b, o)
+
+
+def test_carve_keeps_the_web_between_pieces():
+    """Neighbouring pieces' holes keep the field's web (pitch - hole_d) between them."""
+    pieces = SL.carve((0.0, 40.0, 0.0, 20.0), [(15.0, 25.0, 8.0, 10.0)])
+    assert len(pieces) == 4
+    f = SL._form()
+    r, web = f["hole_d"] / 2, f["hole_pitch"] - f["hole_d"]
+    holes = []
+    import shape_study as SS
+    for u0, u1, z0, z1 in pieces:
+        holes += [(u0 + du, z0 + dv) for du, dv in SS.hex_grid(u1 - u0, z1 - z0, f["hole_d"], f["hole_pitch"])]
+    for i, a in enumerate(holes):
+        for b in holes[i + 1:]:
+            assert ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 >= 2 * r + web - 1e-6
+        assert not (15.0 - SL.WEB - r < a[0] < 25.0 + SL.WEB + r and 8.0 - SL.WEB - r < a[1] < 10.0 + SL.WEB + r)
