@@ -3,8 +3,8 @@
 Parametric SolidCraft designs for the airQ and airQ mini enclosures (Plan 3,
 `docs/superpowers/plans/2026-11-25-airq-v3-3-enclosure.md`), and the reference parts they are
 checked against. The source is Python: generators under `src/` emit SolidCraft command scripts,
-and `build.py` runs them to write the `.sc` designs. Open a `.sc` file in SolidCraft (0.50 or
-later: the files are format `solidcraft/69`, saved by 0.50.0) to look at it. Every size is a named parameter in its Parameters table, and each
+and `build.py` runs them to write the `.sc` designs. Open a `.sc` file in SolidCraft (0.51 or
+later: every file is format `solidcraft/74`, saved by 0.51.2) to look at it. Every size is a named parameter in its Parameters table, and each
 parameter's comment gives its source.
 
 **Start here** (the owner's path to a printed enclosure):
@@ -114,9 +114,11 @@ is fixed when the generator writes the script:
 Change them in the generator (`layout_study` models, `MODEL` in `airq.py` / `airq_mini.py`) and rebuild.
 The `clr_*`, `wall` and the other favourites rebuild in place (`test_rebuilds_over_wall_and_clearances`).
 
-**Toolchain.** The committed designs were built with SolidCraft 0.50.0 (save format `solidcraft/69`)
-and the tests that compare a fresh build with the committed files assume that toolchain: a different
-SolidCraft can write different bytes for the same design (R38).
+**Toolchain.** Every committed design and export is built with SolidCraft 0.51.2 (save format
+`solidcraft/74`), and the tests that compare a fresh build with the committed files assume that
+toolchain: a different SolidCraft can write different bytes for the same design (R38). The designs
+first saved by 0.50.0 (`solidcraft/69`) were re-saved by 0.51.2 with their geometry unchanged: every
+body's volume and bounding box, in the designs and in the exports, measured the same before and after.
 
 An unchanged design leaves the committed file untouched. When comparing builds, the random
 identities SolidCraft gives configuration rows are ignored.
