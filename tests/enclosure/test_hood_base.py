@@ -339,3 +339,101 @@ def test_lock_release_clears():
     # the old slot, at the catch's middle, would not clear: the arithmetic catches it
     a_mid = L + v("snap_len - 2 * clr_snap") / 2
     assert v("lock_d") / (xb * xb * (3 * a_mid - xb) / (2 * a_mid ** 3)) > hc
+
+
+# --- the board's back-wall channel -----------------------------------------------------------------
+
+def _channel_case(parts_wall=True):
+    s = _s()
+    HB.channel_params(s)
+    s.param("tb_x0", 35.75, "test: the board's bare face")
+    s.param("tb_y1", 33.1, "test: the board's rear edge")
+    s.param("tb_z0", 5.95, "test: the channel's seat (the board's lower end)")
+    HB.hood_and_lbase(s, *CASE)
+    HB.board_channel(s, "Test board", "tb_x0", "tb_y1", "tb_z0", "tb_z0 + 15", "base", parts_wall=parts_wall)
+    return s
+
+
+def test_channel_params_values():
+    s = _s()
+    HB.channel_params(s)
+    v = s.v
+    assert v("slot_t") == 1.2 and v("detent_h") == 0.3
+    assert v("slot_gap") == pytest.approx(v("board_t + 2 * clr_align")) and v("board_t") == 1.6
+    for n in ("slot_t", "slot_gap", "slot_grip", "detent_h", "detent_arm", "detent_w", "detent_slit", "board_t_tol"):
+        assert s.params[n].comment.strip(), n
+    adds = [c["params"]["name"] for c in s.commands if c["command"] == "parameters.add"]
+    assert len(adds) == len(set(adds))
+
+
+def test_detent_specs():
+    """The sprung lip: a PETG cantilever detent_w wide, slot_t thick, detent_arm from its root to the bump. It
+    deflects detent_h with a nominal board in, detent_h + board_t_tol with a thick one: strain <= STRAIN_MAX both
+    ways. Its press grips the board between the bump and the parts-face wall: hold = 2 mu k d (friction on both
+    faces); a thin board still grips."""
+    s = _s()
+    HB.channel_params(s)
+    v = s.v
+    sp = HB.detent_specs(v)
+    b, t, L = v("detent_w"), v("slot_t"), v("detent_arm")
+    k = 3 * snapfit.E_PETG * (b * t ** 3 / 12) / L ** 3
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    assert sp["k_n_per_mm"] == pytest.approx(k)
+    assert sp["strain"] == pytest.approx(1.5 * t * v("detent_h") / L ** 2)
+    assert sp["strain_max"] == pytest.approx(1.5 * t * v("detent_h + board_t_tol") / L ** 2)
+    assert sp["strain_max"] <= snapfit.STRAIN_MAX
+    assert sp["hold_n"] == pytest.approx(2 * mu * k * v("detent_h"))
+    assert sp["hold_min_n"] == pytest.approx(2 * mu * k * v("detent_h - board_t_tol"))
+    assert sp["hold_min_n"] >= 0.5                    # 5 x a 10 g board: the base tilted 90 deg or gently shaken
+    assert sp["push_n"] == pytest.approx(k * v("detent_h") * ((1 + mu) / (1 - mu) + mu))
+    assert 0 < sp["push_max_n"] <= 20.0               # the board goes in by hand
+    assert sp["bump"] == pytest.approx(v("detent_h + slot_gap - board_t"))
+
+
+def test_board_channel_geometry():
+    """The channel's walls stand vertical (axis-aligned plan sketches, printed floor down); the gap is slot_gap; the
+    sprung lip lies on the board's bare face (x < x0) over its edge strip, a detent_slit gap short of the stop; the
+    bump narrows the gap to board_t - detent_h and its faces are 45 deg (lead-ins both ways)."""
+    s = _channel_case()
+    v = s.v
+    c = HB._channel("tb_x0", "tb_y1", "tb_z0", "tb_z0 + 15", True)
+    for n in ("Test board channel outline", "Test board lip outline"):
+        for pts in _sketch_lines(s, n):
+            edges = list(zip(pts, pts[1:] + pts[:1]))
+            assert all(abs(b[0] - a[0]) < 1e-9 or abs(b[1] - a[1]) < 1e-9 for a, b in edges), n
+    assert v(c["x_wall0"]) - v(c["x_lip1"]) == pytest.approx(v("slot_gap"))
+    assert v(c["x_lip1"]) == pytest.approx(v("tb_x0 - clr_align")) and v(c["x_lip0"]) == pytest.approx(v("tb_x0 - clr_align - slot_t"))
+    assert v(c["y_stop"]) == pytest.approx(v("tb_y1 + clr_align"))
+    assert v(c["y_stop"]) - v(c["y_lip1"]) == pytest.approx(v("detent_slit")) and v("detent_slit") >= 0.5
+    assert v(c["y_lip1"]) - v(c["y_lip0"]) == pytest.approx(v("detent_w"))
+    assert v(c["y_lip0"]) >= v("tb_y1 - slot_grip") and v(c["y_lip1"]) < v("tb_y1")
+    assert v(c["y_wall0"]) == pytest.approx(v("tb_y1 - slot_grip")) and v(c["y_root"]) > v("case_d - wall")
+    assert v(c["z_bump"]) - v(c["z0"]) == pytest.approx(v("detent_arm"))
+    # the bump: (x, z) profile, its two working faces at 45 deg
+    (pts,) = _sketch_lines(s, "Test board detent outline")
+    apex = max(pts, key=lambda p: p[0])
+    assert apex[0] - v(c["x_lip1"]) == pytest.approx(v("detent_h + slot_gap - board_t"))
+    assert v(c["x_wall0"]) - apex[0] == pytest.approx(v("board_t - detent_h"))
+    slopes = [(abs(b[0] - a[0]), abs(b[1] - a[1])) for a, b in zip(pts, pts[1:] + pts[:1])]
+    assert sum(1 for dx, dz in slopes if dx > 0.1 and dx == pytest.approx(dz)) == 2
+    assert all(dx < 1e-9 or dz < 1e-9 or dx == pytest.approx(dz) for dx, dz in slopes)
+    assert v(c["z_bump"]) + v(c["bump_h"]) <= v(c["z1"])
+    f = _features(s)
+    for n in ("Test board pedestal", "Test board channel", "Test board lip", "Test board detent"):
+        assert f[n]["params"]["targets"] == ["base"], n
+    # the pedestal from into the floor to the seat, under the whole channel
+    ped = f["Test board pedestal"]["params"]
+    assert v(ped["corner"][2]) == pytest.approx(v("wall - 0.3")) and v(ped["corner"][2]) + v(ped["height"]) == pytest.approx(v("tb_z0"))
+
+
+def test_board_channel_without_parts_wall():
+    """Where the parts face is taken at the edge (the module's antenna strip below B's well), nothing of the channel
+    passes the board's thickness less clr_align."""
+    s = _channel_case(parts_wall=False)
+    v = s.v
+    xmax = v("tb_x0 + board_t - clr_align")
+    for n in ("Test board channel outline", "Test board lip outline"):
+        for pts in _sketch_lines(s, n):
+            assert max(p[0] for p in pts) <= xmax + 1e-9, n
+    ped = _features(s)["Test board pedestal"]["params"]
+    assert v(ped["corner"][0]) + v(ped["length"]) <= xmax + 1e-9

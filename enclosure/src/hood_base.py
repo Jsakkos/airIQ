@@ -36,11 +36,18 @@ bridge in the base's print. A slot `release_w` x `release_t` through the base's 
 flat screwdriver, which pushes on the lead-in and cams the tab out of its catch. The slot lies under the catch's
 near end, where it binds: the tab bends less there than under the blade (`lock_snap_specs` checks the blade's travel
 clears it).
+
+The board's back-wall channel (`board_channel`, spec "Holding the parts"): a rib grown from the back wall's inside
+forward to a stop behind the board's rear edge, a parts-face wall `slot_gap` from the bare-face lip, and the lip
+sprung: a vertical cantilever rooted at the channel's seat whose bump takes up the channel's play and bends it
+`detent_h`, so the board is gripped, not just guided (`detent_specs`: strain, press, hold, push). Everything stands on
+a pedestal from the floor, walls vertical and the bump's underside 45 deg, for the base's floor-down print.
 """
 from __future__ import annotations
 
 import math
 
+import board_sources as BS
 import shape_study as SS
 import snapfit
 from sclib import Param, Script, evaluate, num
@@ -91,6 +98,7 @@ def hood_params(s: Script) -> None:
     p(s, "plate_bevel", 1.0, "mini B revision 1: the 45 deg facet a plate-side round ends in, its height above the plate (spec 'Form')")
     p(s, "corner_blend", 0.8, "mini B revision 1: blend on the hood's front top corner where the side-top and front-top rounds meet in a mitre (SMLib's largest there is 0.83)")
     p(s, "corner_blend_2", 0.5, "mini B revision 1: blend where the side-top round meets the front plan round at the same corner (SMLib's largest there is 0.58)")
+    p(s, "cut_over", 1.0, "mini B revision 1: cutting tools and envelopes start this far outside a face (model only)")
     p(s, "clr_holes", "clr_remove + 0.5", "mini B revision 1: gap next to a wall with holes (clr_remove plus 0.5 for the holes' printed roughness; spec 'Holding the parts')")
     _set(s, "label_depth", 0.6, "mini B revision 1: label inlay depth, three 0.2 mm layers from the face (spec 'Labels')")
     _set(s, "label_h", 6.0, "mini B revision 1: label cap height, so the built-in font's strokes are >= 0.8 (hood_base.STROKE_K 0.135: ceil(0.8 / K, 0.1))")
@@ -138,6 +146,39 @@ def release_specs(v) -> dict:
     return {"release_at": a, "release_d": need, "release_room": hc, "release_margin": hc - need,
             "release_far_d": far, "release_strain": 1.5 * t * need / a ** 2,
             "release_ok": need < hc and far <= v("lock_gap") and 1.5 * t * need / a ** 2 <= snapfit.STRAIN_MAX}
+
+
+def channel_params(s: Script) -> None:
+    """The board's back-wall channel (spec 'Holding the parts', board): sizes as model B's floor slots, and the sprung
+    lip's detent (`board_channel`, `detent_specs`)."""
+    p = SS._ensure
+    p(s, "board_t", BS.MAIN["thickness"], "main board thickness (interface.yaml mechanical.main)")
+    p(s, "board_t_tol", 0.16, "main board thickness tolerance, +-10 % (JLCPCB's for boards >= 1.0 mm; to confirm with the fab)")
+    p(s, "slot_t", 1.2, "board slots: lip, toe and stop thickness")
+    p(s, "slot_gap", "board_t + 2 * clr_align", "board slots: the channel's width (brief: 1.6 + 2 clr_align)")
+    p(s, "slot_grip", 4.0, "board slots: how far the lips and toes hold the edge, in from it")
+    p(s, "detent_h", 0.3, "board channel detent: the sprung lip's deflection with a nominal board in (the grip's bite); the bump stands detent_h + slot_gap - board_t proud of the lip, the channel's play taken up")
+    p(s, "detent_arm", 7.0, "board channel detent: the sprung lip's length from its root (the channel's seat) to the bump; strain 1.5 slot_t (detent_h + board_t_tol) / detent_arm^2 <= snapfit.STRAIN_MAX (hood_base.detent_specs)")
+    p(s, "detent_w", 3.0, "board channel detent: the sprung lip's width along the board's edge strip (y), inside slot_grip")
+    p(s, "detent_slit", 0.6, "board channel detent: the gap between the sprung lip and the channel's stop, wide enough that a 0.4 nozzle leaves it open")
+
+
+def detent_specs(v) -> dict:
+    """The board channel's sprung lip (`v` evaluates parameter expressions): a PETG cantilever detent_w wide (y),
+    slot_t thick (x), detent_arm from its root to the bump, k = 3 E I / L^3, I = b t^3 / 12. The bump takes up the
+    channel's play and deflects the lip d = detent_h with a nominal board in (detent_h + board_t_tol with a thick
+    one, detent_h - board_t_tol with a thin one). strain = 1.5 t d / L^2; press = k d; hold (the board sliding out
+    with the base tilted or shaken) = 2 mu press, friction on the bump and on the parts-face wall; push (the board
+    going in over the 45 deg lead-in) = press ((1 + mu) / (1 - mu) + mu), the lead-in plus the wall's friction."""
+    b, L, t = v("detent_w"), v("detent_arm"), v("slot_t")
+    d, tol = v("detent_h"), v("board_t_tol")
+    k = 3.0 * snapfit.E_PETG * (b * t ** 3 / 12.0) / L ** 3
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    push = (1.0 + mu) / (1.0 - mu) + mu
+    return {"arm": L, "k_n_per_mm": k, "bump": v("detent_h + slot_gap - board_t"),
+            "strain": 1.5 * t * d / L ** 2, "strain_max": 1.5 * t * (d + tol) / L ** 2,
+            "press_n": k * d, "hold_n": 2.0 * mu * k * d, "hold_min_n": 2.0 * mu * k * max(d - tol, 0.0),
+            "push_n": k * d * push, "push_max_n": k * (d + tol) * push}
 
 
 def label_size_ok(v) -> bool:
@@ -214,7 +255,7 @@ def _hood(s: Script) -> None:
     w, d, h = s.v("case_w"), s.v("case_d"), s.v("case_h")
     # the rounded block, run on ahead of the face so its front rounds lie outside it; the front comes from the envelope
     SS.rounded_block(s, "Shell", 0, "-(r_plan + 1)", 0, "case_w", "case_d", "case_h", "shell")
-    s.box("Hood bevel envelope", [0, 0, -1], ["case_w", "case_d + 1", "case_h + 1"], body="hood_env")
+    s.box("Hood bevel envelope", [0, 0, "-cut_over"], ["case_w", "case_d + 1", "case_h + 1"], body="hood_env")
     cs, ct = f"plate_bevel + r_plan * (1 - {SQ2} / 2)", f"plate_bevel + r_top * (1 - {SQ2} / 2)"
     s.chamfer("Hood plate bevel", [[0.0, 0.0, h / 2], [w, 0.0, h / 2]], cs, body="hood_env")
     s.chamfer("Hood plate bevel top", [[w / 2, 0.0, h]], ct, body="hood_env")
@@ -271,15 +312,15 @@ def _frame(s: Script) -> None:
     ym = d - s.v(dmax) / 2
     s.fillet("Frame fill top fillet", [[w / 2, Y1, Z1], [X0, ym, Z1], [X1, ym, Z1]], "r_top - wall / 2", body="frame_fill")
     # the opening: the panel grown by groove_play, through the back wall and the frame's depth
-    s.box("Back opening", [xf0, "case_d - frame_t - 1", -1], [f"({xf1}) - ({xf0})", "frame_t + 2", f"({zf}) + 1"],
+    s.box("Back opening", [xf0, "case_d - frame_t - 1", "-cut_over"], [f"({xf1}) - ({xf0})", "frame_t + 2", f"({zf}) + cut_over"],
           operation="cut", targets=["shell", "frame_fill"])
     # the 45 deg slopes: past frame_t the opening grows by as much as it goes deeper (a frustum), sides, top, corners
     ft, deep = "case_d - frame_t", f"case_d - ({dmax})"
     sides = [(xf0, ft), (xf1, ft), (f"({xf1}) + {run}", deep), (f"({xf0}) - {run}", deep)]
-    top = [(ft, zf), (deep, f"({zf}) + {run}"), (deep, -1), (ft, -1)]
-    with s.sketch("Frame side outline", "XY", offset=-1) as sk:
+    top = [(ft, zf), (deep, f"({zf}) + {run}"), (deep, "-cut_over"), (ft, "-cut_over")]
+    with s.sketch("Frame side outline", "XY", offset="-cut_over") as sk:
         sk.polyline(sides)
-    s.extrude("Frame side slope", "Frame side outline", f"({zf}) + 1", operation="cut", targets=["frame_fill"])
+    s.extrude("Frame side slope", "Frame side outline", f"({zf}) + cut_over", operation="cut", targets=["frame_fill"])
     with s.sketch("Frame top outline", "YZ", offset=xf0) as sk:
         sk.polyline(top)
     s.extrude("Frame top slope", "Frame top outline", f"({xf1}) - ({xf0})", operation="cut", targets=["frame_fill"])
@@ -287,9 +328,9 @@ def _frame(s: Script) -> None:
     with s.sketch("Frame corner side outline", "XY", offset=zf) as sk:
         sk.polyline(sides)
     s.extrude("Frame corner", "Frame corner side outline", f"case_h + 1 - ({zf})", body="frame_corner")
-    with s.sketch("Frame corner top outline", "YZ", offset=-1) as sk:
+    with s.sketch("Frame corner top outline", "YZ", offset="-cut_over") as sk:
         sk.polyline(top)
-    s.extrude("Frame corner top", "Frame corner top outline", "case_w + 2", operation="intersect", targets=["frame_corner"])
+    s.extrude("Frame corner top", "Frame corner top outline", "case_w + 2 * cut_over", operation="intersect", targets=["frame_corner"])
     s.combine("Frame corner cut", "frame_fill", ["frame_corner"], "cut")
 
 
@@ -329,10 +370,10 @@ def _base(s: Script) -> None:
 def _grooves(s: Script) -> None:
     x0, x1, _, z1 = panel_exprs()
     g = _groove()
-    with s.sketch("Groove side outline", "XY", offset=-1) as sk:
+    with s.sketch("Groove side outline", "XY", offset="-cut_over") as sk:
         sk.polyline(_side(g, x0, -1))
         sk.polyline(_side(g, x1, 1))
-    s.extrude("Groove side", "Groove side outline", f"({z1}) + 3 * groove_play + groove_d + 1", operation="cut", targets=["shell"])
+    s.extrude("Groove side", "Groove side outline", f"({z1}) + 3 * groove_play + groove_d + cut_over", operation="cut", targets=["shell"])
     reach = "2 * groove_play + groove_d"
     with s.sketch("Groove top outline", "YZ", offset=f"({x0}) - ({reach})") as sk:
         sk.polyline(_top(g, z1))
@@ -423,7 +464,7 @@ def lock_snap(s: Script, side: str, at: str, z: str) -> None:
     # under the catch's near end: the full-depth catch begins hc past y_c (its 45 deg taper); the slot begins there,
     # so the blade pushes as near the binding point as it can (lock_snap_specs' release check)
     ym = f"({yc}) + {hc} + release_w / 2"
-    c, sz = _obox(g, oti, f"({oti}) + release_t", f"({ym}) - release_w / 2", f"({ym}) + release_w / 2", -1,
+    c, sz = _obox(g, oti, f"({oti}) + release_t", f"({ym}) - release_w / 2", f"({ym}) + release_w / 2", "-cut_over",
                   f"({zt}) - clr_snap + 0.1")
     s.box(f"Lock release {side}", c, sz, operation="cut", targets=["base"])
 
@@ -434,6 +475,65 @@ def lock_flex_room(s: Script, side: str, at: str, z: str) -> tuple[str, ...]:
     g = _lock(side, at, z)
     c, sz = _obox(g, "wall", g["o_to"], g["y_r"], g["y_f"], g["z_t"], f"({g['z_t']}) + snap_len")
     return (*c, *(f"({a}) + ({b})" for a, b in zip(c, sz)))
+
+
+# --- the board's back-wall channel --------------------------------------------------------------------
+
+def _channel(x0: str, y_edge: str, z0: str, z1: str, parts_wall: bool) -> dict:
+    """The channel's expressions: x across the board (x0 its bare face, thickness board_t along +x), y along it (y_edge
+    its rear edge), z0 the seat (the board's lower end, the lip's root), z1 the channel's top."""
+    c = {"z0": z0, "z1": z1}
+    c["x_lip1"] = f"({x0}) - clr_align"                     # the lip's face toward the board
+    c["x_lip0"] = f"({c['x_lip1']}) - slot_t"
+    c["x_wall0"] = f"({c['x_lip1']}) + slot_gap"            # the parts-face wall's inner face
+    c["x_wall1"] = f"({c['x_wall0']}) + slot_t"
+    # without the parts-face wall the stop stays under the board's thickness (whatever lies on the parts face)
+    c["x_stop1"] = c["x_wall1"] if parts_wall else f"({x0}) + board_t - clr_align"
+    c["y_stop"] = f"({y_edge}) + clr_align"
+    c["y_lip1"] = f"({c['y_stop']}) - detent_slit"
+    c["y_lip0"] = f"({c['y_lip1']}) - detent_w"
+    c["y_wall0"] = f"({y_edge}) - slot_grip"
+    c["y_root"] = "case_d - wall + 0.3"                     # into the back wall
+    c["z_bump"] = f"({z0}) + detent_arm"
+    c["bump_h"] = "(detent_h + slot_gap - board_t)"
+    return c
+
+
+def board_channel(s: Script, tag: str, x0: str, y_edge: str, z0: str, z1: str, target: str,
+                  parts_wall: bool = True) -> dict:
+    """The board's back-wall channel on `target` (the base), taking its rear edge (spec 'Holding the parts'): a rib
+    from the back wall's inside forward to a stop clr_align behind the edge, a parts-face wall slot_gap from the lip
+    (`parts_wall`; off where the parts face is taken at the edge), and on the bare face a sprung lip: a vertical
+    cantilever detent_w wide over the board's edge strip, rooted at the seat z0, detent_slit short of the stop, its
+    bump detent_arm up. The bump is a ridge across the lip, its faces 45 deg both ways (the board's end rides in over
+    the upper one, out over the lower); with the board in it takes up the channel's play and bends the lip
+    detent_h, so the board is gripped between it and the parts-face wall (`detent_specs`). Everything stands on a
+    pedestal from the floor to the seat (on which the board's lower end rests), so the base's floor-down print needs
+    no support: walls vertical, the bump's underside 45 deg. Returns `_channel`'s expressions."""
+    c = _channel(x0, y_edge, z0, z1, parts_wall)
+    if s.v(z0) <= s.v("wall - 0.3") or s.v(f"{c['z_bump']} + {c['bump_h']}") > s.v(z1) + 1e-9:
+        raise ValueError(f"{tag}: the channel needs its seat above the floor and room for the bump below its top")
+    xl0, xl1, xw0, xw1, xs1 = c["x_lip0"], c["x_lip1"], c["x_wall0"], c["x_wall1"], c["x_stop1"]
+    ys, yl0, yl1, yw0, yr = c["y_stop"], c["y_lip0"], c["y_lip1"], c["y_wall0"], c["y_root"]
+    x_end = xw1 if parts_wall else xs1
+    y_front = f"min({yl0}, {yw0})" if parts_wall else yl0
+    s.box(f"{tag} pedestal", [xl0, y_front, "wall - 0.3"], [f"({x_end}) - ({xl0})", f"({yr}) - ({y_front})", f"({z0}) - (wall - 0.3)"],
+          operation="join", targets=[target])
+    with s.sketch(f"{tag} channel outline", "XY", offset=z0) as sk:
+        if parts_wall:
+            sk.polyline([(xl1, ys), (xw0, ys), (xw0, yw0), (xw1, yw0), (xw1, yr), (xl1, yr)])
+        else:
+            sk.rect(xl1, ys, xs1, yr)
+    s.extrude(f"{tag} channel", f"{tag} channel outline", f"({z1}) - ({z0})", operation="join", targets=[target])
+    with s.sketch(f"{tag} lip outline", "XY", offset=z0) as sk:
+        sk.rect(xl0, yl0, xl1, yl1)
+    s.extrude(f"{tag} lip", f"{tag} lip outline", f"({z1}) - ({z0})", operation="join", targets=[target])
+    zb, hb = c["z_bump"], c["bump_h"]
+    with s.sketch(f"{tag} detent outline", SS._XZ, offset=f"-({yl0})") as sk:
+        sk.polyline([(f"({xl1}) - 0.3", f"({zb}) - {hb}"), (xl1, f"({zb}) - {hb}"), (f"({xl1}) + {hb}", zb),
+                     (xl1, f"({zb}) + {hb}"), (f"({xl1}) - 0.3", f"({zb}) + {hb}")])
+    s.extrude(f"{tag} detent", f"{tag} detent outline", "detent_w", operation="join", targets=[target], direction="negative")
+    return c
 
 
 # --- labels and holes ---------------------------------------------------------------------------------
