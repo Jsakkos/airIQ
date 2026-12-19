@@ -4,7 +4,8 @@ envelope to end flush with the back face, a plug well and cable channel in the b
 rows (intake on the front and right, outlet on the left and back) in place of today's carved fields.
 
 Pure Python (no SolidCraft), imported by the revision's generators and their tests; `shape_layout` and `shape_study`
-are read, not edited. World frame as `shape_layout`: x right, y front (0) to rear (D), z up from the shelf; a box is
+are read, not edited. The cable channel is cable_d + 2 clr_remove deep, flush with the back face, so it reaches past
+the 1.8 mm wall's inner face: Task 4 thickens the back wall locally behind it. World frame as `shape_layout`: x right, y front (0) to rear (D), z up from the shelf; a box is
 (x0, y0, z0, x1, y1, z1). A hole's place on a face is (u, z), u along x on the front and rear and along y on the
 left and right.
 """
@@ -62,7 +63,10 @@ def layout_b1():
     ends flush with the back face (D = the mouth + plug_out + clr_remove); the openings are the band pieces and
     `layout_b`'s windows, light window and USB-C opening (the last now on the new back face)."""
     b = SL.layout_b()
-    W, D = b.W + GROW_W, _board_y1(b) + PLUG["plug_out"] + CLR_REMOVE
+    D = _board_y1(b) + PLUG["plug_out"] + CLR_REMOVE
+    # W: the owner's +5, or wider where the well's +x edge would leave the panel less than WEB to the frame
+    well_x1 = _axis(b)[0] + PLUG["plug_w"] / 2 + CLR_REMOVE
+    W = max(b.W + GROW_W, well_x1 + SL.WEB + FORM["frame_lip"] + FORM["r_plan"])
     fixed = []
     for k, face, bx in b.openings:
         if k in ("window_co2", "window_pm", "light"):

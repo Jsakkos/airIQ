@@ -53,7 +53,10 @@ def _fixed(lay, *kinds):
 
 def test_size_grows_right_and_back(lay):
     b = SL.layout_b()
-    assert lay.W == pytest.approx(b.W + 5.0)
+    ax, _ = _axis(lay)
+    well_x1 = ax + 7.5 / 2 + CL.CLR_REMOVE
+    assert lay.W == pytest.approx(max(b.W + 5.0, well_x1 + SL.WEB + 1.0 + 6.0))
+    assert 4.9 <= lay.W - b.W <= 5.5
     assert lay.D == pytest.approx(_board_y1(lay) + 12.0 + CL.CLR_REMOVE)
     assert lay.H == pytest.approx(b.H)
     assert lay.r_plan == 6.0 and lay.snap_sides == ()
@@ -76,8 +79,7 @@ def test_plug_envelope_is_parametric(lay, monkeypatch):
 def test_well_on_the_back_panel(lay):
     wb, pn = L1.well_box(lay), L1.panel(lay)
     ax, az = _axis(lay)
-    assert pn[0] + SL.WEB <= wb[0]
-    assert wb[3] + 1.0 <= pn[1]            # the right of the well keeps 1.1 of panel (see the strict xfail below)
+    assert pn[0] + SL.WEB <= wb[0] and wb[3] + SL.WEB <= pn[1]
     for pb in SL.part_boxes(lay).values():
         assert not SL.overlaps(wb, pb)
     assert (wb[0] + wb[3]) / 2 == pytest.approx(ax)
@@ -86,12 +88,6 @@ def test_well_on_the_back_panel(lay):
     assert wb[3] - wb[0] == pytest.approx(7.5 + 2 * c)
     assert wb[1] == pytest.approx(_board_y1(lay)) and wb[4] == pytest.approx(lay.D)
     assert pn == pytest.approx((L1.FORM["r_plan"] + L1.FORM["frame_lip"], lay.W - 7.0, 0.6, lay.H - 4.0 - 1.0))
-
-
-@pytest.mark.xfail(strict=True, reason="brief's numbers leave 1.1 mm, not WEB 1.2, between the well and the panel's +x "
-                                       "end (W = layout_b.W + 5, r_plan 6, frame_lip 1, plug_w 7.5): controller to decide")
-def test_well_keeps_web_to_the_panel_edge(lay):
-    assert L1.well_box(lay)[3] + SL.WEB <= L1.panel(lay)[1]
 
 
 def test_straight_overmold_passes(lay):
