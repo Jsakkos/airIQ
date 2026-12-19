@@ -254,17 +254,29 @@ def test_label_stroke_measured(cli):
 @pytest.fixture(scope="module")
 def built(cli):
     s = _case()
-    res = _run(cli, s, "hood-base-case", [{"command": "inspect.measure", "params": {"summary": True}},
-                                          {"command": "inspect.interference", "params": {"bodies": ["shell", "base"], "budget_s": 300}}])
-    return s, res
+    v = s.v
+    x0, x1 = (v(e) for e in HB.panel_exprs()[:2])
+    ins, D = v("wall + clr_snap"), v("case_d")
+    # the probe: the clr_snap gap between the core's back and the back wall, over the panel, at the rim's height
+    probe = {"corner": [x0, D - ins + 0.02, v("wall")], "length": x1 - x0, "width": ins - v("wall") - 0.04,
+             "height": v("rim_h")}
+    res = _run(cli, s, "hood-base-case", [
+        {"command": "inspect.measure", "params": {"summary": True}},
+        {"command": "inspect.interference", "params": {"bodies": ["shell", "base"], "budget_s": 300}},
+        {"command": "solid.box", "params": {"name": "Probe back seam", **probe, "body_name": "probe"}},
+        {"command": "solid.combine", "params": {"name": "Probe back seam fill", "target": "probe", "tools": ["base"],
+                                                "operation": "intersect", "keep_tools": True}},
+        {"command": "inspect.measure", "params": {"summary": True}}])
+    return s, {"measure": res[-5], "interference": res[-4], "probe": res[-1],
+               "probe_volume": probe["length"] * probe["width"] * probe["height"]}
 
 
 def test_hood_and_lbase_build(built):
     s, res = built
-    bodies = {b["name"]: b for b in res[-2]["bodies"]}
+    bodies = {b["name"]: b for b in res["measure"]["bodies"]}
     assert set(bodies) == {"shell", "base", "label_co2", "label_pm"}          # one body per label inlay
     assert all(b["closed"] for b in bodies.values())
-    inter = res[-1]
+    inter = res["interference"]
     assert not inter.get("budget_exceeded") and not inter.get("truncated")
     assert [p for p in inter["interferences"] if p["volume_mm3"] > 1e-4] == []
     D = CASE[1]
@@ -273,3 +285,57 @@ def test_hood_and_lbase_build(built):
     assert bodies["shell"]["bbox"]["min"] == pytest.approx([0, 0, s.v("reveal")], abs=0.01)
     assert bodies["shell"]["bbox"]["max"] == pytest.approx([CASE[0], D, CASE[2]], abs=0.01)
     assert bodies["base"]["bbox"]["min"][2] == pytest.approx(0, abs=0.01)
+
+
+def test_back_wall_fused_to_floor(built):
+    """SolidCraft: the base fills the gap between its core and its back wall over >= 80 % of the panel at the rim's
+    height (the wall is not hung on the foot alone)."""
+    s, res = built
+    probe = {b["name"]: b for b in res["probe"]["bodies"]}["probe"]
+    assert probe["volume_mm3"] >= 0.8 * res["probe_volume"]
+
+
+def test_back_wall_bridge_geometry():
+    """The command geometry: the bridge spans >= 80 % of the panel's width, overlaps the core (behind its clr_snap
+    inset) and the back wall, and covers z wall..wall + rim_h; it stays clear of the hood's frame by clr_snap."""
+    s = _case()
+    v = s.v
+    br = _features(s)["Base back bridge"]["params"]
+    assert br["operation"] == "join" and br["targets"] == ["base"]
+    bx0, by0, bz0 = (v(e) for e in br["corner"])
+    bx1, by1, bz1 = bx0 + v(br["length"]), by0 + v(br["width"]), bz0 + v(br["height"])
+    x0, x1, _, _ = (v(e) for e in HB.panel_exprs())
+    D = v("case_d")
+    assert (bx1 - bx0) >= 0.8 * (x1 - x0)
+    assert by0 < D - v("wall + clr_snap") and by1 > D - v("wall")           # into the core and into the wall
+    assert bz0 <= v("wall") and bz1 >= v("wall + rim_h") - 1e-9
+    xf0, xf1, _, _ = (v(e) for e in HB._frame_extent())
+    assert bx0 - xf0 >= v("clr_snap") - 1e-9 and xf1 - bx1 >= v("clr_snap") - 1e-9
+
+
+def test_lock_release_clears():
+    """The blade's travel at the slot (< hc before it slides off the lead-in) clears lock_d where the catch binds."""
+    s = _case()
+    v = s.v
+    sp = HB.lock_snap_specs(v)
+    assert sp["release_ok"] and sp["release_margin"] > 0
+    L, hc = v("snap_arm"), v("lock_d + clr_snap")
+    a = sp["release_at"]
+    # the binding point: the catch's full depth begins hc past its near end
+    xb = L + hc
+    need_b = v("lock_d") / (xb * xb * (3 * a - xb) / (2 * a ** 3))
+    assert sp["release_d"] == pytest.approx(need_b, rel=1e-3) and need_b < hc
+    assert sp["release_far_d"] <= v("lock_gap") and sp["release_strain"] <= snapfit.STRAIN_MAX
+    # the slot in the commands is where the arithmetic puts it, and begins at the full-depth catch
+    f = _features(s)
+    for side in ("left", "right"):
+        g = HB._lock(side, "case_d / 2", "wall + rim_h / 2 + lock_h")
+        rel = f[f"Lock release {side}"]["params"]
+        y0 = v(rel["corner"][1])
+        y1 = y0 + v(rel["width"])
+        y_root = v(g["y_r"])
+        assert (y0 + y1) / 2 - y_root == pytest.approx(a)
+        assert y0 - y_root >= xb - 1e-9
+    # the old slot, at the catch's middle, would not clear: the arithmetic catches it
+    a_mid = L + v("snap_len - 2 * clr_snap") / 2
+    assert v("lock_d") / (xb * xb * (3 * a_mid - xb) / (2 * a_mid ** 3)) > hc

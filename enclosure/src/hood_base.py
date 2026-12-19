@@ -33,7 +33,9 @@ Past the arm a catch `snap_len - 2 clr_snap` long stands `lock_d + clr_snap` pro
 top (the hold), a 45 deg lead-in below. It seats in a pocket in a pad on the base (the rim is notched where the tab
 passes, as `shape_study.hand_snap`); the pocket is `snap_len` long and closed at both ends, so its ceiling is a 10 mm
 bridge in the base's print. A slot `release_w` x `release_t` through the base's floor under the catch takes a 2-3 mm
-flat screwdriver, which pushes on the lead-in and cams the tab out of its catch.
+flat screwdriver, which pushes on the lead-in and cams the tab out of its catch. The slot lies under the catch's
+near end, where it binds: the tab bends less there than under the blade (`lock_snap_specs` checks the blade's travel
+clears it).
 """
 from __future__ import annotations
 
@@ -109,8 +111,33 @@ def lock_snap_specs(v) -> dict:
     b, L, t, d = v("snap_len"), v("snap_arm"), v("wall"), v("lock_d")
     k = 3.0 * snapfit.E_PETG * (b * t ** 3 / 12.0) / L ** 3
     mu = math.tan(math.radians(snapfit.FRICTION_DEG))
-    return {"arm": L, "strain": 1.5 * t * d / L ** 2, "k_n_per_mm": k, "hold_n": TAU_PETG * b * v("lock_h"),
-            "push_n": 2.0 * k * d * (1.0 + mu) / (1.0 - mu)}
+    out = {"arm": L, "strain": 1.5 * t * d / L ** 2, "k_n_per_mm": k, "hold_n": TAU_PETG * b * v("lock_h"),
+           "push_n": 2.0 * k * d * (1.0 + mu) / (1.0 - mu)}
+    out.update(release_specs(v))
+    return out
+
+
+def release_specs(v) -> dict:
+    """Release through the floor slot: the blade pushes up on the catch's 45 deg lead-in at the slot's middle (a from
+    the tab's root) and keeps contact while the tab there moves less than hc = lock_d + clr_snap (the lead-in's run).
+    A cantilever loaded at a bends at x <= a by delta(x) = delta(a) x^2 (3a - x) / (2 a^3); beyond a by
+    delta(a) (3x - a) / (2a). The catch stands proud of the pad's face by min(x - L - clr_snap, lock_d) at x from the
+    root (its near end tapered at 45 deg from L), so the blade must give delta(a) >= that / the bend ratio at every x;
+    the worst is where the full depth begins, x = L + hc. release_ok: that is under hc; the far end's travel then
+    must fit in lock_gap (the flex room) and the root strain stay under STRAIN_MAX."""
+    L, t, d, cs = v("snap_arm"), v("wall"), v("lock_d"), v("clr_snap")
+    hc, clen = d + cs, v("snap_len") - 2 * cs
+    a = L + hc + v("release_w") / 2
+
+    def ratio(x):
+        return x * x * (3 * a - x) / (2 * a ** 3) if x <= a else (3 * x - a) / (2 * a)
+
+    xs = [L + cs + i * (clen - cs) / 400 for i in range(1, 401)]
+    need = max(min(x - L - cs, d) / ratio(x) for x in xs)
+    far = need * ratio(L + clen)
+    return {"release_at": a, "release_d": need, "release_room": hc, "release_margin": hc - need,
+            "release_far_d": far, "release_strain": 1.5 * t * need / a ** 2,
+            "release_ok": need < hc and far <= v("lock_gap") and 1.5 * t * need / a ** 2 <= snapfit.STRAIN_MAX}
 
 
 def label_size_ok(v) -> bool:
@@ -289,6 +316,12 @@ def _base(s: Script) -> None:
     s._feature("solid.combine", "Base frame clearance", {"target": "base_core", "tools": ["frame_fill"], "operation": "cut",
                                                          "keep_tools": True, "offset": "clr_snap"})
     s.combine("Base join", "base", ["base_core"], "join")
+    # inside the panel no hood material lies behind the core (the back is open there), so the floor and rim run on
+    # into the back wall: the wall is fused to them over the panel's width, not hung on the foot alone. The clr_snap
+    # inset stays only outside the panel, where the hood's frame is. The bridge reaches wall / 2 into the wall.
+    x0, x1, _, _ = panel_exprs()
+    s.box("Base back bridge", [x0, f"case_d - ({ins}) - 0.1", "reveal"],
+          [f"({x1}) - ({x0})", f"({ins}) + 0.1 - wall / 2", "wall + rim_h - reveal"], operation="join", targets=["base"])
     s.chamfer("Base plate bevel", [[w / 2, rv, 0.0], [w / 2, d - rv, 0.0], [rv, d / 2, 0.0], [w - rv, d / 2, 0.0]],
               "min(plate_bevel, bed_chamfer)", body="base")
 
@@ -387,7 +420,9 @@ def lock_snap(s: Script, side: str, at: str, z: str) -> None:
     c, sz = _obox(g, f"({opf}) - 0.1", f"({opf}) + lock_d + clr_snap", f"({yc}) - clr_snap", f"({yf}) + clr_snap",
                   f"({zt}) - clr_snap", f"{zc} + clr_snap")
     s.box(f"Lock pocket {side}", c, sz, operation="cut", targets=["base"])
-    ym = f"({yc}) + {g['clen']} / 2"
+    # under the catch's near end: the full-depth catch begins hc past y_c (its 45 deg taper); the slot begins there,
+    # so the blade pushes as near the binding point as it can (lock_snap_specs' release check)
+    ym = f"({yc}) + {hc} + release_w / 2"
     c, sz = _obox(g, oti, f"({oti}) + release_t", f"({ym}) - release_w / 2", f"({ym}) + release_w / 2", -1,
                   f"({zt}) - clr_snap + 0.1")
     s.box(f"Lock release {side}", c, sz, operation="cut", targets=["base"])
