@@ -1,0 +1,253 @@
+"""Mini B revision 1's hood and L-base helpers (enclosure/src/hood_base.py): the hood with its back return frame, the
+L-shaped base whose back wall runs in the frame's grooves, the plate bevels, the locking snap, the inlaid labels and the
+band holes. The fast tests read the command script; the SolidCraft tests skip without solidcraft-cli."""
+import json
+import math
+import subprocess
+
+import pytest
+
+import encbuild
+import hood_base as HB
+import shape_layout_b1 as L1
+import shape_study as SS
+import snapfit
+from sclib import REPO, Script
+
+CASE = (51.0, 45.0, 76.0)           # the brief's build case
+
+
+def _s():
+    s = Script("hood-base-test")
+    SS.form_params(s)
+    HB.hood_params(s)
+    return s
+
+
+def _case(W=CASE[0], D=CASE[1], H=CASE[2], snaps=True, labels=True):
+    s = _s()
+    HB.hood_and_lbase(s, W, D, H)
+    if snaps:
+        for side in ("left", "right"):
+            HB.lock_snap(s, side, "case_d / 2", "wall + rim_h / 2 + lock_h")
+    if labels:
+        HB.inlay_labels(s, [("CO2", "case_w / 3", "case_h / 2"), ("PM2.5", "2 * case_w / 3", "case_h / 2")])
+    return s
+
+
+def _features(s):
+    return {c["params"]["name"]: c for c in s.commands if c["command"] != "parameters.add" and "name" in c["params"]}
+
+
+def _sketch_lines(s, name):
+    """The polylines (lists of evaluated points) drawn in sketch `name`."""
+    out, inside = [], False
+    for c in s.commands:
+        if c["command"] == "sketch.create":
+            inside = c["params"]["name"] == name
+        elif c["command"] == "sketch.finish":
+            inside = False
+        elif inside and c["command"] == "sketch.line":
+            out.append([(s.v(x), s.v(y)) for x, y in c["params"]["points"]])
+    return out
+
+
+# --- numbers ---------------------------------------------------------------------------------------
+
+def test_hood_params_values():
+    s = _s()
+    v = s.v
+    assert v("r_plan") == 6.0 and v("r_top") == 4.0 and v("frame_lip") == 1.0
+    assert v("groove_d") == 1.2 and v("groove_play") == v("clr_snap") and v("plate_bevel") == 1.0
+    assert v("clr_holes") == pytest.approx(v("clr_remove") + 0.5) and v("label_depth") == 0.6
+    assert v("reveal") == 0.6
+    for n in ("r_top", "frame_lip", "groove_d", "groove_play", "plate_bevel", "clr_holes", "label_depth", "lock_d", "lock_h",
+              "release_w", "release_t", "groove_lip", "groove_w", "frame_t", "lock_gap"):
+        assert s.params[n].comment.strip(), n
+    # the overrides replaced form_params' own values (one definition each, no feature yet)
+    adds = [c["params"]["name"] for c in s.commands if c["command"] == "parameters.add"]
+    assert len(adds) == len(set(adds))
+
+
+def test_lock_snap_holds_20_n():
+    sp = HB.lock_snap_specs(_s().v)
+    assert sp["hold_n"] >= 20.0
+    assert sp["strain"] <= snapfit.STRAIN_MAX
+    assert sp["strain"] == pytest.approx(1.5 * 1.8 * 0.6 / 10.0 ** 2)
+    assert sp["hold_n"] == pytest.approx(HB.TAU_PETG * 10.0 * 1.2)
+    assert 0 < sp["push_n"] < 100.0
+
+
+def test_panel_matches_task_1():
+    """The hood's panel expressions give Task 1's `panel` on the revision's layout."""
+    lay = L1.layout_b1()
+    s = _s()
+    HB.hood_and_lbase(s, lay.W, lay.D, lay.H)
+    got = tuple(s.v(e) for e in HB.panel_exprs())
+    assert got == pytest.approx(L1.panel(lay), abs=1e-9)
+
+
+def test_frame_slopes_45():
+    s = _case()
+    names = [n for n in s.sketches if n.startswith("Frame ") and n.endswith(" outline")]
+    assert len(names) >= 3
+    for n in names:
+        lines = _sketch_lines(s, n)
+        assert lines, n
+        for pts in lines:
+            edges = list(zip(pts, pts[1:] + pts[:1]))
+            slopes = [(abs(b[0] - a[0]), abs(b[1] - a[1])) for a, b in edges]
+            assert any(dx > 0.1 and dx == pytest.approx(dy, abs=1e-9) for dx, dy in slopes), n
+            assert all(dx < 1e-9 or dy < 1e-9 or dx == pytest.approx(dy, abs=1e-9) for dx, dy in slopes), n
+
+
+def test_grooves_and_tongues_fit():
+    """Every groove's roof is 45 deg (prints face down) and each tongue sits in its groove with groove_play round it."""
+    s = _case()
+    v = s.v
+    for n in ("Groove side outline", "Groove top outline", "Tongue side outline", "Tongue top outline"):
+        for pts in _sketch_lines(s, n):
+            edges = list(zip(pts, pts[1:] + pts[:1]))
+            assert all(abs(b[0] - a[0]) < 1e-9 or abs(b[1] - a[1]) < 1e-9
+                       or abs(b[0] - a[0]) == pytest.approx(abs(b[1] - a[1]), abs=1e-9) for a, b in edges), n
+    g = HB.groove_profile(v)
+    t = HB.tongue_profile(v)
+    assert max(p[0] for p in g) - v("groove_play") == pytest.approx(v("groove_d + groove_play"))   # depth past the mouth
+    assert max(p[0] for p in t) - v("groove_play") == pytest.approx(v("groove_d"))                 # reach past the mouth
+    # the tongue's roof is groove_play (perpendicular) inside the groove's roof
+    (g_s, g_d), (t_s, t_d) = g[1], t[1]
+    assert ((t_d - t_s) - (g_d - g_s)) / math.sqrt(2) == pytest.approx(v("groove_play"))
+    assert max(p[1] for p in g) - max(p[1] for p in t) == pytest.approx(v("groove_play"))
+
+
+def test_bevels_on_plate_edges():
+    s = _case()
+    f = _features(s)
+    v = s.v
+    for n in ("Hood plate bevel", "Hood plate bevel top", "Base plate bevel"):
+        assert f[n]["command"] == "solid.chamfer", n
+        assert "plate_bevel" in f[n]["params"]["distance"], n
+    # the box-edge chamfer less the part the round takes leaves a 45 deg facet plate_bevel high at the plate
+    assert v(f["Hood plate bevel"]["params"]["distance"]) - v("r_plan") * (1 - math.sqrt(2) / 2) == pytest.approx(v("plate_bevel"))
+    assert v(f["Hood plate bevel top"]["params"]["distance"]) - v("r_top") * (1 - math.sqrt(2) / 2) == pytest.approx(v("plate_bevel"))
+    assert v(f["Base plate bevel"]["params"]["distance"]) < v("reveal")        # the foot is only reveal thick
+    hood = {"shell", "hood_env", "frame_fill"}
+    base = {"base", "base_core", "base_pocket"}
+    fillets = [c["params"] for c in s.commands if c["command"] == "solid.fillet"]
+    assert fillets
+    for p in fillets:
+        if p.get("body") in hood:
+            assert all(abs(e[1]) > 1e-6 for e in p["edges"]), p["name"]
+        if p.get("body") in base:
+            assert all(abs(e[2]) > 1e-6 for e in p["edges"]), p["name"]
+
+
+def test_label_sizes_print():
+    assert HB.label_size_ok(_s().v)
+    assert HB.STROKE_K * _s().v("label_sub_h") >= 0.8
+
+
+def test_labels_are_inlays():
+    s = _case()
+    assert {"label_co2", "label_pm"} <= set(s.bodies)
+    f = _features(s)
+    for half in ("co2", "pm"):
+        cut, fill = f[f"Label {half} recess"]["params"], f[f"Label {half}"]["params"]
+        assert cut["sketch"] == fill["sketch"] == f"Label {half} outline"
+        assert cut["operation"] == "cut" and cut["targets"] == ["shell"] and fill["operation"] == "new"
+        assert cut["distance"] == fill["distance"] == "label_depth"
+
+
+def test_lock_snap_features_and_flex_room():
+    s = _case()
+    f = _features(s)
+    v = s.v
+    for side in ("left", "right"):
+        for n in (f"Lock tab {side}", f"Lock catch {side}", f"Lock pad {side}", f"Lock pocket {side}", f"Lock release {side}"):
+            assert n in f, n
+        x0, y0, z0, x1, y1, z1 = (v(e) for e in HB.lock_flex_room(s, side, "case_d / 2", "wall + rim_h / 2 + lock_h"))
+        assert x1 - x0 == pytest.approx(v("lock_gap")) and z1 - z0 == pytest.approx(v("snap_len"))
+        # the release slot: release_w x release_t, through the floor
+        rel = f[f"Lock release {side}"]["params"]
+        assert sorted([v(rel["length"]), v(rel["width"])]) == pytest.approx(sorted([v("release_w"), v("release_t")]))
+        assert v(rel["corner"][2]) < 0
+        # the pocket's ceiling is a bridge no longer than 10 mm, held at both ends by the pad
+        pk, pad = f[f"Lock pocket {side}"]["params"], f[f"Lock pad {side}"]["params"]
+        assert v(pk["width"]) <= 10.0 + 1e-9
+        assert v(pad["corner"][1]) < v(pk["corner"][1]) and v(pad["corner"][1]) + v(pad["width"]) > v(pk["corner"][1]) + v(pk["width"])
+    # the tab's gap leaves room for the catch's far end (the tab bends ahead of the catch, which rides on)
+    assert v("lock_gap") >= v("clr_remove") + v("lock_d")
+
+
+def test_band_holes_count_and_place():
+    s = _case(snaps=False, labels=False)
+    n = HB.band_holes(s, "Intake front", "front", [(10.0, 60.0), (13.5, 60.0)], "shell")
+    m = HB.band_holes(s, "Outlet rear", "rear", [(10.0, 20.0)], "base", at="case_d")
+    assert (n, m) == (2, 1)
+    f = _features(s)
+    h = f["Intake front hole 2"]["params"]
+    assert h["base"][0] == "13.5000" and h["base"][2] == "60.0000" and h["axis"] == "Y"
+    r = f["Outlet rear hole 1"]["params"]
+    assert r["targets"] == ["base"] and s.v(r["base"][1]) == pytest.approx(s.v("case_d - wall - 0.5"))
+
+
+def test_bodies_named():
+    s = _case()
+    assert {"shell", "base"} <= set(s.bodies)
+    names = [c["params"]["name"] for c in s.commands if c["command"] != "parameters.add" and "name" in c["params"]]
+    assert len(names) == len(set(names))
+    assert s.to_dict()["commands"]
+
+
+def test_shape_study_untouched():
+    r = subprocess.run(["git", "diff", "--quiet", "--", "enclosure/src/shape_study.py", "enclosure/src/shape_layout.py"],
+                       cwd=REPO)
+    assert r.returncode == 0
+
+
+# --- SolidCraft ------------------------------------------------------------------------------------
+
+def _run(cli, s, stem, extra):
+    encbuild.BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    path = encbuild.BUILD_DIR / f"{stem}.json"
+    script = s.to_dict()
+    script["commands"] += extra
+    path.write_text(json.dumps(script, indent=1), encoding="utf-8")
+    res = encbuild.run_script(path, cli, encbuild.BUILD_DIR / f"{stem}.results.json")
+    encbuild.check_results(stem, script["commands"], res)
+    return res
+
+
+def test_label_stroke_measured(cli):
+    s = Script("stroke-k")
+    s.param("cap_h", 6.0, "the stroke test's cap height")
+    with s.sketch("Glyph outline", "XY") as sk:
+        sk.text("I", (0, 0), "cap_h")
+    s.extrude("Glyph", "Glyph outline", 1.0, body="glyph")
+    res = _run(cli, s, "hood-base-stroke", [{"command": "inspect.measure", "params": {"summary": True}}])
+    b = {x["name"]: x["bbox"] for x in res[-1]["bodies"]}["glyph"]
+    assert b["max"][0] - b["min"][0] == pytest.approx(HB.STROKE_K * 6.0, abs=0.03)
+
+
+@pytest.fixture(scope="module")
+def built(cli):
+    s = _case()
+    res = _run(cli, s, "hood-base-case", [{"command": "inspect.measure", "params": {"summary": True}},
+                                          {"command": "inspect.interference", "params": {"bodies": ["shell", "base"], "budget_s": 300}}])
+    return s, res
+
+
+def test_hood_and_lbase_build(built):
+    s, res = built
+    bodies = {b["name"]: b for b in res[-2]["bodies"]}
+    assert {"shell", "base", "label_co2", "label_pm"} <= set(bodies)
+    assert all(b["closed"] for b in bodies.values())
+    inter = res[-1]
+    assert not inter.get("budget_exceeded") and not inter.get("truncated")
+    assert [p for p in inter["interferences"] if p["volume_mm3"] > 1e-4] == []
+    D = CASE[1]
+    assert bodies["shell"]["bbox"]["max"][1] == pytest.approx(D, abs=0.01)
+    assert bodies["base"]["bbox"]["max"][1] == pytest.approx(D, abs=0.01)
+    assert bodies["shell"]["bbox"]["min"] == pytest.approx([0, 0, s.v("reveal")], abs=0.01)
+    assert bodies["shell"]["bbox"]["max"] == pytest.approx([CASE[0], D, CASE[2]], abs=0.01)
+    assert bodies["base"]["bbox"]["min"][2] == pytest.approx(0, abs=0.01)
