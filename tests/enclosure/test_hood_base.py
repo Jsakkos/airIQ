@@ -142,6 +142,25 @@ def test_bevels_on_plate_edges():
             assert all(abs(e[2]) > 1e-6 for e in p["edges"]), p["name"]
 
 
+def test_corner_blends():
+    """The two ridges at each front top corner are blended; the picks lie on them (the mitre: x - y is the same on
+    both r_top rounds; the second ridge: on the side-top round and the front plan round)."""
+    s = _case()
+    v = s.v
+    f = _features(s)
+    m, r = f["Hood corner blend"]["params"], f["Hood corner blend 2"]["params"]
+    assert m["radius"] == "corner_blend" and r["radius"] == "corner_blend_2"
+    order = [c["params"].get("name") for c in s.commands]
+    assert order.index("Shell hollow") < order.index("Hood corner blend") < order.index("Frame fill block")
+    cs, ct = (v(f[n]["params"]["distance"]) for n in ("Hood plate bevel", "Hood plate bevel top"))
+    rt, rp, h, w = v("r_top"), v("r_plan"), v("case_h"), v("case_w")
+    yc_top, yc_plan = ct - rt + rt * math.sqrt(2), cs - rp + rp * math.sqrt(2)
+    for (x, y, z), (x2, y2, z2) in ((m["edges"][0], r["edges"][0]),):
+        assert math.hypot(x - rt, z - (h - rt)) == pytest.approx(rt) and math.hypot(y - yc_top, z - (h - rt)) == pytest.approx(rt)
+        assert math.hypot(x2 - rt, z2 - (h - rt)) == pytest.approx(rt) and math.hypot(x2 - rp, y2 - yc_plan) == pytest.approx(rp)
+    assert m["edges"][1][0] == pytest.approx(w - m["edges"][0][0]) and r["edges"][1][0] == pytest.approx(w - r["edges"][0][0])
+
+
 def test_label_sizes_print():
     assert HB.label_size_ok(_s().v)
     assert HB.STROKE_K * _s().v("label_sub_h") >= 0.8
@@ -152,10 +171,13 @@ def test_labels_are_inlays():
     assert {"label_co2", "label_pm"} <= set(s.bodies)
     f = _features(s)
     for half in ("co2", "pm"):
-        cut, fill = f[f"Label {half} recess"]["params"], f[f"Label {half}"]["params"]
-        assert cut["sketch"] == fill["sketch"] == f"Label {half} outline"
-        assert cut["operation"] == "cut" and cut["targets"] == ["shell"] and fill["operation"] == "new"
-        assert cut["distance"] == fill["distance"] == "label_depth"
+        cut, seed, fill = (f[f"Label {half}{x}"]["params"] for x in (" recess", " seed", ""))
+        assert cut["sketch"] == seed["sketch"] == fill["sketch"] == f"Label {half} outline"
+        assert cut["operation"] == "cut" and cut["targets"] == ["shell"]
+        # one body per label: begun from one profile, every profile joined into it (a join keeps disjoint glyphs)
+        assert seed["operation"] == "new" and seed["profiles"] == [0]
+        assert fill["operation"] == "join" and fill["targets"] == [f"label_{half}"]
+        assert cut["distance"] == seed["distance"] == fill["distance"] == "label_depth"
 
 
 def test_lock_snap_features_and_flex_room():
@@ -240,7 +262,7 @@ def built(cli):
 def test_hood_and_lbase_build(built):
     s, res = built
     bodies = {b["name"]: b for b in res[-2]["bodies"]}
-    assert {"shell", "base", "label_co2", "label_pm"} <= set(bodies)
+    assert set(bodies) == {"shell", "base", "label_co2", "label_pm"}          # one body per label inlay
     assert all(b["closed"] for b in bodies.values())
     inter = res[-1]
     assert not inter.get("budget_exceeded") and not inter.get("truncated")

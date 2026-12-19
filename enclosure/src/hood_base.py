@@ -87,6 +87,8 @@ def hood_params(s: Script) -> None:
     p(s, "groove_w", 2.4, "mini B revision 1: a groove's width at its mouth, across the frame (the tongue's is groove_w - 2 groove_play)")
     p(s, "frame_t", "2 * groove_lip + groove_w", "mini B revision 1: the frame's depth at its edge: the lip, the groove, and as much again behind it")
     p(s, "plate_bevel", 1.0, "mini B revision 1: the 45 deg facet a plate-side round ends in, its height above the plate (spec 'Form')")
+    p(s, "corner_blend", 0.8, "mini B revision 1: blend on the hood's front top corner where the side-top and front-top rounds meet in a mitre (SMLib's largest there is 0.83)")
+    p(s, "corner_blend_2", 0.5, "mini B revision 1: blend where the side-top round meets the front plan round at the same corner (SMLib's largest there is 0.58)")
     p(s, "clr_holes", "clr_remove + 0.5", "mini B revision 1: gap next to a wall with holes (clr_remove plus 0.5 for the holes' printed roughness; spec 'Holding the parts')")
     _set(s, "label_depth", 0.6, "mini B revision 1: label inlay depth, three 0.2 mm layers from the face (spec 'Labels')")
     _set(s, "label_h", 6.0, "mini B revision 1: label cap height, so the built-in font's strokes are >= 0.8 (hood_base.STROKE_K 0.135: ceil(0.8 / K, 0.1))")
@@ -196,6 +198,27 @@ def _hood(s: Script) -> None:
     s.box("Shell skirt trim", ["-wall", "-wall", "-wall"], ["case_w + 2 * wall", "case_d + 2 * wall", "reveal + wall"],
           operation="cut", targets=["shell"])
     s.chamfer("Shell face chamfer", [[w / 2, 0.0, s.v("reveal")]], "bed_chamfer", body="shell")
+    _corner_blends(s, s.v(cs), s.v(ct))          # after the shell: its offset collapses on blends thinner than the wall
+
+
+def _corner_blends(s: Script, cs: float, ct: float) -> None:
+    """Soften the two ridges at each front top corner. The block's side-top round (r_top, along y) meets the
+    envelope's front-top round (r_top, along x) in a mitre, and the front plan round (r_plan, along z) in a second
+    ridge; their dihedral grows from 0 (tangent, at their far ends) to about 60 deg where they meet. SMLib cannot
+    build the three rounds and the facets as one blend (every order fails), so each ridge gets the largest blend it
+    takes. Picks: a point on each ridge, from the rounds' axes (cs, ct: the envelope's chamfer distances)."""
+    w, h, rt, rp = s.v("case_w"), s.v("case_h"), s.v("r_top"), s.v("r_plan")
+    yc_top = ct - rt + rt * math.sqrt(2)              # the front-top round's axis (y), at z = h - rt
+    yc_plan = cs - rp + rp * math.sqrt(2)             # the front plan round's axis (y), at x = rp
+    t = 1.2                                           # on the mitre: the rounds' common angle from the horizontal
+    mitre = (rt - rt * math.cos(t), yc_top - rt * math.cos(t), h - rt + rt * math.sin(t))
+    dz = 0.465 * rt                                   # on the second ridge, partway up the side-top round
+    x2 = rt - math.sqrt(rt ** 2 - dz ** 2)
+    ridge = (x2, yc_plan - math.sqrt(rp ** 2 - (x2 - rp) ** 2), h - rt + dz)
+    both = lambda p: [[p[0], p[1], p[2]], [w - p[0], p[1], p[2]]]   # noqa: E731
+    s._feature("solid.fillet", "Hood corner blend", {"edges": both(mitre), "radius": "corner_blend",
+                                                     "tangent_chain": False, "body": "shell"})
+    s.fillet("Hood corner blend 2", both(ridge), "corner_blend_2", body="shell")
 
 
 def _frame_extent() -> tuple[str, str, str, str]:
@@ -383,7 +406,7 @@ def lock_flex_room(s: Script, side: str, at: str, z: str) -> tuple[str, ...]:
 def inlay_labels(s: Script, items: list[tuple[str, str, str]]) -> None:
     """Flush inlays on the face: each item (text, x, z) as `shape_study.labels` ("CO2" is "CO" with a subscript "2",
     "PM2.5" as written), `label_depth` deep. Its own sketch is cut from `shell` and filled by body `label_co2` or
-    `label_pm` (touching, as `shape_study.clear_window`)."""
+    `label_pm` (touching, as `shape_study.clear_window`), one body each."""
     SS.label_params(s)
     for text, x, z in items:
         if text in ("CO2", "CO₂"):
@@ -402,7 +425,11 @@ def inlay_labels(s: Script, items: list[tuple[str, str, str]]) -> None:
             else:
                 sk.text(text, (x, z), "label_h")
         s.extrude(f"{name} recess", f"{name} outline", "label_depth", operation="cut", targets=["shell"], direction="negative")
-        s.extrude(name, f"{name} outline", "label_depth", body=f"label_{half}", direction="negative")
+        # one body per label: a new extrude makes a body of each glyph, but a join keeps disjoint pieces in one body,
+        # so the body is begun from one profile and every profile joined into it
+        s.extrude(f"{name} seed", f"{name} outline", "label_depth", body=f"label_{half}", direction="negative", profiles=[0])
+        s.extrude(name, f"{name} outline", "label_depth", operation="join", targets=[f"label_{half}"], direction="negative",
+                  touching="one_body")
 
 
 def band_holes(s: Script, tag: str, face: str, centres: list[tuple[float, float]], target: str, at=None) -> int:
