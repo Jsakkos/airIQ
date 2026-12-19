@@ -50,6 +50,8 @@ DESIGNS = {
     "airq-mini": "airq_mini",
     "airq-snap": "airq_snap",
     "airq-mini-snap": "airq_mini_snap",
+    "airq-mini-a": "airq_mini_a",
+    "airq-mini-b": "airq_mini_b",
 }
 
 
