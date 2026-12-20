@@ -2252,9 +2252,9 @@ its pieces didn't change. Print the holder test first, then the joint test if yo
 ### Printing
 
 A sliced, ready-to-print Bambu Studio project for model A on the P1S (0.4 nozzle, AMS) is in `enclosure/print/`:
-`airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 2
-(see "airq-mini-b revision 1" and "airq-mini-b revision 2" above): the first build of B has no sliced project any more, nor does the one-plate
-smooth-PEI project that held both. A's project has two plates:
+`airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 2 (see
+"airq-mini-b revision 1" and "airq-mini-b revision 2" above): the first build of B has no sliced project any more, nor
+does the one-plate smooth-PEI project that held both. A's project has two plates:
 
 - **Plate 1, the shell**, front face down, with `window_co2` and `window_pm` as parts of the same object,
   printed in place in their openings: shell on filament 1 (avocado PETG Matte), windows on filament 2 (clear
@@ -2307,12 +2307,12 @@ resliced with B's (its own `--model a` reslices it).
 - **A's H2 clamp rib needs no support.** It stands over the button, where no tree reaches, so its front
   is a 45° chamfer from the roof down to its stop, which starts on H2's centre line and passes over SW1.
 
-To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It
-needs Bambu Studio, writes the process and filament presets the projects use next to them, and slices B revision 1
-and its joint test (`--model b`, `--model b-joint`; `--model a` reslices A's project, which nothing else does).
-B's projects were sliced with Bambu Studio 02.09.02.65, and the script is written for that version: its two slicing
-stages and the patch that lists the changed settings work round the CLI. On another version the script prints a
-warning; check its result in Bambu Studio before printing.
+To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It needs
+Bambu Studio, writes the process and filament presets the projects use next to them, and slices B revision 2, its
+holder test and its joint test (`--model b`, `--model b-holders`, `--model b-joint`; `--model a` reslices A's
+project, which nothing else does). B's projects were sliced with Bambu Studio 02.09.02.65, and the script is written
+for that version: its two slicing stages and the patch that lists the changed settings work round the CLI. On
+another version the script prints a warning; check its result in Bambu Studio before printing.
 `tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on filament 2 and B's labels
 on filament 3, the filaments per plate, the textured plate, no support in B's projects, the joint test's plates and
 brim, the listed changes (the calibrated values among them) and the flush. It also slices all three into a temporary

@@ -36,8 +36,8 @@ right of J2's plug room, its fronts 45 deg, a prong_lead lead-in on the arm's ti
 bare face. The front holes a part, the tongue's rails or that stop face within clr_holes are cut blind (a blind_skin
 skin inside); only the open ones count. The SEN66 stands on two rails in a cradle of corner ribs (revision 2: crib_h
 12 on its ends and connector side, the port side's low under the outlet). The tongue slides into the hood from its
-open back, into grooves grown from the front wall with a crush rib each (`_tongue_holding`), and rides with it (the
-check's RIDES_WITH_SHELL; the ribs' bite is its `rider_bites`).
+open back, into grooves grown from the front wall, one crush rib in the right groove (`_tongue_holding`), and rides
+with it (the check's RIDES_WITH_SHELL; the rib's bite is its `rider_bites`).
 
 USB-C and cable (all on the base, so it lines up with J1): J1's opening in the back wall, the plug well (the plug
 envelope from J1's mouth to the back face, clr_remove round it, its top a 45 deg roof with a bridge over the antenna's

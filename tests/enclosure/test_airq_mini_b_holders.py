@@ -33,6 +33,19 @@ def _piece(name):
     return max(x0, 0.0), max(y0, 0.0), max(z0, 0.0), min(x1, V("case_w")), min(y1, V("case_d")), min(z1, V("case_h"))
 
 
+def _rib_box(s):
+    """The crush rib's box: its XZ section's (x, z) extent, extruded "negative" (+y) from y = -offset by its distance."""
+    cmds = s.commands
+    i = next(i for i, c in enumerate(cmds) if c["command"] == "sketch.create" and c["params"]["name"] == "Tongue rib right section")
+    j = next(j for j in range(i, len(cmds)) if cmds[j]["command"] == "sketch.finish")
+    pts = [(s.v(a), s.v(b)) for c in cmds[i:j] if c["command"] == "sketch.line" for a, b in c["params"]["points"]]
+    ex = _features(s)["Tongue rib right"]["params"]
+    assert ex["sketch"] == "Tongue rib right section" and ex["direction"] == "negative" and len(pts) >= 4
+    y0 = -s.v(cmds[i]["params"]["offset"])
+    xs, zs = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs), y0, min(zs), max(xs), y0 + s.v(ex["distance"]), max(zs)
+
+
 def _inside(b, piece, tol=1e-6):
     return all(piece[i] - tol <= b[i] and b[i + 3] <= piece[i + 3] + tol for i in range(3))
 
@@ -68,8 +81,10 @@ def test_pieces_hold_the_features():
     the tongue's own place, with its open back), the roof piece the rear locator, the cradle piece every rib and rail."""
     f = _features(S)
     tongue, roof, cradle = _piece("Holders tongue piece"), _piece("Holders roof piece"), _piece("Holders cradle piece")
-    for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front"):
+    for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue stop left", "Tongue stop right"):
         assert _inside(_box(S, f[n]), tongue), n
+    rib = _rib_box(S)
+    assert rib[4] - rib[1] > 0 and rib[3] - rib[0] > 0 and _inside(rib, tongue), rib
     assert _inside((V("tongue_x0"), V("tongue_y0"), V("tongue_pcb0"), V("tongue_x1"), V("tongue_y1"), V("tongue_top")), tongue)
     for n in (n for n in f if n.startswith("Cradle ") and "corner" in f[n]["params"]):
         assert _inside(_box(S, f[n]), cradle), n

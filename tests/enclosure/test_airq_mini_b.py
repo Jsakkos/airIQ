@@ -9,15 +9,15 @@ cable channel and notch on the base, the board held by the base (floor slots, th
 nothing in the antenna's way in) and located at its top front corner by the hood, the clearance beside the hole
 bands, the SEN66 cradle (revision 2: taller, low under the outlet), the front rim's round (revision 2), the board's
 rear locator in the hood (revision 2: lead-in, clear of the plugs, the bay and the cables, printable), the tongue's
-grooves in the shell (revision 2: slid in from the back, ledges only where no part sweeps, crush ribs squeezing in
-the layer plane, their hold and push, intake shading, the Qwiic with the shell lifted), the button's shroud (its clearance to the beam and its leak), printing
-without supports, the locking snaps (low, clear of the SEN66 and its outlet, their flex room), the slack bay, the
+grooves in the shell (revision 2: slid in from the back, ledges only where no part sweeps, one crush rib squeezing
+in the layer plane, its hold and push and the README's tuning range, intake shading, the Qwiic with the shell
+lifted), the button's shroud (its clearance to the beam and its leak), printing without supports, the locking snaps (low, clear of the SEN66 and its outlet, their flex room), the slack bay, the
 tip stability, the joint test's values, the registration, and the check's inputs (the sweep's parts, its chunks, the
 probes, the snap ride and the grip's bite as the check reads them). SolidCraft tests (skipped without
 solidcraft-cli): the build, and the check design (interference with the references and the cable keep-outs, the
 side-angle plug's envelope and the cable's run, the hood's way on over the back wall, the locking tabs' flex room,
-the board's way in biting only at the grip, the tongue's crush ribs the only contact with the tongue, the windows and the labels touching the shell, the SEN66 at its depth
-extremes, nothing open under 10 mm but the ring round the button's rod in its shroud, the cable's route and the
+the board's way in biting only at the grip, the tongue's crush rib the only contact with the tongue, the windows and
+the labels touching the shell, the SEN66 at its depth extremes, nothing open under 10 mm but the ring round the button's rod in its shroud, the cable's route and the
 back's seam (the assembly joint), the open areas, the intake to outlet distance, the antenna distance).
 """
 import math
@@ -897,9 +897,9 @@ def _hold_solids():
 
 SIDES = ("left", "right")
 TONGUE_THIN = 0.1              # fix round 1: a tongue this far under nominal in the rib's squeeze direction ...
-BITE_MIN = 0.1                 # ... still has this much real bite (so the default interference is 0.2-0.25)
-RIB_I = (0.20, 0.25)           # the default tg_rib_i
+BITE_MIN = 0.1                 # ... still has this much real bite (so the default interference is 0.20-0.23)
 RIB_I_TUNE = (0.17, 0.23)      # the tg_rib_i the README lets the owner set after the holder print: each passes
+RIB_I = (TONGUE_THIN + BITE_MIN, RIB_I_TUNE[1])   # the default tg_rib_i: a real bite when thin, and in the range
 RIB_LAND_MIN = 0.4             # the rib's flat land (a 0.42 perimeter rounds a 90 deg point back about 0.09)
 HOLD_MIN_N = 2.0               # review: held at least 2 N at worst (soft print, relaxed, thin tongue)
 PUSH_MAX_N = 25.0              # review: a hand push for a board this size, at most about 25 N with a hard print
@@ -959,7 +959,7 @@ def test_tongue_ledges_only_where_no_part_sweeps():
     """Revision 2 goal 1: the lower ledges run only along strips no part of the tongue sweeps as it slides in from
     the back: the left end's strip short of the HDC3022 island's slot (X 1.5), and a strip along the front edge in
     front of every part (the slot's front arm at Y 1.5) as far as the VEML7700. Every part (its courtyard, swept along
-    +y from where it rests), the PCB (but at the ribs) and the Qwiic plug room (the plug goes in first) keep clr off
+    +y from where it rests), the PCB (but at the rib) and the Qwiic plug room (the plug goes in first) keep clr off
     every holding solid; so do the Qwiic's cable run and the plug room at rest."""
     cA = V("clr_align")
     solids = _hold_solids()
@@ -1034,7 +1034,7 @@ def test_tongue_crush_rib_squeezes_in_the_layer_plane():
     assert V("tg_rib_y2") - V("wall") <= V("tongue_dp") / 4
 
 
-RIB_GIVE_MAX = 0.25             # the ribs' walls give at most this share of the interference
+RIB_GIVE_MAX = 0.25             # the rib's wall gives at most this share of the interference
 
 
 def test_tongue_hold_specs():
@@ -1067,6 +1067,11 @@ def test_tongue_hold_specs():
         hood_base._set(t, "tg_rib_i", round(lo + 0.01 * k, 3), "tuning")
         q = M.tongue_hold_specs(t.v)
         assert q["hold_min_n"] >= HOLD_MIN_N and q["push_max_n"] <= PUSH_MAX_N, (t.v("tg_rib_i"), q)
+    # just past the range's top the push gate fails, so RIB_I_TUNE is the range the gates allow, not a narrower one
+    t = Script("t")
+    M.params(t)
+    hood_base._set(t, "tg_rib_i", round(hi + 0.01, 3), "tuning")
+    assert M.tongue_hold_specs(t.v)["push_max_n"] > PUSH_MAX_N
     for d in ("+x", "-x", "-y", "+z", "-z"):
         assert sp[d] >= 1.0, (d, sp[d])
     # the rib crushes the tongue, not its own wall: the wall carrying the rib and the face it presses the tongue on
@@ -1075,11 +1080,23 @@ def test_tongue_hold_specs():
     assert 0 < sp["rib_give"] <= RIB_GIVE_MAX * V("tg_rib_i")
 
 
+def test_readme_states_the_tuning_range():
+    """The README's tuning paragraph ("airq-mini-b revision 2") gives the default tg_rib_i and the range that passes the
+    tests: both as the model and RIB_I_TUNE have them (fix round 2: tied, so neither moves alone)."""
+    from sclib import ENCLOSURE
+    text = re.sub(r"\s+", " ", (ENCLOSURE / "README.md").read_text(encoding="utf-8"))
+    (default,) = re.findall(r"`tg_rib_i` \((\d\.\d+)\) sets the interference", text)
+    (rng,) = re.findall(r"Any value from (\d\.\d+) to (\d\.\d+) passes the tests", text)
+    assert float(default) == pytest.approx(V("tg_rib_i"))
+    assert tuple(float(v) for v in rng) == pytest.approx(RIB_I_TUNE)
+    assert RIB_I_TUNE[0] <= V("tg_rib_i") <= RIB_I_TUNE[1]
+
+
 def test_tongue_rib_bite_is_read_from_the_rib():
     """The shell meets the tongue only at its crush rib (`rider_bites`): the rib's land in the nominal tongue (it sits
     clr_align off every face in the layout) by d = clr_align + tg_rib_i: the crushed trapezoid's section (w d + d^2)
-    over tg_rib_l and its ramp's share (the tooth cut back, so wider, along the ramp). The run reports one box for the shell and the tongue's PCB: inside the rib's
-    region and within the bound is the rib; more, or past it, a fault."""
+    over tg_rib_l and its ramp's share (the tooth cut back, so wider, along the ramp). The run reports one box for the
+    shell and the tongue's PCB: inside the rib's region and within the bound is the rib; more, or past it, a fault."""
     import shape_study_check as C
     regions, bound = M.rider_bites(S)
     assert len(regions) == 1
@@ -1586,7 +1603,7 @@ def test_board_goes_in(check):
     assert sorted(t.split(":")[0] for t in check["board_grip"]) == ["base x airq-main_PCB", "base x board_in"]
 
 
-def test_tongue_ribs_bite_the_tongue(check):
+def test_tongue_rib_bites_the_tongue(check):
     """Revision 2 goal 1: the shell meets the tongue (at rest, in the layout's nominal place) only at its crush rib,
     one overlap within `rider_bites`' bound: no other shell part touches it (the stops touch its front edge)."""
     assert check["interference"] == []
