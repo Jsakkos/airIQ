@@ -1,27 +1,38 @@
-"""airq-mini-b: the airQ mini shape study's model B, the upright slab (docs/superpowers/specs/2026-12-17-mini-shape-study-design.md).
+"""airq-mini-b: the airQ mini shape study's model B, the upright slab (docs/superpowers/specs/2026-12-17-mini-shape-study-design.md),
+revision 1: the hood and the L-base (docs/superpowers/specs/2026-12-19-mini-b-revision-design.md).
 
-`shape_layout.layout_b` (b-down-side): the main board stands on edge (its plane y-z, front edge forward, the antenna
-end down, its parts toward +x); the SEN66 stands beside its bare face, inlet end up, its ports to the left wall (a
-4 mm plenum); the tongue lies flat over the SEN66, parts down, its VEML7700 0.45 behind the front wall. The form is
-`shape_study`'s: a rounded block shelled from below on a base with a reveal; the hand snap on the left and right
-walls (shell tabs, moved toward the rear so the left one keeps off the SEN66's outlet); two vertical clear PETG
-windows on the front at the LEDs, the labels on their -x side; the flexure button on SW1, its beam along x under the
-PM window; the intake hole field on the front, the outlet on the left wall and the rear; the USB-C opening on J1
-(turned with the board); the light sensor's round window.
+`shape_layout_b1.layout_b1` (Task 1): `layout_b`'s poses (b-down-side) in a case 5 mm wider toward J1 and deep enough
+that the side-angle USB-C plug's envelope ends flush with the back face. The main board stands on edge (its plane
+y-z, front edge forward, the antenna end down, its parts toward +x); the SEN66 stands beside its bare face, inlet end
+up, its ports to the left wall (a 4 mm plenum); the tongue lies flat over the SEN66, parts down, its VEML7700 0.45
+behind the front wall.
 
-Holding: the board stands in two vertical channels in base ribs (board_t + 2 clr_align wide) that hold its front and
-rear edges low, under its parts (a tall lip on the bare face, a low toe on the parts' face, a stop beyond each
-edge), resting on their seats; the shell's top ribs stop clr_align over its top end, with prongs either side. The
-SEN66 stands on two rails in a cradle of corner ribs (clr_align round it, its port face the datum; the port side's
-ribs under the outlet port). The tongue clips into the shell and comes down with it (the check's RIDES_WITH_SHELL):
-its left end slides (tilted) into a groove of a rail on the left wall, its right end swings up past a hook on a
-clip fin along y; a top fin over it and the groove locate it to clr_align (the front wall to clr_remove). B prints
-front-face down, so the shell's inner features grow from the front wall or are sloped (PRINT_UNSLOPED lists what is
-not). The button's beam is sealed from the inside by a shroud plate (clear of the beam's largest excursion and a
-bridge's sag), the rod through a hole rod_d + 2 clr_remove across. The cables' spare
-lies in the layout's bay over the board's top end, round J2's and J4's plugs (the check's `ko_bay`).
+The form is `hood_base`'s (Task 2): the hood (body `shell`: front, top, left and right walls, a return frame round the
+back) and the L-shaped base (body `base`: foot, floor, rim and the back wall in the frame's grooves), r_plan 6 and
+r_top 4, the plate-side rounds ending in 45 deg bevels. The hood prints front face down, the base floor down, and
+nothing needs support (PRINT_UNSLOPED is empty; PRINT_BRIDGES lists every bridge and its span). Two vertical clear
+PETG windows on the front at the LEDs, the labels inlaid (bodies `label_co2`, `label_pm`) WEB to their -x side; the
+flexure button on SW1, its beam along x under the PM window, sealed by its shroud; the hole bands of Task 1 (intake
+on the front and right walls, outlet on the left wall and the base's back wall), each hole through its wall's local
+thickness; a locking snap low on each side wall (`hood_base.lock_snap`, its catch under the SEN66 on the left, below
+the outlet band), released through the base's floor.
 
-Every position comes from the layout (comment "shape_layout.layout_b") or from interface.yaml (the board), as
+Holding: the base holds the board alone. It stands in the floor slots (lip, toe, stop, seat at each edge, as
+before) and its rear edge in a back-wall channel above the plug well (`hood_base.board_channel`, the bare-face lip
+sprung with the detent bump), the lip a guide column from the board's seat (a guide below the well, no detent). The
+channel has no parts-face wall: J1 and the ESP32 module stand on the parts face up to the rear edge and come down
+through it as the board goes in from above, so everything of the channel stays x <= board_x1 - clr_align, and the
+antenna's way in (its section from its lowest point up, clr_align round it) is cut through the well block. The hood
+only locates the board's top front corner: a rib from the front wall (`Board front locator`) with a slot_gap slot
+over the board's thickness, clr_align off its front edge and its top end. The SEN66 stands on two rails in a cradle
+of corner ribs; the tongue clips into the hood and rides with it (the check's RIDES_WITH_SHELL), as before.
+
+USB-C and cable (all on the base, so it lines up with J1): J1's opening in the back wall, the plug well (the plug
+envelope from J1's mouth to the back face, clr_remove round it, its top a 45 deg roof with a bridge over the antenna's
+way in), the cable channel from the well's bottom down the back face with lips leaving a cable_d - 0.4 mouth, and the
+notch through the foot so the cable lies flat on the shelf.
+
+Every position comes from the layout (comment "shape_layout_b1.layout_b1") or from interface.yaml (the board), as
 parameters; `placements` puts the references where the layout does. The check is `shape_study_check`.
 """
 from __future__ import annotations
@@ -30,28 +41,38 @@ import math
 from pathlib import Path
 
 import board_sources as B
-import snapfit
+import hood_base as HB
 import shape_layout as SL
+import shape_layout_b1 as SLB1
 import shape_study as SS
+import snapfit
 from sclib import Script
 
 DESIGN = "airq-mini-b"
 OUTPUT = "airq-mini-b.sc"
-LAYOUT = SL.layout_b()
+LAYOUT = SLB1.layout_b1()
 REF = Path(__file__).resolve().parents[1] / "reference"
-LAY_NOTE = "shape_layout.layout_b"
+LAY_NOTE = "shape_layout_b1.layout_b1"
 
-# print orientation (encbuild.print_exports), as model A: the shell face down on the textured plate, the windows with
-# it (their job is the shell's, kept in place), the base as built (its floor on the bed)
+# the bodies (shape_study_check reads these): the hood, the base, the windows and the label inlays; what comes down
+# together with the hood
+PARTS = ("shell", "base", "window_co2", "window_pm", "label_co2", "label_pm")
+SHELL_PARTS = ("shell", "window_co2", "window_pm", "label_co2", "label_pm")
+
+# print orientation (encbuild.print_exports): the hood face down on the textured plate, the windows and the label
+# inlays with it (their job is the hood's, kept in place), the base as built (its floor on the bed)
 PRINT_PARTS = {
     "shell": {"turns": [("x", 90)]},
     "window_co2": {"turns": [("x", 90)], "ref": "shell"},
     "window_pm": {"turns": [("x", 90)], "ref": "shell"},
+    "label_co2": {"turns": [("x", 90)], "ref": "shell"},
+    "label_pm": {"turns": [("x", 90)], "ref": "shell"},
     "base": {"turns": []},
 }
 EXPORTS = [f"export/{DESIGN}-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
 LABEL_OVERSHOOT = SL.LABEL_OVERSHOOT     # the built-in font's round glyphs pass the baseline and the cap height by 0.07 (measured)
+SIDES = ("left", "right")
 
 
 def _r(x: float) -> float:
@@ -62,13 +83,12 @@ def _r(x: float) -> float:
 
 def _layout_params(s: Script) -> None:
     lay, p = LAYOUT, s.param
-    p("W", _r(lay.W), f"{LAY_NOTE}: case width (x)")
-    p("D", _r(lay.D), f"{LAY_NOTE}: case depth (y, front face to rear)")
+    p("W", _r(lay.W), f"{LAY_NOTE}: case width (x): layout_b's + 5 toward J1")
+    p("D", _r(lay.D), f"{LAY_NOTE}: case depth (y, front face to back): J1's mouth + plug_out + clr_remove")
     p("H", _r(lay.H), f"{LAY_NOTE}: case height (z, shelf to top)")
     m = B.MAIN
     p("board_w", m["outline"][0], "main board length along its X: vertical here (interface.yaml mechanical.main.outline)")
     p("board_d", m["outline"][1], "main board depth along y (interface.yaml mechanical.main.outline)")
-    p("board_t", m["thickness"], "main board thickness, along x here (interface.yaml mechanical.main)")
     p("board_x0", _r(lay.board_at[0]), f"{LAY_NOTE}: the board's bare face (its STEP z 0)")
     p("board_y0", _r(lay.board_at[1] - m["outline"][1]), f"{LAY_NOTE}: the board's front edge (its STEP origin, the rear edge, less board_d)")
     p("board_z0", _r(lay.board_at[2] - m["outline"][0]), f"{LAY_NOTE}: the board's lower end (its X = 60 end; the STEP origin, its top end, less board_w)")
@@ -82,7 +102,7 @@ def _layout_params(s: Script) -> None:
     p("sen_d_tol", SL.SEN_D_TOL, "SEN66 depth tolerance: the check takes 20.8 and 21.8 (spec, the port face the datum; shape_layout.SEN_D_TOL)")
     p("sen_x0", _r(lay.sen_at[0]), f"{LAY_NOTE}: SEN66 port face (left, the datum)")
     p("sen_y0", _r(lay.sen_at[1]), f"{LAY_NOTE}: SEN66 front")
-    p("sen_z0", _r(lay.sen_at[2] - S["L"]), f"{LAY_NOTE}: SEN66 bottom (its outlet end), clr_align over the rim and the snap pads")
+    p("sen_z0", _r(lay.sen_at[2] - S["L"]), f"{LAY_NOTE}: SEN66 bottom (its outlet end), clr_align over the rim")
     p("sen_x1", "sen_x0 + sen_d", "derived: SEN66 connector face")
     p("sen_y1", "sen_y0 + sen_w", "derived: SEN66 rear")
     p("sen_top", "sen_z0 + sen_l", "derived: SEN66 top (its inlet end)")
@@ -100,7 +120,11 @@ def _layout_params(s: Script) -> None:
     p("tongue_top", _r(lay.tongue_at[2]), f"{LAY_NOTE}: the tongue's top (its bare face; parts down)")
     p("tongue_x1", "tongue_x0 + tongue_w", "derived: the tongue's right end")
     p("tongue_y1", "tongue_y0 + tongue_dp", "derived: the tongue's rear edge (its Qwiic)")
-    p("snap_mid", _r(lay.snap_at), f"{LAY_NOTE}: the hand snap's centre along the side walls (toward the rear: its tabs end clr_remove short of the base's pocket, off the SEN66's outlet)")
+    ant = SL.part_boxes(lay)["antenna"]
+    p("ant_x0", _r(ant[0]), f"{LAY_NOTE}: the ESP32 module's antenna overhang, its face on the board's parts face (x)")
+    p("ant_x1", _r(ant[3]), f"{LAY_NOTE}: the antenna overhang's far face (x), the module's height over the parts face")
+    p("ant_y1", _r(ant[4]), f"{LAY_NOTE}: the antenna overhang's rear end, past the board's rear edge (interface.yaml antenna.overhang)")
+    p("ant_z0", _r(ant[2]), f"{LAY_NOTE}: the antenna overhang's lowest point (the module's X = 59 end)")
 
 
 def _board_params(s: Script) -> None:
@@ -138,14 +162,13 @@ def _holding_params(s: Script) -> None:
     p("win_co2_z0", "board_z1 - led_co2_cx - win_len / 2", "derived: the CO2 window's lower end, centred on D1/D2")
     p("win_pm_z0", "board_z1 - led_pm_cx - win_len / 2", "derived: the PM2.5 window's lower end, centred on D3/D4")
     p("frame_m", 1.0, "shape study B: the light frame's margin round the windows (behind the face, to the windows' back)")
-    # labels on the windows' -x side (the sizes shape_study.labels uses, set here as the positions need them)
-    p("label_sub_h", 4.0, "the CO2 label's subscript 2: its cap height, 0.8 of the label's (strokes about 0.54 mm)")
+    # labels on the windows' -x side (label_h and label_sub_h are hood_base's: strokes >= 0.8)
     p("label_sub_drop", 1.0, "the subscript's baseline under the label's baseline")
     p("label_sub_gap", 0.4, "gap between the label's O and its subscript")
     p("label_co_w", "2.04 * label_h", "width of 'CO' in the built-in font (measured: 2.04 x the cap height)")
     p("label_sub_w", "0.664 * label_sub_h", "width of the subscript '2' in the built-in font (measured: 0.664 x its cap height)")
     p("label_pm_w", "4.03 * label_h", "width of 'PM2.5' in the built-in font (measured: 4.02 x the cap height)")
-    p("lab_gap", SL.LAB_GAP, "shape study B: gap from a label's right end to its window")
+    p("lab_gap", SL.WEB, "mini B revision 1: gap from a label's right end to its window, WEB (shape_layout.WEB; brief: each label >= WEB from its window)")
     p("lab_co2_x", "win_x0 - lab_gap - (label_co_w + label_sub_gap + label_sub_w) / 2", "derived: the CO2 label's centre, left of its window")
     p("lab_pm_x", "win_x0 - lab_gap - label_pm_w / 2", "derived: the PM2.5 label's centre, left of its window")
     p("lab_co2_z", "win_co2_z0 + win_len / 2 - label_h / 2", "derived: the CO2 label's baseline, its cap height centred on its window")
@@ -161,7 +184,6 @@ def _holding_params(s: Script) -> None:
     p("shroud_t", 0.4, "button shroud: the plate's thickness in front of the board's front slot (two 0.2 layers)")
     p("shroud_thick", 0.8, "button shroud: the plate's thickness either side of the board's front slot")
     p("shroud_hole_d", "rod_d + 2 * clr_remove", "button shroud: the rod's hole through the plate (review: rod_d + 2 clr_remove at most)")
-    p("prong_chamfer", 0.5, "top ribs: lead-in chamfer on the prongs' tips (the shell closed blind lands on the board)")
     p("flex_ring_d", 3.4, "shape study B: the button's debossed ring, outer diameter: inside the beam's free end (rod_d / 2 + 0.5 past SW1's axis)")
     # the light sensor's window
     veml = SL.tongue_local()["veml"]
@@ -170,20 +192,17 @@ def _holding_params(s: Script) -> None:
     p("veml_d", SL.LSW_D, "the VEML7700's round window in the front (shape-study brief)")
     p("veml_x", "tongue_x0 + veml_along", "derived: the light window's x")
     p("veml_z", "tongue_top - veml_up", "derived: the light window's z")
-    # the board's slots (base) and top ribs (shell)
-    p("slot_t", 1.2, "board slots: lip, toe and stop thickness")
-    p("slot_gap", "board_t + 2 * clr_align", "board slots: the channel's width (brief: 1.6 + 2 clr_align)")
-    p("slot_grip", 4.0, "board slots: how far the lips and toes hold the edge, in from it")
+    # the board's floor slots (base; slot_t, slot_gap and slot_grip are hood_base.channel_params') and the hood's
+    # front locator
     p("slot_h", 6.0, "board slots: the bare-face lip's and the stop's height over the board's lower end (under the light frame)")
     p("toe_h", 0.55, "board slots: the parts-face toe's height over the board's lower end: under SW1's body (STEP z 6.65) and the module (from X 59) less clr_align")
     p("slot_lx0", "board_x0 - clr_align - slot_t", "derived: the bare-face lip's outer face")
     p("slot_tx0", "board_x1 + clr_align", "derived: the parts-face toe's inner face")
     p("slot_y0", "shroud_y0 + shroud_t + clr_align", "derived: the front slot's front, clr_align behind the button shroud's plate (inside the base core's outer line, wall + clr_snap)")
-    p("top_fx0", "slot_lx0 + 0.2", "derived: the front top rib's and bare prong's outer face, off the intake's last column (they reach the front wall)")
-    p("prong_d", 4.0, "top ribs: the prongs' reach down the board's faces")
-    p("prong_fd", 1.0, "top ribs: the front prong on the parts face, over J3 (its top 1.4 under the board's end)")
-    p("top_fy1", _r(SL.keepouts(LAYOUT)["plug_j2"][1] - SL._form()["clr_align"]), f"{LAY_NOTE}: the front top rib's rear, clr_align short of J2's plug room (and the bay)")
-    p("top_ry0", _r(SL.keepouts(LAYOUT)["plug_j4"][4] + SL._form()["clr_align"]), f"{LAY_NOTE}: the rear top rib's front, clr_align past J4's plug room (and the bay)")
+    p("top_fx0", "slot_lx0 + 0.2", "derived: the front locator's outer face on the bare side")
+    p("prong_d", 4.0, "front locator: its prong's reach down the board's bare face")
+    p("prong_fd", 1.0, "front locator: its prong on the parts face, over J3 (its top 1.4 under the board's end)")
+    p("top_fy1", _r(SL.keepouts(LAYOUT)["plug_j2"][1] - SL._form()["clr_align"]), f"{LAY_NOTE}: the front locator's rear, clr_align short of J2's plug room (and the bay)")
     # SEN66 cradle
     p("crib_t", 1.2, "SEN66 cradle ribs: thickness")
     p("crib_w", 3.0, "SEN66 cradle ribs: length along the module's edge")
@@ -193,7 +212,7 @@ def _holding_params(s: Script) -> None:
     p("crib_cx0", "sen_x0 + sen_d + sen_d_tol + clr_align", "derived: the connector side's ribs' inner face, clr_align beyond a 21.8 deep module (port face the datum)")
     p("crib_fy1", "sen_y0 - clr_align", "derived: the front ribs' inner face")
     p("crib_ry0", "sen_y1 + clr_align", "derived: the rear ribs' inner face")
-    p("crib_pry1", "snap_mid - snap_len / 2 - clr_remove", "derived: the port side's rear rib ends clr_remove short of the left snap tab")
+    p("crib_pry1", "sen_y1", "derived: the port side's rear rib ends at the module's rear (the left locking snap lies between the port side's ribs)")
     p("rail_w", 2.0, "SEN66 seat rails: width")
     p("rail_in", 2.0, "SEN66 seat rails: inset from the module's faces (inside a 20.8 deep module)")
     # the tongue's clip (shell)
@@ -206,7 +225,7 @@ def _holding_params(s: Script) -> None:
     p("tg_clip_h", 2.4, "tongue clip: the clip fin's height (z), from the hook's underside")
     p("tg_hook_y0", "tongue_y1 - 3", "derived: the hook's front: 3 long at the fin's free end (the fin bends most at the hook's front)")
     p("tg_ramp", 0.8, "tongue clip: the hook's lead-in chamfer, the whole reach (the right end swings up past it)")
-    p("tg_top_x0", "veml_x - veml_d / 2", "derived: the top fin's left face, over the light window (in the intake fields' gap)")
+    p("tg_top_x0", "veml_x - veml_d / 2", "derived: the top fin's left face, over the light window")
     p("tg_top_x1", "veml_x + veml_d / 2", "derived: the top fin's right face")
     p("tg_top_y1", "tongue_y0 + 10", "derived: the top fin's rear end")
     p("tlip_t", 1.2, "tongue clip: the left groove's closed rear end (the +y stop), its thickness")
@@ -220,7 +239,62 @@ def _holding_params(s: Script) -> None:
     p("open_min", SL.OPEN_MIN, "spec 'Air': every opening's lower edge at least this far over the shelf")
 
 
-# --- the face's own features and the hole fields ------------------------------------------------------------
+def _band_params(s: Script) -> None:
+    """Each band piece's extent (its holes' edges) as parameters `<kind>_<face>_{u0,u1,z0,z1}`, and the hole counts."""
+    out = []
+    for kind, pieces in SLB1.bands(LAYOUT).items():
+        for face, q in pieces:
+            names = tuple(f"{kind}_{face}_{e}" for e in ("u0", "u1", "z0", "z1"))
+            along = "x" if face in ("front", "rear") else "y"
+            for n, val, what in zip(names, q, (f"{along} from", f"{along} to", "z from", "z to")):
+                s.param(n, _r(val), f"{LAY_NOTE}: the {kind} band on the {face}, {what} (its holes' edges; shape_layout_b1.bands)")
+            out.append((kind, face, names))
+    s.hole_fields = out
+    count = {k: sum(len(hs) for _, hs in v) for k, v in SLB1.band_centres(LAYOUT).items()}
+    s.param("in_holes", count["intake"], "derived: intake hole count (shape_layout_b1.band_centres)", unit="")
+    s.param("out_holes", count["outlet"], "derived: outlet hole count (shape_layout_b1.band_centres)", unit="")
+
+
+def _well_params(s: Script) -> None:
+    """The plug well, the cable channel and the antenna's way in (spec 'USB-C and cable'; Task 1's well_box and
+    cable_path from the same numbers), and the board's back-wall channel's heights."""
+    p = s.param
+    for k, what in (("plug_w", "the side-angle plug body's width (x) on J1's axis"), ("plug_out", "its length out of J1's mouth (y)"),
+                    ("plug_up", "its reach over J1's axis (z)"), ("plug_down", "its reach under J1's axis (z): the cable leaves its bottom"),
+                    ("cable_d", "the cable's diameter at most")):
+        p(k, SLB1.PLUG[k], f"spec 'USB-C and cable' (shape_layout_b1.PLUG): {what}")
+    p("well_x0", "usb_x - plug_w / 2 - clr_remove", "derived: the plug well's left side, clr_remove off the plug (shape_layout_b1.well_box)")
+    p("well_x1", "usb_x + plug_w / 2 + clr_remove", "derived: the plug well's right side")
+    p("well_z0", "usb_z - plug_down - clr_remove", "derived: the plug well's bottom (the cable channel starts here)")
+    p("well_z1", "usb_z + plug_up + clr_remove", "derived: the plug well's top (its roof springs from here)")
+    p("cab_w", "cable_d + 2 * clr_remove", "derived: the cable channel's width and depth (shape_layout_b1.cable_path)")
+    p("cab_x0", "usb_x - cab_w / 2", "derived: the cable channel's left side, centred on J1's axis")
+    p("cab_x1", "usb_x + cab_w / 2", "derived: the cable channel's right side")
+    p("cab_y0", "D - cab_w", "derived: the cable channel's front, cab_w in from the back face")
+    p("cable_mouth", "cable_d - 0.4", "spec 'USB-C and cable': the lips leave the channel's mouth this wide (the cable presses in past them)")
+    p("cable_lip_t", 1.0, "cable lips: their thickness along y, at the back face")
+    p("col_x0", "ant_x0 - clr_align", "derived: the antenna's way in through the well block, clr_align round its section (left)")
+    p("col_x1", "ant_x1 + clr_align", "derived: the antenna's way in (right)")
+    p("col_y1", "ant_y1 + clr_align", "derived: the antenna's way in (rear)")
+    p("col_z0", "ant_z0 - clr_align", "derived: the antenna's way in, from under its lowest point")
+    p("well_rise", "max(col_x0 - well_x0, well_x1 - col_x1)", "derived: the well roof's 45 deg slopes rise this far from its side walls (to the antenna's way in)")
+    p("blk_x0", "outlet_rear_u1 + clr_remove", "derived: the well block's left face, clr_remove off the rear outlet band (spec)")
+    p("blk_x1", "W - r_plan - frame_lip", "derived: the well block's right face, the back panel's edge (clr_snap inside the hood's frame)")
+    p("blk_y0", "board_y1 + clr_align", "derived: the well block's front, clr_align behind the board's rear edge (the stop)")
+    p("blk_z1", "well_z1 + well_rise + slot_t", "derived: the well block's top, slot_t over its roof")
+    p("ch_z0", "well_z1 + clr_remove", "derived: the board's back-wall channel above the well: its sprung lip's root (spec: clr_remove off the well)")
+    p("ch_z1", "board_z1", "derived: the channel's top, the board's top end")
+
+
+def _lock_params(s: Script) -> None:
+    p = s.param
+    p("lock_z", "sen_z0 - clr_align - clr_snap - lock_h",
+      "derived: the locking snaps' catch face: their pads (lock_h + clr_snap over it) clr_align under the SEN66 (the left one under the module)")
+    p("lock_at", "sen_y0 + crib_w + clr_remove + (wall + lock_gap + 0.3) + (snap_arm + snap_len - 2 * clr_snap) / 2",
+      "derived: the locking snaps' centre along the side walls: the left tab's root web clr_remove behind the cradle's front port-side rib")
+
+
+# --- the face's own features and the hole bands ------------------------------------------------------------
 
 def _flex_span(v) -> tuple[float, float, float, float]:
     """The button's U slot on the front (x0, x1, z0, z1): shape_study.face_flexure along x."""
@@ -229,8 +303,8 @@ def _flex_span(v) -> tuple[float, float, float, float]:
 
 
 def face_features(s: Script) -> dict:
-    """{face: [(u0, u1, z0, z1)]}: what a hole field there keeps WEB clear of, as numbers: on the front the windows,
-    the light window, the labels and the flexure; on the rear the USB-C opening."""
+    """{face: [(u0, u1, z0, z1)]}: what a hole keeps WEB clear of, as numbers: on the front the windows, the light
+    window, the labels and the flexure; on the back face the USB-C opening, the plug well and the cable channel."""
     v = s.v
     co_w = v("label_co_w + label_sub_gap + label_sub_w")
     front = [
@@ -244,48 +318,30 @@ def face_features(s: Script) -> dict:
         _flex_span(v),
     ]
     w, h = v("usb_h + 2 * clr_remove"), v("usb_w + 2 * clr_remove")         # turned with the board
-    rear = [(v("usb_x") - w / 2, v("usb_x") + w / 2, v("usb_z") - h / 2, v("usb_z") + h / 2)]
+    rear = [(v("usb_x") - w / 2, v("usb_x") + w / 2, v("usb_z") - h / 2, v("usb_z") + h / 2),
+            (v("well_x0"), v("well_x1"), v("well_z0"), v("well_z1 + well_rise")),
+            (v("cab_x0"), v("cab_x1"), 0.0, v("well_z0"))]
     return {"front": front, "rear": rear}
 
 
 def _field_pieces(s: Script) -> list[tuple[str, str, tuple]]:
-    """(kind, face, (u0, u1, z0, z1)) numbers: the layout's intake and outlet blocks (whole hex blocks carved round
-    the openings, the labels and the snap strips: shape_layout.whole_blocks), each WEB clear of the face's own
-    features too (`face_features`: the flexure besides what the layout knows), or the build stops."""
-    feats = face_features(s)
-    out = []
-    for kind, face, b in LAYOUT.openings:
-        if kind not in ("intake", "outlet"):
-            continue
-        q = SL._face_uz(face, b)
-        if SL.carve(q, feats.get(face, [])) != [q]:
-            raise ValueError(f"{kind} block on the {face} {q} within {SL.WEB} of a face feature")
-        out.append((kind, face, q))
-    return out
+    """(kind, face, (u0, u1, z0, z1)) numbers: Task 1's band pieces (shape_layout_b1.bands), the holes' extent."""
+    return [(kind, face, q) for kind, pieces in SLB1.bands(LAYOUT).items() for face, q in pieces]
 
 
 def fields(s: Script) -> list[tuple[str, str, tuple[str, str, str, str]]]:
-    """(kind, face, (u0, u1, z0, z1)) of every hole field the build cuts, as parameter names."""
+    """(kind, face, (u0, u1, z0, z1)) of every band piece the build cuts, as parameter names."""
     return s.hole_fields
 
 
-def _hole_fields(s: Script) -> None:
-    tags = {"intake": "in", "outlet": "out"}
-    count = {"intake": 0, "outlet": 0}
-    out = []
-    for kind, face, q in _field_pieces(s):
-        i = sum(1 for k, _, _ in out if k == kind) + 1
-        t = f"{tags[kind]}{i}"
-        names = tuple(f"{t}_{e}" for e in ("u0", "u1", "z0", "z1"))
-        along = "x" if face in ("front", "rear") else "y"
-        for n, val, what in zip(names, q, (f"{along} from", f"{along} to", "z from", "z to")):
-            s.param(n, _r(val), f"{LAY_NOTE}: {kind} field {i} on the {face}, {what} (a whole hex block, WEB clear of the openings, the labels and the snap strip)")
-        at = {"rear": "case_d", "right": "case_w"}.get(face)
-        count[kind] += SS.hole_field(s, f"{kind.capitalize()} {i}", face, *names, target="shell", at=at)
-        out.append((kind, face, names))
-    s.hole_fields = out
-    s.param("in_holes", count["intake"], "derived: intake hole count (the fields' hex grids)", unit="")
-    s.param("out_holes", count["outlet"], "derived: outlet hole count (the fields' hex grids)", unit="")
+def _band_holes(s: Script) -> None:
+    """Task 1's band holes, hole for hole (`hood_base.band_holes`, through each wall's local thickness): the rear
+    piece through the base's back wall, the others through the hood."""
+    for kind, pieces in SLB1.band_centres(LAYOUT).items():
+        for face, hs in pieces:
+            target = "base" if face == "rear" else "shell"
+            HB.band_holes(s, f"{kind.capitalize()} {face}", face, hs, target, at={"rear": "case_d", "right": "case_w"}.get(face),
+                          origin=(f"{kind}_{face}_u0", f"{kind}_{face}_z0"))
 
 
 # --- build ----------------------------------------------------------------------------------------
@@ -296,7 +352,7 @@ def _box(s: Script, name: str, x0, y0, z0, x1, y1, z1, target: str, op: str = "j
 
 
 def _board_holding(s: Script) -> None:
-    """The board's two slots (base) and its top ribs (shell)."""
+    """The board's two floor slots (base) and the hood's front locator over its top front corner."""
     f0 = "wall - 0.3"                                      # into the floor
     lip_top, toe_top = "board_z0 + slot_h", "board_z0 + toe_h"
     stop_x1 = "board_x1 - clr_align"                       # the stops stay under the board's thickness (SW1, the module)
@@ -307,19 +363,48 @@ def _board_holding(s: Script) -> None:
         _box(s, f"Board slot {end} toe", "slot_tx0", ty0, f0, "slot_tx0 + slot_t", ty1, toe_top, "base")
         sy0, sy1 = ("slot_y0", "board_y0 - clr_align") if end == "front" else ("board_y1 + clr_align", y1)
         _box(s, f"Board slot {end} stop", "slot_lx0", sy0, f0, stop_x1, sy1, lip_top, "base")
-    z_rib = "board_z1 + clr_align"
-    # the front rib and its prongs reach the front wall (B prints front-face down: they grow from it); the rear's hang
-    # from the roof (PRINT_UNSLOPED)
-    for end, y0, y1, fd, lx in (("front", "wall - 0.3", "top_fy1", "prong_fd", "top_fx0"), ("rear", "top_ry0", "board_y1", "prong_d", "slot_lx0")):
-        _box(s, f"Board top rib {end}", lx, y0, z_rib, "slot_tx0 + slot_t", y1, "roof_in", "shell")
-        _box(s, f"Board top prong {end} bare", lx, y0, "board_z1 - prong_d", "board_x0 - clr_align", y1, f"{z_rib} + 0.3", "shell")
-        _box(s, f"Board top prong {end} parts", "slot_tx0", y0, f"board_z1 - {fd}", "slot_tx0 + slot_t", y1, f"{z_rib} + 0.3", "shell")
-    # lead-ins on the prongs' tips, on the edge toward the board
-    v = s.v
-    for end, y0, y1, fd in (("front", "board_y0", "top_fy1", "prong_fd"), ("rear", "top_ry0", "board_y1", "prong_d")):
-        ym = v(f"({y0} + {y1}) / 2")                       # over the board's edge (the front prongs run on to the wall)
-        s.chamfer(f"Board top prong {end} bare lead", [[v("board_x0 - clr_align"), ym, v("board_z1 - prong_d")]], "prong_chamfer", body="shell")
-        s.chamfer(f"Board top prong {end} parts lead", [[v("slot_tx0"), ym, v(f"board_z1 - {fd}")]], "prong_chamfer", body="shell")
+    # the hood's front locator, grown from the front wall (the hood prints face down): over the board's top end
+    # clr_align, a slot slot_gap wide over its thickness from clr_align in front of its front edge, prongs prong_d down
+    # the bare face and prong_fd down the parts face (over J3)
+    _box(s, "Board front locator", "top_fx0", "wall - 0.3", "board_z1 - prong_d", "slot_tx0 + slot_t", "top_fy1", "roof_in", "shell")
+    _box(s, "Board front locator slot", "board_x0 - clr_align", "board_y0 - clr_align", "board_z1 - prong_d - 1", "slot_tx0",
+         "top_fy1 + 1", "board_z1 + clr_align", "shell", op="cut")
+    _box(s, "Board front locator parts", "slot_tx0", "board_y0 - clr_align", "board_z1 - prong_d - 1", "slot_tx0 + slot_t + 1",
+         "top_fy1 + 1", "board_z1 - prong_fd", "shell", op="cut")
+
+
+def _board_channel(s: Script) -> None:
+    """The base's hold on the board's rear edge (spec 'Holding the parts'): the guide from the board's seat to under
+    the well's roof (`hood_base.board_channel`, no detent: its pedestal the seat, its lip a column on the bare face,
+    its stop clr_align behind the edge), then above the well the channel proper, its lip sprung from the column's top
+    with the detent bump. No parts-face wall (J1 and the module come down through it) and nothing past board_x1 -
+    clr_align (the antenna's way in)."""
+    c = HB.board_channel(s, "Board guide", "board_x0", "board_y1", "board_z0", "ch_z0", "base", parts_wall=False, detent=False)
+    # the guide's lip is no spring: a web over its slit ties it to its stop (and, beside the well, to the well
+    # block's left wall), so the sprung lip above has a rigid root at ch_z0
+    _box(s, "Board guide web", c["x_lip0"], c["y_lip1"], "wall - 0.3", c["x_lip1"], c["y_stop"] + " + 0.3", "ch_z0", "base")
+    HB.board_channel(s, "Board channel", "board_x0", "board_y1", "ch_z0", "ch_z1", "base", parts_wall=False, pedestal=False)
+
+
+def _well(s: Script) -> None:
+    """The well block behind the board's rear edge, from the floor, joined to the back wall: then J1's opening, the
+    plug well (the envelope, clr_remove round it, through to the back face and to the board's edge), its roof (45 deg
+    from the side walls, a bridge over the antenna's way in), the antenna's way in, the cable channel from the well's
+    bottom down the back face and the notch through the foot, and the channel's lips."""
+    _box(s, "Plug well block", "blk_x0", "blk_y0", "wall - 0.3", "blk_x1", "case_d - wall + 0.3", "blk_z1", "base")
+    HB.usb_opening(s, "usb_x", "usb_z", target="base", turned=True)
+    _box(s, "Plug well", "well_x0", "board_y1", "well_z0", "well_x1", "case_d + cut_over", "well_z1", "base", op="cut")
+    with s.sketch("Plug well roof outline", SS._XZ, offset="-(board_y1)") as sk:
+        sk.polyline([("well_x0", "well_z1 - 0.1"), ("well_x0", "well_z1"), ("well_x0 + well_rise", "well_z1 + well_rise"),
+                     ("well_x1 - well_rise", "well_z1 + well_rise"), ("well_x1", "well_z1"), ("well_x1", "well_z1 - 0.1")])
+    s.extrude("Plug well roof", "Plug well roof outline", "case_d + cut_over - board_y1", operation="cut", targets=["base"],
+              direction="negative")
+    _box(s, "Antenna column", "col_x0", "board_y1", "col_z0", "col_x1", "col_y1", "blk_z1 + 1", "base", op="cut")
+    _box(s, "Cable channel", "cab_x0", "cab_y0", "cab_w", "cab_x1", "case_d + cut_over", "well_z0 + 0.1", "base", op="cut")
+    _box(s, "Cable notch", "cab_x0", "cab_y0", "-cut_over", "cab_x1", "case_d + cut_over", "cab_w + 0.01", "base", op="cut")
+    lip = "(cab_w - cable_mouth) / 2"
+    _box(s, "Cable lip left", "cab_x0", "case_d - cable_lip_t", 0, f"cab_x0 + {lip}", "case_d", "well_z0", "base")
+    _box(s, "Cable lip right", f"cab_x1 - {lip}", "case_d - cable_lip_t", 0, "cab_x1", "case_d", "well_z0", "base")
 
 
 def _sen66_cradle(s: Script) -> None:
@@ -343,22 +428,24 @@ def _sen66_cradle(s: Script) -> None:
 
 TONGUE_HOLD = ("Tongue rail left", "Tongue clip fin", "Tongue clip hook", "Tongue top fin")
 
-# B prints front-face down (+y up): what hangs from the roof or a side wall has a -y underside. These could not be
-# sloped (review fix round 2; again in the Task 6 review): the rear top rib and its prongs stand right behind the
-# cable bay (J4's plug room), which fills the whole space under them in print (bay_y1 27.7, the rib from 27.85). A
-# 45 degree underside grown from the roof needs the rib's drop (7.7) in front of its stop, all of it in the bay; one
-# grown from the right wall, past the bay's x (41.23; J2's plug room 41.6), reaches the board's bare face only
-# behind the board's rear edge (5.48 across against the stop's 5.25 along y); a wider or shallower rib cannot keep
-# the stop over the board's top end, and the rear wall is the print's ceiling. Their support is the slicer's: a
-# tree from the bed (enclosure/print, README "Shape study", "Printing").
-PRINT_UNSLOPED = {
-    "Board top rib rear": "hangs 7.7 from the roof, 5.25 deep: the cable bay (ko_bay, J4's plug) in front of it",
-    "Board top prong rear bare": "under the rear rib, 4.0 more",
-    "Board top prong rear parts": "under the rear rib, 4.0 more",
+# The hood prints front face down (+y up), the base floor down: nothing needs support (spec 'Parts and printing').
+# Every feature hung from the hood's roof or side walls is grown from the front wall or sloped 45 deg (the old top
+# ribs and prongs are gone: the base holds the board, the hood only locates its top front corner from the front
+# wall); the base's features stand on its floor.
+PRINT_UNSLOPED: dict = {}
+# bridges (held at both ends, no cantilever), name -> span (an expression, <= 10 mm):
+PRINT_BRIDGES = {
+    # the left tongue groove's closed rear end, across the groove's height (hood)
+    "Tongue groove left": "tongue_t + 2 * clr_align",
+    # the button shroud's plate over the beam's pocket, its sag allowed for in shroud_y0 (hood)
+    "Button shroud": "flex_w + 2 * flex_slot",
+    # each locking pad's lip over its catch pocket, along y between the pad's ends (base, floor down)
+    "Lock pocket left": "snap_len",
+    "Lock pocket right": "snap_len",
+    # the plug well's roof: 45 deg from its side walls, then flat across the antenna's way in (base); behind the
+    # antenna (y > col_y1) the flat is held by the slopes' material on both sides
+    "Plug well roof": "col_x1 - col_x0",
 }
-# bridges (supported at both ends; no cantilever): the left groove's closed rear end over the groove's height, and
-# the button shroud's plate over the beam's pocket (its sag allowed for in shroud_y0)
-PRINT_BRIDGES = {"Tongue groove left": "tongue_t + 2 * clr_align", "Button shroud": "flex_w + 2 * flex_slot"}
 
 
 def _tongue_holding(s: Script) -> None:
@@ -457,26 +544,34 @@ def _button_shroud(s: Script) -> None:
 
 def build() -> Script:
     s = Script(DESIGN)
-    SS.form_params(s, over={"r_plan": (LAYOUT.r_plan, f"{LAY_NOTE}: largest that keeps the USB-C opening and the tongue on the flats")})
+    SS.form_params(s, over={"r_plan": (SLB1.FORM["r_plan"], f"{LAY_NOTE}: plan radius (spec 'Form', mini B revision 1; shape_layout_b1.FORM)"),
+                            "r_top": (SLB1.FORM["r_top"], f"{LAY_NOTE}: top-edge radius (spec 'Form', mini B revision 1; shape_layout_b1.FORM)")})
+    HB.hood_params(s)
+    HB.channel_params(s)
     _layout_params(s)
     _board_params(s)
     _holding_params(s)
-    SS.shell_and_base(s, "W", "D", "H")
+    _band_params(s)
+    _well_params(s)
+    _lock_params(s)
+    HB.hood_and_lbase(s, "W", "D", "H")
     # the light frame behind the face (the windows' surround and the divider between them), then the windows
     s.box("Light frame", ["win_x0 - frame_m", "wall - 0.3", "win_pm_z0 - frame_m"],
           ["win_h + 2 * frame_m", "win_y_back - wall + 0.3", "win_co2_z0 + win_len - win_pm_z0 + 2 * frame_m"], operation="join", targets=["shell"])
     _board_holding(s)
+    _board_channel(s)
     _sen66_cradle(s)
     _tongue_holding(s)
     SS.clear_window(s, "co2", "win_x0", "win_co2_z0", "win_len", "win_h", "win_y_back", vertical=True)
     SS.clear_window(s, "pm", "win_x0", "win_pm_z0", "win_len", "win_h", "win_y_back", vertical=True)
     SS.face_flexure(s, "sw_x", "sw_z", "y_pad", along="x")
     _button_shroud(s)
-    SS.labels(s, [("CO2", "lab_co2_x", "lab_co2_z"), ("PM2.5", "lab_pm_x", "lab_pm_z")])
-    SS.usb_opening(s, "usb_x", "usb_z", turned=True)
+    HB.inlay_labels(s, [("CO2", "lab_co2_x", "lab_co2_z"), ("PM2.5", "lab_pm_x", "lab_pm_z")])
     s.cylinder("VEML window", ["veml_x", "-wall / 2", "veml_z"], "veml_d", "wall + 1", axis="Y", operation="cut", targets=["shell"])
-    SS.hand_snap(s, LAYOUT.snap_sides, tab_on=LAYOUT.snap_tab, at="snap_mid")
-    _hole_fields(s)
+    for side in SIDES:
+        HB.lock_snap(s, side, "lock_at", "lock_z")
+    _band_holes(s)
+    _well(s)                    # last: its cuts (the antenna's way in) come after every join that reaches them
     return s
 
 
@@ -499,12 +594,15 @@ def placements(s: Script | None = None) -> list[dict]:
 REFS = ("ref_sen66", "ref_tongue", "ref_main")
 # each plug keep-out mates with a connector of one reference (it may meet that one)
 PLUG_REFS = {"ko_plug_j2": "ref_main", "ko_plug_j4": "ref_main", "ko_usb_plug": "ref_main", "ko_plug_sen66": "ref_sen66",
-             "ko_plug_tongue": "ref_tongue"}
+             "ko_plug_tongue": "ref_tongue", "ko_plug_side": "ref_main"}
 
 
 def keepouts(s: Script) -> list[dict]:
     """The plugs' rooms (shape_layout.keepouts) and the cables' runs (shape_layout's paths, a square of the cable's
-    diameter round each segment, past its ends by the radius), plus the slack bay, as `ko_*` boxes."""
+    diameter round each segment, past its ends by the radius), plus the slack bay, as `ko_*` boxes; and the USB-C
+    cable's: the side-angle plug's envelope in its well (`ko_plug_side`: the well less clr_remove round it, out to
+    the back face) and the cable's run down the channel and through the notch (`ko_cable_<i>`: Task 1's cable_path,
+    in front of the lips, and `ko_cable_<i>_mouth` between them: the lips keep cable_d - 0.4 of the mouth)."""
     import shape_study_check as C
     ko = SL.keepouts(LAYOUT)
     out = [C.box(f"ko_{k}", *ko[k]) for k in ("plug_j2", "plug_j4", "plug_sen66", "plug_tongue")]
@@ -517,7 +615,20 @@ def keepouts(s: Script) -> list[dict]:
             hi = [max(a[k], b[k]) + r for k in range(3)]
             out.append(C.box(f"ko_{name}_{i}", *lo, *hi))
     out.append(C.box("ko_bay", "bay_x0", "bay_y0", "bay_z0", "bay_x1", "bay_y1", "bay_z1"))
+    out.append(C.box("ko_plug_side", "well_x0 + clr_remove", "board_y1", "well_z0 + clr_remove", "well_x1 - clr_remove", "case_d",
+                     "well_z1 - clr_remove"))
+    lip = "(cab_w - cable_mouth) / 2"
+    for i, b in enumerate(SLB1.cable_path(LAYOUT), 1):
+        out.append(C.box(f"ko_cable_{i}", b[0], b[1], b[2], b[3], "case_d - cable_lip_t", b[5]))
+        out.append(C.box(f"ko_cable_{i}_mouth", f"cab_x0 + {lip}", "case_d - cable_lip_t", b[2], f"cab_x1 - {lip}", "case_d", b[5]))
     return out
+
+
+def flex_probes(s: Script) -> list[dict]:
+    """The locking tabs' flex rooms (`hood_base.lock_flex_room`) as probe boxes `flex_left`, `flex_right`: the check
+    keeps every body out of them."""
+    import shape_study_check as C
+    return [C.box(f"flex_{side}", *HB.lock_flex_room(s, side, "lock_at", "lock_z")) for side in SIDES]
 
 
 def opening_probes(s: Script) -> list[tuple[dict, str, str | None, str]]:

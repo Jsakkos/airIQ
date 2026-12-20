@@ -31,8 +31,9 @@ The locking snap (`lock_snap`): a cantilever on the hood's side wall, rooted at 
 root in the hood's print), `snap_arm` long along y, `wall` thick, `snap_len` high, an air gap `lock_gap` from the wall.
 Past the arm a catch `snap_len - 2 clr_snap` long stands `lock_d + clr_snap` proud of the tab's inner face: square on
 top (the hold), a 45 deg lead-in below. It seats in a pocket in a pad on the base (the rim is notched where the tab
-passes, as `shape_study.hand_snap`); the pocket is `snap_len` long and closed at both ends, so its ceiling is a 10 mm
-bridge in the base's print. A slot `release_w` x `release_t` through the base's floor under the catch takes a 2-3 mm
+passes, as `shape_study.hand_snap`); the pocket is `snap_len` long and closed at both ends, so its ceiling is a
+snap_len bridge in the base's print. snap_len is 6 (mini B revision 1, Task 4: model B's left snap lies under the
+SEN66 and below the outlet band's 10 mm line; the hold is still 144 N). A slot `release_w` x `release_t` through the base's floor under the catch takes a 2-3 mm
 flat screwdriver, which pushes on the lead-in and cams the tab out of its catch. The slot lies under the catch's
 near end, where it binds: the tab bends less there than under the blade (`lock_snap_specs` checks the blade's travel
 clears it).
@@ -41,7 +42,13 @@ The board's back-wall channel (`board_channel`, spec "Holding the parts"): a rib
 forward to a stop behind the board's rear edge, a parts-face wall `slot_gap` from the bare-face lip, and the lip
 sprung: a vertical cantilever rooted at the channel's seat whose bump takes up the channel's play and bends it
 `detent_h`, so the board is gripped, not just guided (`detent_specs`: strain, press, hold, push). Everything stands on
-a pedestal from the floor, walls vertical and the bump's underside 45 deg, for the base's floor-down print.
+a pedestal from the floor, walls vertical and the bump's underside 45 deg, for the base's floor-down print. Model B
+(Task 4) also builds it without the pedestal (its lip stands on a guide column below) and without the detent (a plain
+guide).
+
+The band holes (`band_holes`) are cut through the wall's local thickness: where a side wall's band reaches the back
+frame's 45 deg inside slope, and where the rear band passes behind the back wall's edge tongue rib, the cylinder
+starts (or runs) past that material, so every hole opens through.
 """
 from __future__ import annotations
 
@@ -103,6 +110,7 @@ def hood_params(s: Script) -> None:
     _set(s, "label_depth", 0.6, "mini B revision 1: label inlay depth, three 0.2 mm layers from the face (spec 'Labels')")
     _set(s, "label_h", 6.0, "mini B revision 1: label cap height, so the built-in font's strokes are >= 0.8 (hood_base.STROKE_K 0.135: ceil(0.8 / K, 0.1))")
     _set(s, "label_sub_h", 6.0, "mini B revision 1: the CO2 label's subscript cap height, its strokes >= 0.8 as the label's")
+    _set(s, "snap_len", 6.0, "mini B revision 1 (Task 4): locking snap's height (z) and catch length: model B's left snap lies under the SEN66 and its tab below the outlet band's 10 mm line; hold TAU_PETG x 6 x lock_h = 144 N")
     p(s, "lock_d", 0.6, "mini B revision 1: locking snap's catch depth past the pad's face (the tab's deflection to pass it)")
     p(s, "lock_h", 1.2, "mini B revision 1: locking snap's catch height at its root and the pocket's lip above it (the sheared height of the hold)")
     p(s, "lock_gap", "clr_remove + lock_d * (1 + 1.5 * (snap_len - 2 * clr_snap) / snap_arm)",
@@ -500,7 +508,7 @@ def _channel(x0: str, y_edge: str, z0: str, z1: str, parts_wall: bool) -> dict:
 
 
 def board_channel(s: Script, tag: str, x0: str, y_edge: str, z0: str, z1: str, target: str,
-                  parts_wall: bool = True) -> dict:
+                  parts_wall: bool = True, pedestal: bool = True, detent: bool = True) -> dict:
     """The board's back-wall channel on `target` (the base), taking its rear edge (spec 'Holding the parts'): a rib
     from the back wall's inside forward to a stop clr_align behind the edge, a parts-face wall slot_gap from the lip
     (`parts_wall`; off where the parts face is taken at the edge), and on the bare face a sprung lip: a vertical
@@ -509,16 +517,18 @@ def board_channel(s: Script, tag: str, x0: str, y_edge: str, z0: str, z1: str, t
     the upper one, out over the lower); with the board in it takes up the channel's play and bends the lip
     detent_h, so the board is gripped between it and the parts-face wall (`detent_specs`). Everything stands on a
     pedestal from the floor to the seat (on which the board's lower end rests), so the base's floor-down print needs
-    no support: walls vertical, the bump's underside 45 deg. Returns `_channel`'s expressions."""
+    no support: walls vertical, the bump's underside 45 deg. `pedestal` False: no pedestal (the model stands the lip
+    and the stop on what it built below them); `detent` False: no bump (a guide). Returns `_channel`'s expressions."""
     c = _channel(x0, y_edge, z0, z1, parts_wall)
-    if s.v(z0) <= s.v("wall - 0.3") or s.v(f"{c['z_bump']} + {c['bump_h']}") > s.v(z1) + 1e-9:
+    if s.v(z0) <= s.v("wall - 0.3") or (detent and s.v(f"{c['z_bump']} + {c['bump_h']}") > s.v(z1) + 1e-9):
         raise ValueError(f"{tag}: the channel needs its seat above the floor and room for the bump below its top")
     xl0, xl1, xw0, xw1, xs1 = c["x_lip0"], c["x_lip1"], c["x_wall0"], c["x_wall1"], c["x_stop1"]
     ys, yl0, yl1, yw0, yr = c["y_stop"], c["y_lip0"], c["y_lip1"], c["y_wall0"], c["y_root"]
     x_end = xw1 if parts_wall else xs1
     y_front = f"min({yl0}, {yw0})" if parts_wall else yl0
-    s.box(f"{tag} pedestal", [xl0, y_front, "wall - 0.3"], [f"({x_end}) - ({xl0})", f"({yr}) - ({y_front})", f"({z0}) - (wall - 0.3)"],
-          operation="join", targets=[target])
+    if pedestal:
+        s.box(f"{tag} pedestal", [xl0, y_front, "wall - 0.3"], [f"({x_end}) - ({xl0})", f"({yr}) - ({y_front})", f"({z0}) - (wall - 0.3)"],
+              operation="join", targets=[target])
     with s.sketch(f"{tag} channel outline", "XY", offset=z0) as sk:
         if parts_wall:
             sk.polyline([(xl1, ys), (xw0, ys), (xw0, yw0), (xw1, yw0), (xw1, yr), (xl1, yr)])
@@ -528,6 +538,8 @@ def board_channel(s: Script, tag: str, x0: str, y_edge: str, z0: str, z1: str, t
     with s.sketch(f"{tag} lip outline", "XY", offset=z0) as sk:
         sk.rect(xl0, yl0, xl1, yl1)
     s.extrude(f"{tag} lip", f"{tag} lip outline", f"({z1}) - ({z0})", operation="join", targets=[target])
+    if not detent:
+        return c
     zb, hb = c["z_bump"], c["bump_h"]
     with s.sketch(f"{tag} detent outline", SS._XZ, offset=f"-({yl0})") as sk:
         sk.polyline([(f"({xl1}) - 0.3", f"({zb}) - {hb}"), (xl1, f"({zb}) - {hb}"), (f"({xl1}) + {hb}", zb),
@@ -567,15 +579,63 @@ def inlay_labels(s: Script, items: list[tuple[str, str, str]]) -> None:
                   touching="one_body")
 
 
-def band_holes(s: Script, tag: str, face: str, centres: list[tuple[float, float]], target: str, at=None) -> int:
+def _thick(s: Script, face: str, u: str, target: str) -> str | None:
+    """Where the wall is thicker than `wall` at a hole (u, an expression), the depth of material from the wall's outer
+    plane in to the inside, as an expression; else None. The hood's side walls: the back frame's 45 deg inside slope
+    (`_frame`: past frame_t it narrows the opening by as much as it goes deeper) at the hole's rear edge, u +
+    hole_d / 2. The base's back wall: its edge tongue's rib behind the wall (`_tongue`, groove_lip + groove_w -
+    groove_play from the back face) within wall + hole_d / 2 of the panel's side edges."""
+    if target == "shell" and face in ("left", "right"):
+        xf0, xf1, _, _ = _frame_extent()
+        edge = xf0 if face == "left" else f"case_w - ({xf1})"
+        d = f"({edge}) - (case_d - frame_t - ({u}) - hole_d / 2)"
+        return d if s.v(d) > s.v("wall") else None
+    if target == "base" and face == "rear":
+        x0, x1, _, _ = panel_exprs()
+        uu = s.v(u)
+        if uu - s.v("hole_d / 2") < s.v(f"({x0}) + wall") or uu + s.v("hole_d / 2") > s.v(f"({x1}) - wall"):
+            return "groove_lip + groove_w - groove_play"
+    return None
+
+
+def band_holes(s: Script, tag: str, face: str, centres: list[tuple[float, float]], target: str, at=None,
+               origin: tuple[str, str] | None = None) -> int:
     """`hole_d` holes through the wall `face` ("front", "rear", "left", "right") of `target` at the given centres (u,
     z): Task 1's `band_centres` (u along x on front and rear, along y on left and right), written to 4 decimals. `at`:
-    the outer plane of a rear (y) or right (x) wall. Cut as `shape_study.hole_field` cuts them. Returns the count."""
+    the outer plane of a rear (y) or right (x) wall. Cut as `shape_study.hole_field` cuts them, `wall + 1` long, or
+    through the local thickness where the wall is thicker (`_thick`), the centring kept. `origin` (u0, z0): parameter
+    expressions the centres are written from, `(u0) + du` as `shape_study.hole_field` writes them, so the holes follow
+    the piece's parameters. Returns the count."""
     _, _, axis, plane = SS._field_axes(face, at)
     rear = face in ("rear", "right")
-    start = f"({plane}) - wall - 0.5" if rear else "-wall / 2"
     for i, (u, z) in enumerate(centres):
-        uu, zz = f"{u:.4f}", f"{z:.4f}"
+        if origin is None:
+            uu, zz = f"{u:.4f}", f"{z:.4f}"
+        else:
+            uu, zz = (f"({o}) + {c - s.v(o):.4f}" for o, c in zip(origin, (u, z)))
+        deep = _thick(s, face, uu, target)
+        if rear:
+            start = f"({plane}) - wall - 0.5" if deep is None else f"({plane}) - ({deep}) - 0.5"
+        else:
+            start = "-wall / 2"
+        height = "wall + 1" if deep is None else (f"({deep}) + 1" if rear else f"({deep}) + wall / 2 + 0.5")
         base = [uu, start, zz] if axis == "Y" else [start, uu, zz]
-        s.cylinder(f"{tag} hole {i + 1}", base, "hole_d", "wall + 1", axis=axis, operation="cut", targets=[target])
+        s.cylinder(f"{tag} hole {i + 1}", base, "hole_d", height, axis=axis, operation="cut", targets=[target])
     return len(centres)
+
+
+def usb_opening(s: Script, x, z, target: str, turned: bool = False) -> None:
+    """J1's opening through the back wall of `target` (mini B revision 1: the base, which holds the board), as
+    `shape_study.usb_opening` cuts it from the shell: (12.1 + 2 clr_remove) x (6.5 + 2 clr_remove), centred on (x, z),
+    a usb_chamfer round its outer edge; `turned`: the 12.1 along z, the 6.5 along x."""
+    SS._ensure(s, "usb_w", 12.1, "J1 USB-C receptacle width (shape-study brief); the opening adds clr_remove per side")
+    SS._ensure(s, "usb_h", 6.5, "J1 USB-C receptacle height (shape-study brief); the opening adds clr_remove per side")
+    SS._ensure(s, "usb_chamfer", 0.5, "shape study: chamfer round the USB opening's outer edge")
+    w, h = "usb_w + 2 * clr_remove", "usb_h + 2 * clr_remove"
+    if turned:
+        w, h = h, w
+    s.box("USB opening", [f"({x}) - ({w}) / 2", "case_d - wall - 0.5", f"({z}) - ({h}) / 2"], [w, "wall + 1", h],
+          operation="cut", targets=[target])
+    X, Z, D = s.v(x), s.v(z), s.v("case_d")
+    hw, hh = s.v(w) / 2, s.v(h) / 2
+    s.chamfer("USB opening chamfer", [[X - hw, D, Z], [X + hw, D, Z], [X, D, Z - hh], [X, D, Z + hh]], "usb_chamfer", body=target)

@@ -70,6 +70,15 @@ RIDE_MARGIN = 1.02                     # the ride bound's allowance for the bool
 NUDGE = 0.05                # the windows moved this far along x (less than any clearance)
 PARTS = ("shell", "base", "window_co2", "window_pm")
 SHELL_PARTS = ("shell", "window_co2", "window_pm")      # what comes down together
+# a model may name its own (mini B revision 1: the label inlays): `_parts(mod)`, `_shell_parts(mod)` read them
+
+
+def _parts(mod) -> tuple:
+    return tuple(getattr(mod, "PARTS", PARTS)) if mod is not None else PARTS
+
+
+def _shell_parts(mod) -> tuple:
+    return tuple(getattr(mod, "SHELL_PARTS", SHELL_PARTS)) if mod is not None else SHELL_PARTS
 VOL_EPS = 1e-3              # mm3: an overlap under this is a touch
 LOW_EPS = 0.05              # mm3: a low slab missing less than this is all material (one hole is 6.8)
 EXCLUDE_MAX = 10000         # solidcraft-cli: one interference run's exclude_pairs at most
@@ -140,13 +149,13 @@ def exclusions(mod, s) -> list[list[str]]:
     """The main run's pairs that are not checked. Every probe group is checked only against what it is for."""
     g = _groups(mod, s)
     refs = [f"{r}:1" for r in mod.REFS]
-    everything = [*PARTS, *refs, *g["ko"], *g["sweep"], *g["board_in"], *g["ext"], *g["flex"]]
+    everything = [*_parts(mod), *refs, *g["ko"], *g["sweep"], *g["board_in"], *g["ext"], *g["flex"]]
     out = [[r, r] for r in refs]
     out += _pairs(g["ko"])
     out += [[k, f"{r}:1"] for k, r in mod.PLUG_REFS.items()]
     # the shell's copies: not with each other nor with what comes down with them, nor the plug that goes in after
     out += _pairs(g["sweep"])
-    out += [[a, p] for a in g["sweep"] for p in SHELL_PARTS + ("ko_usb_plug",)]
+    out += [[a, p] for a in g["sweep"] for p in _shell_parts(mod) + ("ko_usb_plug",)]
     # what rides with the shell: not with the shell's copies nor its own raised envelope, at rest (it comes down with them)
     for ref in _riders(mod):
         rest = [f"{ref}:1", *(k for k, r in mod.PLUG_REFS.items() if r == ref)]
@@ -175,7 +184,7 @@ def sweep_chunks(mod, s) -> tuple[list[list[dict]], list[list[list[str]]]]:
     if len(excl) <= EXCLUDE_MAX:
         return [sw], [excl]
     g = _groups(mod, s)
-    static = [*PARTS, *(f"{r}:1" for r in mod.REFS), *g["ko"], *g["board_in"], *g["ext"], *g["flex"]]
+    static = [*_parts(mod), *(f"{r}:1" for r in mod.REFS), *g["ko"], *g["board_in"], *g["ext"], *g["flex"]]
     done = [[r, r] for r in (f"{r}:1" for r in mod.REFS)] + _pairs(static)
     per = 3 + len(_riders(mod))                                # copies per raise (the shell, both windows, the riders)
     for k in range(2, len(sw) // per + 1):
@@ -392,8 +401,9 @@ def contract_faults(mod) -> list[str]:
         return miss
     out = []
     s = mod.build()
-    if [b for b in PARTS if b not in s.bodies]:
-        out.append(f"bodies {s.bodies} lack {[b for b in PARTS if b not in s.bodies]}")
+    parts = _parts(mod)
+    if [b for b in parts if b not in s.bodies]:
+        out.append(f"bodies {s.bodies} lack {[b for b in parts if b not in s.bodies]}")
     out += [f"parameter {n} missing" for n in CONTRACT_PARAMS if n not in s.params]
     if not hasattr(mod.LAYOUT, "snap_sides") or not hasattr(mod.LAYOUT, "snap_tab"):
         out.append("LAYOUT is not a shape_layout.Layout (snap_sides, snap_tab)")

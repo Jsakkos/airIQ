@@ -74,7 +74,8 @@ def test_lock_snap_holds_20_n():
     assert sp["hold_n"] >= 20.0
     assert sp["strain"] <= snapfit.STRAIN_MAX
     assert sp["strain"] == pytest.approx(1.5 * 1.8 * 0.6 / 10.0 ** 2)
-    assert sp["hold_n"] == pytest.approx(HB.TAU_PETG * 10.0 * 1.2)
+    assert _s().v("snap_len") == 6.0                     # Task 4: model B's left snap lies under the SEN66
+    assert sp["hold_n"] == pytest.approx(HB.TAU_PETG * 6.0 * 1.2)
     assert 0 < sp["push_n"] < 100.0
 
 
@@ -336,8 +337,8 @@ def test_lock_release_clears():
         y_root = v(g["y_r"])
         assert (y0 + y1) / 2 - y_root == pytest.approx(a)
         assert y0 - y_root >= xb - 1e-9
-    # the old slot, at the catch's middle, would not clear: the arithmetic catches it
-    a_mid = L + v("snap_len - 2 * clr_snap") / 2
+    # the old slot, at the middle of the first (10 mm) catch, would not clear: the arithmetic catches it
+    a_mid = L + v("10 - 2 * clr_snap") / 2
     assert v("lock_d") / (xb * xb * (3 * a_mid - xb) / (2 * a_mid ** 3)) > hc
 
 
