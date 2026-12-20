@@ -1966,7 +1966,8 @@ The owner's revision of B. The look is the same upright slab; the construction i
 The older `study_b*.png` and `study_ab.png` above show B as first built; the "Printing", "Assembly and taking apart" and
 "Notes for the print" parts below that follow also describe the first build ("First-print checks" covers revision 1).
 Revision 1's sliced projects are in `enclosure/print/` (see **Print files** below): `airq-mini-b.p1s.gcode.3mf` is now
-revision 1, and the first build's one-plate `airq-mini-ab` project is gone.
+revision 2 (see "airq-mini-b revision 2" below, which changes the holds and the rim; the rest of this section still
+holds), and the first build's one-plate `airq-mini-ab` project is gone.
 
 **The parts** (`enclosure/export/airq-mini-b-*.{3mf,step}`):
 
@@ -2135,6 +2136,96 @@ A straight cable works meanwhile: its 12.1 × 6.5 mm overmold passes the well to
   the right intake band. The spec has the well open to the board's edge on purpose; it is not part of the intake or
   the outlet.
 - The two release slots (3.2 × 1.2 mm) are openings through the floor at the shelf; the shelf mostly closes them.
+
+### airq-mini-b revision 2 (holds)
+
+The owner printed revision 1 (`docs/superpowers/specs/2026-12-20-enclosure-lessons.md`). Revision 2 changes how the
+parts are held, and how the front rim looks (`docs/superpowers/specs/2026-12-20-mini-b-revision-2-design.md`). The
+outside, the snaps, the labels, the windows, the hole bands and the cable route stay as they were. The renders above
+(`study_b1*.png`) show revision 2.
+
+**What changed** (all in `airq_mini_b.py`):
+
+- **The tongue slides in; nothing flexes.** The clip, its hook and its top fin are gone. Both of the tongue's ends run
+  in rigid grooves grown from the front wall and tied to the roof (`_tongue_holding`). They are open at the back, with
+  0.5 mm lead-ins round their mouths. The tongue goes in from the hood's open back and stops at the front wall.
+  - The left groove has a back wall, a ceiling, and a 1.4 mm ledge under the tongue's part-free left strip. The right
+    groove has a ceiling over the tongue's bare top and a back wall. It has no ledge: the VEML7700 sits on the
+    tongue's front edge, so a ledge there would stop it on the way in. A 1.0 mm ledge under the front edge runs in front
+    of every part, as far as the VEML7700.
+  - A crush rib in each groove, 0.5 mm along the tongue from its front edge, then a 15° ramp. The left rib presses
+    the tongue's left end down onto its ledge, the right one presses its right end toward the left back wall. Both
+    squeeze in the layer plane.
+  - Interference 0.10 mm into the seated tongue. `tongue_hold_specs`: each rib carries about 5.5 N. The tongue holds
+    about 6.7 N against a pull out of the back when new, and about 2.5 N at worst once PETG has relaxed (a soft print,
+    half the force lost). It pushes in with about 10 N, up to 14 N with a hard print. The walls round the ribs give
+    under 0.01 mm, so the ribs crush the tongue, not their walls.
+  - The Qwiic plug on the tongue's rear edge stays outside the grooves (they hold the ends only), and its cable leaves
+    the open back as before.
+- **The board's top rear corner is located too.** A fin hangs from the roof just right of J2's plug room (2 mm thick,
+  its front 45° from the roof). An arm grows out of it under the slack bay, along the board's parts face 1.5 mm
+  forward of its rear edge, with a 0.5 mm lead-in (`_board_rear_locator`). With the front locator, both of the board's
+  top corners are now guided in as the hood goes down. The arm keeps off J2's and J4's plugs, the bay and the
+  cables.
+- **The SEN66's cradle is taller.** Its ribs on the front and rear ends and on the connector side stand 12 mm over
+  the module's bottom (5 before). The port side stays 4 mm, under the outlet. The SEN66 still drops in from above.
+- **The front rim reads as a round.** The 45° facet each front round ends in is 0.6 mm high at the plate (1.0
+  before). The spec asked for 0.4-0.6. Below about 0.53 the hood's shell fails: hollowing the hood shortens the
+  facet inside by 0.75 mm. The radii stay 6 mm (sides) and 4 mm (top).
+- 12 of the front's holes are blind dimples, as in revision 1 (a different one behind the right groove now): intake
+  44 holes, about 167 mm², outlet unchanged.
+
+**Holder test first.** `enclosure/print/airq-mini-b-holders.p1s.gcode.3mf` (exports
+`enclosure/export/airq-mini-b-holders-{tongue,roof,cradle}.{3mf,step}`, design `airq_mini_b_holders.py`), one plate,
+37 minutes and 8.1 g, filament 1, no support. Three pieces cut from a full B built with B's own parameters and feature
+functions:
+
+- `tongue`: the hood's front-left top corner, with both grooves, the ribs and the front ledge. It prints front face
+  down, like the hood.
+- `roof`: the hood's top right, with the rear locator's fin and arm and the right wall. It prints cut face down, with
+  a 5 mm brim.
+- `cradle`: the base's floor round the SEN66 cradle. It prints floor down.
+
+Check:
+
+1. Slide the real tongue (Qwiic plugged in) into the tongue piece from the open back, front edge first. It slides
+   freely for about 12 mm, then needs a firm push for the last 2 mm, and stops at the front wall. Turn the piece over
+   and shake it: the tongue must stay put. Pull gently on the Qwiic cable (about 100 g): it must not move. Pull it out
+   by hand: it comes.
+2. Look at the tongue's underside: no part touched the ledges or the ribs.
+3. Set the real board's top rear corner against the roof piece's arm: its parts face on the arm's face, its top end
+   under the arm's top. Slide it in from below past the lead-in. It goes in without force and is held without play.
+4. Drop the real SEN66 into the cradle piece from above, its port side under the low ribs. It goes in by hand and
+   doesn't rock.
+
+If the tongue is loose or won't go in, report it before changing anything. `tg_rib_i` (0.10) sets the interference:
+0.05 more raises the push and the hold by about two thirds.
+
+**Assembly** (what differs from revision 1's steps above):
+
+5. Slide the tongue into the hood from the hood's open back, front edge first, its parts down, until it stops at the
+   front wall. It needs a firm push for the last 2 mm (the crush ribs). Then plug its Qwiic, if it isn't plugged yet.
+7. Both of the board's top corners now find their locators as the hood goes down: the front one in the front
+   locator's slot, the rear one against the rear locator's arm. Both have 0.5 mm lead-ins. If the hood stops short,
+   lift it and straighten the board; don't force it.
+
+**Opening:** as revision 1. The tongue comes off with the hood and stays put in its grooves; unplug the Qwiic at J4.
+To take the tongue out of the hood, pull it straight back out of the grooves (about 7 N), holding the tongue, not
+the cable.
+
+**Print files** (revision 2; the joint test is unchanged):
+
+| Project | Plate | Layers | Time | Avocado (g) | Clear (g) | Black (g) |
+|---|---|---|---|---|---|---|
+| `airq-mini-b-holders.p1s.gcode.3mf` | 1, tongue + roof (with a brim) + cradle pieces | 119 | 37 min | 8.13 | | |
+| `airq-mini-b.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 2 h 3 min | 36.09 | 4.95 | 0.79 |
+| | 2, L-base | 360 | 1 h 34 min | 15.94 | | |
+| | together | | 3 h 37 min | 52.03 | 4.95 | 0.79 |
+
+Times are Bambu Studio's estimates, each with its plate's start of about 6 min. Neither project has any support, and
+the holder test shows no "floating vertical shell" in the preview. B's hood plate grew 0.79 g (the grooves and the rear
+locator), and its base 0.19 g (the taller cradle). The joint test (`airq-mini-b-joint.p1s.gcode.3mf`) wasn't resliced:
+its pieces didn't change. Print the holder test first, then the joint test if you haven't yet, then B.
 
 ### Printing
 
