@@ -226,6 +226,206 @@ def test_lock_snaps_behind_the_tongue():
         assert pad[4] <= V("D - 2 * wall - clr_snap") + 1e-9
 
 
+# --- holding the board -----------------------------------------------------------------------------------
+
+def _ev(e):
+    return e if isinstance(e, (int, float)) else V(e)
+
+
+def _ko_boxes():
+    out = {}
+    for c in M.keepouts(S):
+        q = c["params"]
+        x, y, z = (_ev(e) for e in q["corner"])
+        out[q["name"]] = (x, y, z, x + _ev(q["length"]), y + _ev(q["width"]), z + _ev(q["height"]))
+    return out
+
+
+def _meets(a, b, eps=1e-6):
+    return all(a[k] < b[k + 3] - eps and b[k] < a[k + 3] - eps for k in range(3))
+
+
+def _grow(b, d):
+    return (b[0] - d, b[1] - d, b[2] - d, b[3] + d, b[4] + d, b[5] + d)
+
+
+def _posts():
+    return {n: b for n, b in M.board_hold_boxes(S).items() if not n.startswith("Board clamp")}
+
+
+def test_board_held_at_four_corners():
+    """Spec 'Holding the board': four rigid guides from the base, one round each corner: a ledge under it clr_align
+    below the board, a side wall clr_align off its left or right edge with a 45 deg lead-in on its top inner edge."""
+    hb = M.board_hold_boxes(S)
+    ledge = V("board_z0 - clr_align")
+    assert V("bp_ledge_z") == pytest.approx(ledge)
+    x0, y0, x1, y1 = V("board_x0"), V("board_y0"), V("board_x1"), V("board_y1")
+    corners = {"FL": (x0, y0), "FR": (x1, y0), "RL": (x0, y1), "RR": (x1, y1)}
+    for c, (cx, cy) in corners.items():
+        under = [b for n, b in hb.items() if n.startswith(f"Board post {c}") or n.startswith(f"Board ledge {c}")]
+        # the ledge: its top at the ledge height, under the board's corner (as wide as the SEN66 and the tongue's way
+        # down leave it: FL 2.0 x 0.75 in front of the tongue, RR 1.85 wide beside the SEN66)
+        tops = [b for b in under if b[5] == pytest.approx(ledge)]
+        def _under(b):
+            dx = min(b[3], x1) - max(b[0], x0)
+            dy = min(b[4], y1, cy + 6) - max(b[1], y0, cy - 6)
+            return dx, dy
+        assert any(min(_under(b)) >= 0.7 and _under(b)[0] * _under(b)[1] >= 1.5 - 1e-6 for b in tops), c
+        side = hb[f"Board post {c} side"]
+        face = side[3] if cx == x0 else side[0]
+        assert face == pytest.approx(cx - V("clr_align") if cx == x0 else cx + V("clr_align")), c
+        assert side[5] == pytest.approx(V("bp_top")) and V("bp_top") == pytest.approx(V("board_z1 + bp_lead + 1.0"))
+        assert max(side[1] - cy, cy - side[4], 0) <= 2.0, c                                 # round the corner
+        assert f"Board post {c} lead" in _chamfers() and _chamfers()[f"Board post {c} lead"]["distance"] == "bp_lead"
+    assert V("bp_ledge") == 2.0 and V("bp_lead") == 1.0
+
+
+def test_board_stopped_front_and_back():
+    """The rear posts' rear walls stand clr_align behind the board's rear edge (its stop going back; RR's under the
+    module's overhang, its top clr_align under the module); in front, with the hood on, the light frame's back face
+    stands lg_gap in front of the board's front edge."""
+    hb = M.board_hold_boxes(S)
+    for c in ("RL", "RR"):
+        rear = hb[f"Board post {c} rear"]
+        assert rear[1] == pytest.approx(V("board_y1 + clr_align")) and rear[2] == pytest.approx(V("bp_ledge_z"))
+        assert rear[5] >= V("board_z1") - V("clr_align") - 1e-6
+    assert hb["Board post RR rear"][5] == pytest.approx(V("board_z1 - clr_align"))
+    assert f"Board post RL rear lead" in _chamfers()
+    frame = _box("Light frame")
+    assert V("board_y0") - frame[4] <= V("lg_gap + clr_align") + 1e-9 and frame[4] < V("board_y0")
+
+
+def test_board_hold_specs():
+    """The crush bumps by airq_mini_b's rib model (its yield RIB_SIGMA and relaxation RIB_RELAX), the board's width
+    +-0.1 (+-0.05 at each bump) and thickness +-0.16: the aged hold at the low yield and the smallest bite holds the
+    board (about 0.1 N) three times over; the press at the high yield and the largest bite stays under 30 N."""
+    sp = M.board_hold_specs(V)
+    assert sp["hold_min_n"] >= 0.3 and sp["push_max_n"] <= 30.0
+    assert sp["interference"] == pytest.approx(V("bp_rib_i")) and sp["i_min"] == pytest.approx(V("bp_rib_i - bp_out_tol / 2"))
+    assert sp["i_min"] > 0 and sp["n_rib"] > 0
+    import airq_mini_b as MB
+    assert sp["sigma"] == MB.RIB_SIGMA and sp["relax"] == MB.RIB_RELAX
+
+
+def test_board_bumps_sit_in_the_edge():
+    """Each bump's crushed zone (its peak, its 45 deg underside and its entry ramp, at the largest bite) lies inside
+    the board's edge with the board home on its ledges, at both thickness extremes."""
+    z0, z1 = M.bump_zone(V, V("bp_rib_i + bp_out_tol / 2"))
+    lo = V("bp_ledge_z")
+    assert z0 >= lo + 0.2 and z1 <= lo + V("board_t - board_t_tol") - 0.2
+    for c in M.BOARD_POSTS:
+        b = M.board_hold_boxes(S)[f"Board bump {c}"]
+        side = M.board_hold_boxes(S)[f"Board post {c} side"]
+        assert side[1] < b[1] and b[4] < side[4]                         # on its side wall
+        yc = (b[1] + b[4]) / 2
+        assert V("board_y0") < yc < V("board_y1")                         # on the board's edge
+
+
+def test_board_posts_clear_the_keepouts():
+    """The posts and bumps keep out of the plugs' rooms and the cables' runs, the slack bay, the SEN66 at both depth
+    extremes, the tongue and its way down, the antenna's way down, the VEML7700's light path, the snaps' tabs on
+    their way down and the base's pockets and release slots, and the band holes' clr_holes (they stay open)."""
+    posts = _posts()
+    kos = _ko_boxes()
+    pb = SL.part_boxes(LAY)
+    H, eps = V("H"), 1e-6
+    sen = pb["sen66"]
+    avoid = dict(kos)
+    for dy in (-V("sen_d_tol"), V("sen_d_tol")):
+        avoid[f"sen66 {dy:+}"] = _grow((sen[0], sen[1] + dy, sen[2], sen[3], sen[4], sen[5]), V("clr_align") - eps)
+    t = pb["tongue"]
+    avoid["tongue way"] = _grow((t[0], t[1], t[2], t[3], t[4], H), V("clr_align") - eps)
+    a = pb["antenna"]
+    avoid["antenna way"] = _grow((a[0], a[1], a[2], a[3], a[4], H), V("clr_align") - eps)
+    light = SL.keepouts(LAY)["face_light"]
+    avoid["light path"] = (light[0], V("wall"), light[2], light[3], V("tongue_y0"), light[5])
+    for side in M.SIDES:
+        g = HB._lock(side, "lock_at", "lock_z")
+        arm, catch = V(f"{g['o_ti']} + clr_snap"), V(f"{g['o_ti']} + {g['hc']} + clr_snap")
+        W = V("W")
+        lo = (lambda o: (V("wall"), o)) if side == "left" else (lambda o: (W - o, W - V("wall")))
+        xa, xc = lo(arm), lo(catch)
+        avoid[f"arm {side}"] = (xa[0], V(f"({g['y_r']}) - ({g['w45']})"), V(g["z_t"]) - V("clr_snap"), xa[1], V(g["y_f"]) + V("clr_snap"), H)
+        avoid[f"catch {side}"] = (xc[0], V(g["y_c"]) - V("clr_snap"), V(g["z_t"]) - V("clr_snap"), xc[1], V(g["y_f"]) + V("clr_snap"), H)
+        avoid[f"pocket {side}"] = _box(f"Lock pocket {side}")
+        avoid[f"release {side}"] = _box(f"Lock release {side}")
+    for n, b in posts.items():
+        for k, o in avoid.items():
+            assert not _meets(b, o), (n, k)
+        assert b[0] >= V("wall + clr_holes") - eps and b[3] <= V("W - wall - clr_holes") + eps, n
+        assert b[1] >= V("wall + clr_snap") - eps, n                       # inside the base's core
+    for n in M.BOARD_POSTS:
+        assert M.board_hold_boxes(S)[f"Board post {n} side"][5] <= V("H - wall") - 1.0
+
+
+def test_board_springs_flex_in_layer():
+    """No part of the board's hold flexes across the layers: the posts are rigid blocks from the base's floor, and
+    each crush bump is a 90 deg tooth sketched in the XY plane (the base's layers) and extruded along z, so it is
+    squeezed in the layer plane."""
+    for c in M.BOARD_POSTS:
+        i = next(i for i, cmd in enumerate(S.commands) if cmd["command"] == "sketch.create"
+                 and cmd["params"]["name"] == f"Board bump {c} outline")
+        assert S.commands[i]["params"]["plane"] == "XY"
+        pts = _sketch_points(f"Board bump {c} outline")
+        tip = max(pts, key=lambda q: abs(q[0] - pts[0][0]))
+        base = [q for q in pts if q is not tip]
+        assert len(pts) == 3 and abs(abs(tip[1] - base[0][1]) - abs(tip[0] - base[0][0])) < 1e-6       # 90 deg
+        assert CMDS[f"Board bump {c} join"]["target"] == "base"
+    for n, b in M.board_hold_boxes(S).items():
+        if n.startswith("Board post"):
+            assert CMDS[n]["targets"] == ["base"], n
+    assert not [n for n in CMDS if n.startswith(("Board pin", "Board standoff", "Board clamp rib"))]
+
+
+def test_board_clamps_print():
+    """The hood's clamps over the board's bare top corners (FL's left strip, RL's corner; FR has SW1, RR the module):
+    FL a fin grown from the front wall, RL a fin hung from the roof with its -y face 45 deg (both print face down
+    unsupported), each clr_align over the board's top."""
+    assert M.BOARD_CLAMPS == ("FL", "RL")
+    fl = _box("Board clamp FL")
+    assert CMDS["Board clamp FL"]["targets"] == ["shell"] and fl[1] <= V("wall") - 0.3 + 1e-9
+    assert fl[2] == pytest.approx(V("board_z1 + clr_align")) and fl[5] >= V("H - wall")
+    pts = _sketch_points("Board clamp RL section")
+    z0 = V("board_z1 + clr_align")
+    assert min(z for _, z in pts) == pytest.approx(z0)
+    tip_y = min(y for y, z in pts if abs(z - z0) < 1e-6)
+    top = [(y, z) for y, z in pts if z > V("H - wall")]
+    y_top = min(y for y, _ in top)
+    assert (tip_y - y_top) == pytest.approx(max(z for _, z in top) - z0)             # its -y face at 45 deg
+    assert CMDS["Board clamp RL"]["targets"] == ["shell"]
+    # the bow: the clamps' stop and the ledges leave the board's thickness and clr_align each way
+    assert V("board_z1 + clr_align") - V("bp_ledge_z") == pytest.approx(V("board_t + 2 * clr_align"))
+
+
+def test_board_clamps_clear_the_parts():
+    """The clamps meet no part on the board's top: FL stands left of J3's courtyard; RL's 45 deg face passes over the
+    parts behind it (J4, U4) at the board's max part height."""
+    cy = HB.board_courtyards()
+    x0, y1 = V("board_x0"), V("board_y1")
+    z1, top = V("board_z1"), V("board_z1") + B.MAIN["max_part_height"]
+    world = {r: (x0 + a[0], y1 - b[1], z1, x0 + b[0], y1 - a[1], top) for r, (a, b) in cy.items()}
+    fl = M.board_hold_boxes(S)["Board clamp FL"]
+    for r, w in world.items():
+        assert not _meets(fl, w), r
+    rl = M.board_hold_boxes(S)["Board clamp RL"]
+    pts = _sketch_points("Board clamp RL section")
+    zc = V("board_z1 + clr_align")
+    tip_y = min(y for y, z in pts if abs(z - zc) < 1e-6)
+    for r, w in world.items():
+        if w[0] < rl[3] and rl[0] < w[3] and w[1] < rl[4]:
+            z_face = zc + (tip_y - (w[4] + V("clr_align")))           # the face's height over the part's far edge
+            assert tip_y >= w[4] or z_face >= top - 1e-6, r
+
+
+def test_board_bites_cover_the_bumps():
+    regions, bound = M.board_bites(S)
+    assert len(regions) == 1 and bound > 0
+    for c in M.BOARD_POSTS:
+        b = M.board_hold_boxes(S)[f"Board bump {c}"]
+        r = regions[0]
+        assert all(r[k] <= b[k] + 1e-6 and b[k + 3] <= r[k + 3] + 1e-6 for k in range(3))
+
+
 # --- printing ------------------------------------------------------------------------------------------
 
 def test_print_parts_cover_every_body():

@@ -225,6 +225,68 @@ def _lock_params(s: Script) -> None:
       "(the tab, its web and the base's notch need 19 mm; between the tongue and the board's rear corner there are 12)")
 
 
+BOARD_POSTS = ("FL", "FR", "RL", "RR")           # the base's corner guides (front/rear, left/right)
+BOARD_CLAMPS = ("FL", "RL")                      # the hood's clamps over the bare top corners (FR has SW1, RR the module)
+
+
+def _clamp_tip(x0: float, x1: float, z0: float) -> float:
+    """The RL clamp's tip (y, a number): its -y face rises 45 deg from its underside z0 toward -y, so it passes every
+    part in front of it whose courtyard (hood_base.board_courtyards) overlaps x0..x1 clr_align over the board's max
+    part height (interface.yaml)."""
+    bx0, by1, bz1 = LAYOUT.board_at[0], LAYOUT.board_at[1], LAYOUT.board_at[2] + B.MAIN["thickness"]
+    top = bz1 + B.MAIN["max_part_height"]
+    tip = by1 - 0.5
+    for (X0, Y0), (X1, Y1) in HB.board_courtyards().values():
+        if bx0 + X0 < x1 and x0 < bx0 + X1 and by1 - Y0 < by1 - 0.5:
+            tip = max(tip, by1 - Y0 + SLA1.CLR_ALIGN + (top - z0))
+    return tip
+
+
+def _hold_params(s: Script) -> None:
+    """The board's hold (spec 'Holding the board'): four rigid corner guides from the base, each crush bump's size, and
+    the hood's two clamps."""
+    p, v = s.param, s.v
+    ko = SL.keepouts(LAYOUT)
+    p("board_t_tol", 0.16, "main board thickness tolerance, +-10 % (JLCPCB's for boards >= 1.0 mm; to confirm with the fab)")
+    p("bp_out_tol", 0.1, "main board outline tolerance on its width and depth, +-0.1 (+-0.05 at each of two opposite bumps)")
+    p("bp_ledge_z", "board_z0 - clr_align", "the corner guides' ledges: their tops, clr_align under the board (it rests on them)")
+    p("bp_ledge", 2.0, "the front ledges' reach in under the board's corners, in x")
+    p("bp_lead", 1.0, "the guides' 45 deg lead-ins on their top inner edges (a board up to about 1 mm off its place is led in)")
+    p("bp_top", "board_z1 + bp_lead + 1.0", "the guides' side and rear walls: their tops, a lead-in and 1.0 of straight face over the board")
+    p("bp_front_x0", "wall + clr_holes", "FL: the guide's left face, clr_holes off the left wall (its intake holes stay open)")
+    p("bp_front_y0", "wall + clr_snap", "FL, FR: the guides' fronts, at the base core's inset (the hood's front wall comes down past them)")
+    p("bp_fl_y1", "tongue_y0 - clr_align", "FL: the guide's back, clr_align in front of the tongue's way down")
+    p("bp_fr_y1", "board_y0 + 4.9", "FR: the guide's back (the GH cable's run and the slack bay stay behind and left of it)")
+    p("bp_fr_x1", "board_x1 + clr_align + wall", "FR: the guide's right face, a wall's thickness outside the board's edge")
+    p("bp_arm_o", "2 * wall + lock_gap + clr_snap", "RL, RR: the guides stay this far in from the side walls' outsides where the locking tabs come down")
+    p("bp_snap_o", "2 * wall + lock_gap + max(release_t, lock_d + 2 * clr_snap) + 0.08",
+      "RL, RR: and this far where the catches come down and the release slots open (the slots' inner edges, 0.08 to spare)")
+    p("bp_side_y1", "lock_at - (snap_arm + snap_len - 2 * clr_snap) / 2 + snap_arm - 2 * clr_snap",
+      "RL, RR: the side walls end clr_snap in front of the catches' sweep (the tab's catch from y_c, clr_snap round it)")
+    p("bp_rear_y0", _r(ko["plug_j4"][4] + SLA1.CLR_ALIGN),
+      f"{LAY_NOTE}: RL, RR: the guides' fronts, clr_align behind J4's plug room (shape_layout.keepouts plug_j4)")
+    p("bp_rear_y1", "board_y1 + clr_align + wall", "RL, RR: the guides' backs: the rear walls a wall thick, clr_align behind the board's rear edge")
+    # the crush bumps: a 90 deg tooth on each side wall, its peak at bp_rib_z, its underside 45 deg, its top an entry
+    # ramp of rise bp_rib_rise; the board's edge crushes it in the layer plane (board_hold_specs)
+    p("bp_rib_i", 0.12, "crush bumps: each one's bite into the board's edge at its peak (nominal board; +-bp_out_tol / 2)")
+    p("bp_rib_rise", 0.3, "crush bumps: their entry ramps' rise per mm down (17 deg: the press stays under 30 N)")
+    p("bp_rib_z", "bp_ledge_z + 0.5", "crush bumps: their peaks' height, so their crushed zones stay 0.2 inside the board's edge at its thinnest")
+    p("bp_rib_y_fl", "(board_y0 + bp_fl_y1) / 2", "FL: its bump's place along y (the guide's part beside the board)")
+    p("bp_rib_y_fr", "board_y0 + 2.4", "FR: its bump's place along y")
+    p("bp_rib_y_r", "(bp_rear_y0 + bp_side_y1) / 2", "RL, RR: their bumps' place along y")
+    # the hood's clamps, clr_align over the board's top (with the ledges they leave the board 2 clr_align of play,
+    # so a board bowed up to 0.45 rests on its corners and is held without being forced flat)
+    p("bc_z0", "board_z1 + clr_align", "the hood's board clamps: their undersides, clr_align over the board's top")
+    cy = HB.board_courtyards()["J3"]
+    p("bc_fl_x1", f"board_x0 + {_r(cy[0][0])} - clr_align", "the FL clamp's right face, clr_align left of J3's courtyard (hood_base.board_courtyards)")
+    p("bc_fl_y1", "board_y0 + 3.0", "the FL clamp's back (a fin from the front wall over the board's bare left strip)")
+    p("bc_rl_x0", "sen_x0 - clr_align + clr_snap", "the RL clamp's left face, clr_snap right of the RL guide's rear wall (it comes down past it)")
+    p("bc_rl_x1", "bc_rl_x0 + 4.5", "the RL clamp's right face")
+    p("bc_rl_y1", "board_y1 + 0.9", "the RL clamp's back, past the board's rear edge (no guide there)")
+    p("bc_rl_tip", _r(_clamp_tip(v("bc_rl_x0"), v("bc_rl_x1"), v("bc_z0"))),
+      "derived: the RL clamp's tip; its -y face rises 45 deg from there, clr_align over the parts in front of it at the board's max part height")
+
+
 def params(s: Script) -> None:
     """Every parameter A's build reads, before its first feature (the holder test print takes them all)."""
     SS.form_params(s, over={"r_plan": (SLA1.FORM["r_plan"], f"{LAY_NOTE}: plan radius (spec 'Form': B's; shape_layout_a1.FORM)"),
@@ -235,6 +297,7 @@ def params(s: Script) -> None:
     _face_params(s)
     _band_params(s)
     _lock_params(s)
+    _hold_params(s)
 
 
 # --- the face's own features and the hole bands ------------------------------------------------------------
@@ -343,14 +406,153 @@ def _face(s: Script) -> None:
     s.cylinder("VEML window", ["veml_x", "-wall / 2", "veml_z"], "veml_d", "wall + 1", axis="Y", operation="cut", targets=["shell"])
 
 
+# --- holding the board -----------------------------------------------------------------------------------
+
+def _bump(s: Script, c: str, x_face: str, sg: int, yc: str) -> None:
+    """The crush bump on corner c's side wall: a 90 deg tooth sketched in XY (the base's layers) on the face x_face,
+    pointing sg (+1: +x), its tip clr_align + bp_rib_i off the face at bp_rib_z, its underside 45 deg and its top an
+    entry ramp of rise bp_rib_rise; joined to the base."""
+    v = s.v
+    pr = "(clr_align + bp_rib_i)"
+    zc, rise = "bp_rib_z", "bp_rib_rise"
+    z_lo, z_hi = f"{zc} - {pr} - 0.1", f"{zc} + {pr} / {rise} + 0.1"
+    xb, xt = f"({x_face}) - ({sg}) * 0.1", f"({x_face}) + ({sg}) * {pr}"
+    with s.sketch(f"Board bump {c} outline", "XY", offset=z_lo) as sk:
+        sk.polyline([(xb, f"({yc}) - {pr} - 0.1"), (xt, yc), (xb, f"({yc}) + {pr} + 0.1")])
+    s.extrude(f"Board bump {c}", f"Board bump {c} outline", f"({z_hi}) - ({z_lo})", body=f"bump_{c}")
+    # its profile along z: a V notch in a rectangle (x, z), the tooth kept inside the V (tip at the apex)
+    xa, xf = f"({x_face}) - ({sg}) * 0.2", f"({x_face}) + ({sg}) * ({pr} + 0.2)"
+    top, bot = f"{zc} + ({pr} + 0.2) / {rise} + 0.5", f"{zc} - {pr} - 0.7"
+    with s.sketch(f"Board bump {c} profile", SS._XZ, offset=f"-(({yc}) - {pr} - 0.2)") as sk:
+        sk.polyline([(xa, top), (xf, top), (xf, bot), (xa, bot), (xa, f"{zc} - {pr} - 0.2"), (xt, zc),
+                     (xa, f"{zc} + ({pr} + 0.2) / {rise}")])
+    s.extrude(f"Board bump {c} shape", f"Board bump {c} profile", f"2 * ({pr} + 0.2)", operation="cut", targets=[f"bump_{c}"],
+              direction="negative")
+    s.combine(f"Board bump {c} join", "base", [f"bump_{c}"], "join")
+    p = v(pr)
+    x, y, z = v(x_face), v(yc), v(zc)
+    xs = sorted((x - sg * 0.1, x + sg * p))
+    s.hold[f"Board bump {c}"] = (xs[0], y - p - 0.1, z - p, xs[1], y + p + 0.1, z + p / v(rise))
+    s.held.append(s.hold[f"Board bump {c}"])
+
+
+def _post(s: Script, name: str, x0, y0, z0, x1, y1, z1) -> None:
+    _box(s, name, x0, y0, z0, x1, y1, z1, "base")
+    v = s.v
+    s.hold[name] = (v(x0), v(y0), v(z0), v(x1), v(y1), v(z1))
+
+
+def _front_ledge(s: Script, c: str, x_face: str, x_tip: str, y0: str, y1: str) -> None:
+    """A front guide's ledge: from its column's face x_face (0.1 into it) out under the board to x_tip, its top at
+    bp_ledge_z and its underside 45 deg (the base prints floor down), along y0..y1."""
+    v = s.v
+    sg = 1 if v(x_tip) > v(x_face) else -1
+    xin = f"({x_face}) - ({sg}) * 0.1"
+    drop = f"abs(({x_tip}) - ({xin}))"
+    with s.sketch(f"Board ledge {c} section", SS._XZ, offset=f"-({y0})") as sk:
+        sk.polyline([(xin, f"bp_ledge_z - {drop}"), (x_tip, "bp_ledge_z"), (xin, "bp_ledge_z")])
+    s.extrude(f"Board ledge {c}", f"Board ledge {c} section", f"({y1}) - ({y0})", operation="join", targets=["base"], direction="negative")
+    xs = sorted((v(xin), v(x_tip)))
+    s.hold[f"Board ledge {c}"] = (xs[0], v(y0), v(f"bp_ledge_z - {drop}"), xs[1], v(y1), v("bp_ledge_z"))
+    s.held.append(s.hold[f"Board ledge {c}"])
+
+
+def _board_holding(s: Script) -> None:
+    """The base's four corner guides (spec 'Holding the board'). FL: a block clr_holes off the left wall in front of
+    the tongue's way down (the VEML7700's light passes right of it), its ledge out under the corner at 45 deg; FR: a
+    block outside the right edge, its ledge in under the corner. RL, RR: a block under the corner from the floor to the
+    ledge, as far out as the locking tabs' and catches' way down and the release slots allow, the side wall (from the
+    floor where the catch is not) clr_align off the edge, and the rear wall clr_align behind the rear edge (RR's under
+    the module's overhang, clr_align under it). Each side wall carries a crush bump; the side walls' and RL's rear
+    wall's top inner edges have bp_lead lead-ins. The hood's clamps: FL a fin from the front wall over the board's bare
+    left strip, RL a fin from the roof over the bare rear-left corner, its -y face 45 deg."""
+    v = s.v
+    f0, xl, xr = "wall - 0.3", "board_x0 - clr_align", "board_x1 + clr_align"
+    # FL
+    _post(s, "Board post FL side", "bp_front_x0", "bp_front_y0", f0, xl, "bp_fl_y1", "bp_top")
+    _front_ledge(s, "FL", xl, "board_x0 + bp_ledge", "bp_front_y0", "bp_fl_y1")
+    # FR
+    _post(s, "Board post FR side", xr, "bp_front_y0", f0, "bp_fr_x1", "bp_fr_y1", "bp_top")
+    _front_ledge(s, "FR", xr, "board_x1 - bp_ledge", "bp_front_y0", "bp_fr_y1")
+    # RL, RR
+    for c, sg in (("RL", 1), ("RR", -1)):
+        if sg == 1:
+            snap, arm, sen, edge = "bp_snap_o", "bp_arm_o", "sen_x0 - clr_align", xl
+            xa0, xa1, xw0, xw1, xs0, xs1 = snap, sen, arm, sen, arm, edge
+        else:
+            snap, arm, sen, edge = "case_w - bp_snap_o", "case_w - bp_arm_o", "sen_x1 + clr_align", xr
+            xa0, xa1, xw0, xw1, xs0, xs1 = sen, snap, sen, arm, edge, arm
+        _post(s, f"Board post {c}", xa0, "bp_rear_y0", f0, xa1, "bp_rear_y1", "bp_ledge_z")
+        _post(s, f"Board post {c} web", xw0, "bp_rear_y0", f0, xw1, "bp_side_y1", "bp_ledge_z")
+        _post(s, f"Board post {c} side", xs0, "bp_rear_y0", "bp_ledge_z", xs1, "bp_side_y1", "bp_top")
+        _post(s, f"Board post {c} rear", xa0, "board_y1 + clr_align", "bp_ledge_z", xa1, "bp_rear_y1",
+              "bp_top" if sg == 1 else "board_z1 - clr_align")
+    # the lead-ins on the side walls' top inner edges and on RL's rear wall
+    for c, x, y0, y1 in (("FL", xl, "bp_front_y0", "bp_fl_y1"), ("FR", xr, "bp_front_y0", "bp_fr_y1"),
+                         ("RL", xl, "bp_rear_y0", "bp_side_y1"), ("RR", xr, "bp_rear_y0", "bp_side_y1")):
+        s.chamfer(f"Board post {c} lead", [[v(x), v(f"({y0} + {y1}) / 2"), v("bp_top")]], "bp_lead", body="base")
+    s.chamfer("Board post RL rear lead", [[v("(bp_snap_o + sen_x0 - clr_align) / 2"), v("board_y1 + clr_align"), v("bp_top")]],
+              "bp_lead", body="base")
+    # the crush bumps
+    _bump(s, "FL", xl, 1, "bp_rib_y_fl")
+    _bump(s, "FR", xr, -1, "bp_rib_y_fr")
+    _bump(s, "RL", xl, 1, "bp_rib_y_r")
+    _bump(s, "RR", xr, -1, "bp_rib_y_r")
+    # the hood's clamps
+    roof = "H - wall + 0.3"
+    _box(s, "Board clamp FL", "board_x0", "wall - 0.3", "bc_z0", "bc_fl_x1", "bc_fl_y1", roof, "shell")
+    s.hold["Board clamp FL"] = (v("board_x0"), v("wall - 0.3"), v("bc_z0"), v("bc_fl_x1"), v("bc_fl_y1"), v(roof))
+    with s.sketch("Board clamp RL section", "YZ", offset="bc_rl_x0") as sk:
+        sk.polyline([("bc_rl_tip", "bc_z0"), ("bc_rl_y1", "bc_z0"), ("bc_rl_y1", roof), (f"bc_rl_tip - ({roof} - bc_z0)", roof)])
+    s.extrude("Board clamp RL", "Board clamp RL section", "bc_rl_x1 - bc_rl_x0", operation="join", targets=["shell"])
+    s.hold["Board clamp RL"] = (v("bc_rl_x0"), v(f"bc_rl_tip - ({roof} - bc_z0)"), v("bc_z0"), v("bc_rl_x1"), v("bc_rl_y1"), v(roof))
+
+
+def board_hold_boxes(s: Script) -> dict:
+    """{name: (x0, y0, z0, x1, y1, z1)} numbers: every piece of the board's hold (the guides' blocks, ledges and
+    bumps on the base, the clamps on the hood), as built."""
+    return dict(s.hold)
+
+
+def bump_zone(v, i: float) -> tuple[float, float]:
+    """(z0, z1): where a crush bump with bite i crushes the board's edge: from its 45 deg underside's i below its peak
+    to its entry ramp's i / bp_rib_rise above."""
+    return v("bp_rib_z") - i, v("bp_rib_z") + i / v("bp_rib_rise")
+
+
+def board_hold_specs(v) -> dict:
+    """The board's hold in its guides, PETG, by airq_mini_b's rib model (tongue_hold_specs: the crushed land at the
+    yield RIB_SIGMA, the aged share RIB_RELAX). Each bump is a 90 deg tooth whose bite tapers from i at its peak to 0
+    at its underside (45 deg) and up its entry ramp (rise r), so its crushed land is a pyramid's: N = sigma (i^2 / r
+    + i^2). The board's width +-bp_out_tol takes +-bp_out_tol / 2 at each of two opposite bumps: i from i_min to
+    i_max. The bumps press the board's edges against each other: the hold against a pull straight up is the
+    friction at all four, mu sum(N); `hold_n` fresh at the nominal bite and yield, `hold_min_n` aged at i_min and the
+    low yield. The press at its peak, the edge up the entry ramps with all of N on: sum(N) (ramp + mu), ramp = (sin a
+    + mu cos a) / (cos a - mu sin a), a = atan(r); `push_n` nominal, `push_max_n` at i_max and the high yield."""
+    import airq_mini_b as MB
+    import snapfit
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    i, tol, r = v("bp_rib_i"), v("bp_out_tol") / 2, v("bp_rib_rise")
+    lo, nom, hi = MB.RIB_SIGMA
+    land = lambda b: b * b / r + b * b                 # noqa: E731
+    a = math.atan(r)
+    ramp = (math.sin(a) + mu * math.cos(a)) / (math.cos(a) - mu * math.sin(a))
+    n = len(BOARD_POSTS)
+    return {"interference": i, "i_min": i - tol, "i_max": i + tol, "n_rib": nom * land(i), "ribs": n,
+            "ramp_deg": math.degrees(a), "sigma": MB.RIB_SIGMA, "relax": MB.RIB_RELAX,
+            "hold_n": mu * n * nom * land(i), "hold_min_n": mu * n * lo * land(i - tol) * MB.RIB_RELAX,
+            "push_n": n * nom * land(i) * (ramp + mu), "push_max_n": n * hi * land(i + tol) * (ramp + mu)}
+
+
 def build() -> Script:
     s = Script(DESIGN)
     params(s)
-    s.held = []
+    s.held, s.hold = [], {}
     HB.hood_and_lbase(s, "W", "D", "H", plate="fillet")
     _face(s)
     for side in SIDES:
         HB.lock_snap(s, side, "lock_at", "lock_z")
+    _board_holding(s)
     _band_holes(s)
     return s
 
@@ -440,6 +642,18 @@ def board_column(s: Script) -> list[dict]:
     import shape_study_check as C
     return [C.box("board_in", "board_x0", "board_y0", "board_z0", "board_x1", "board_y1", "case_h + 5")]
 
+
+
+def board_bites(s: Script) -> tuple[list[tuple[float, ...]], float]:
+    """Where the board (going in, or at rest) may meet the base by design (shape_study_check): its four crush bumps.
+    The run reports one box for the board and the base, so one region round all four bumps' teeth, and the bound for
+    them all: each tooth's part inside the board's outline at the nominal bite, the tooth's section past the edge is b^2
+    where its bite is b, so over its height i^3 / 3 (1 / r + 1), four times."""
+    v = s.v
+    boxes = [v_ for n, v_ in s.hold.items() if n.startswith("Board bump")]
+    hull = (*(min(b[k] for b in boxes) for k in range(3)), *(max(b[k + 3] for b in boxes) for k in range(3)))
+    i, r = v("bp_rib_i"), v("bp_rib_rise")
+    return [hull], len(boxes) * i ** 3 / 3 * (1 / r + 1)
 
 def extremes(s: Script) -> list[dict]:
     """The SEN66 at the ends of its depth tolerance, its port face the datum: the body 21.8 and 20.8 deep and the plug
