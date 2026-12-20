@@ -637,9 +637,10 @@ def placements(s: Script | None = None) -> list[dict]:
 
 
 REFS = ("ref_sen66", "ref_tongue", "ref_main")
-# each plug keep-out mates with a connector of one reference (it may meet that one)
+# each plug keep-out mates with a connector of one reference (it may meet that one). Not ko_plug_side: the side-angle
+# plug's envelope starts at J1's mouth and stays out of J1 (its face touches), so the check holds it to ref_main too
 PLUG_REFS = {"ko_plug_j2": "ref_main", "ko_plug_j4": "ref_main", "ko_usb_plug": "ref_main", "ko_plug_sen66": "ref_sen66",
-             "ko_plug_tongue": "ref_tongue", "ko_plug_side": "ref_main"}
+             "ko_plug_tongue": "ref_tongue"}
 
 
 def keepouts(s: Script) -> list[dict]:
@@ -676,22 +677,56 @@ def flex_probes(s: Script) -> list[dict]:
     return [C.box(f"flex_{side}", *HB.lock_flex_room(s, side, "lock_at", "lock_z")) for side in SIDES]
 
 
+def snap_rides(s: Script) -> tuple[list[tuple[float, ...]], float]:
+    """Where the locking catches ride over their pads on the hood's way on (shape_study_check; the joint test's
+    region and bound): per side (numbers) the catch's length over the pad, from the catch's inner face to the pad's
+    back, from the floor to the pad's top; and the most a raised hood may overlap the base there, per side the catch's
+    lock_d bite over its height and lead-in along snap_len."""
+    v = s.v
+    regions = []
+    for side in SIDES:
+        g = HB._lock(side, "lock_at", "lock_z")
+        o0, o1 = v(g["o_ti"]) - 0.01, v(f"({g['o_pf']}) + wall")
+        x0, x1 = (o0, o1) if side == "left" else (v("case_w") - o1, v("case_w") - o0)
+        regions.append((x0, v(g["y_c"]) - 0.01, v("wall - 0.3"), x1, v(g["y_f"]) + 0.01, v("lock_z + clr_snap + lock_h") + 0.01))
+    return regions, len(SIDES) * v("snap_len * lock_d * (lock_h + lock_d + clr_snap)")
+
+
+def board_bites(s: Script) -> tuple[list[tuple[float, ...]], float]:
+    """Where the board (going in, or at rest) may meet the base (shape_study_check): the grip's bump in the nominal
+    board, centred in the grip's slot_gap. It reaches detent_h plus the board's play to the wall into its bare face
+    (the joint's test puts the board against the wall: detent_h), over the grip's width, so a 45 deg ridge of at most
+    that bite squared times grip_w. (x0, y0, z0, x1, y1, z1) numbers per bite, and the bound per bite."""
+    v = s.v
+    c = HB._grip("board_x0", "board_z0")
+    bite = v(c["bump_h"]) - v("clr_align")
+    zb = v(c["z_bump"])
+    return [(v("board_x0"), v("grip_y0"), zb - bite, v("board_x0") + bite, v("grip_y1"), zb + bite)], bite * bite * v("grip_w")
+
+
+OPENINGS_IN = ("shell", "base")       # the openings are in the hood and in the base (the rear band, USB-C, the back's slabs)
+
+
 def opening_probes(s: Script) -> list[tuple[dict, str, str | None, str]]:
     """(probe, kind, expected open area expression or None, depth expression) per opening: a box over the opening
     through `depth` of the wall (op_intake_<i>, op_outlet_<i>, op_usb, op_veml). Open area = (volume - overlap with
-    the shell) / depth. The hole fields' expected area is the hole count's (the tests); the USB-C and light windows'
-    is their section."""
+    the hood and the base, OPENINGS_IN) / depth. The hole fields' expected area is the hole count's (the tests); the
+    USB-C and light windows' is their section. The front's probe spans only the wall's inner blind_skin, which the
+    blind holes keep: it counts the open holes (in_holes)."""
     import shape_study_check as C
     out = []
     for kind, face, (u0, u1, z0, z1) in fields(s):
         i = sum(1 for _, k, _, _ in out if k == kind) + 1
-        x0, y0, x1, y1 = {"front": (u0, 0, u1, "wall"), "rear": (u0, "case_d - wall", u1, "case_d"),
+        x0, y0, x1, y1 = {"front": (u0, "wall - blind_skin", u1, "wall"), "rear": (u0, "case_d - wall", u1, "case_d"),
                           "left": (0, u0, "wall", u1), "right": ("case_w - wall", u0, "case_w", u1)}[face]
-        out.append((C.box(f"op_{kind}_{i}", x0, y0, z0, x1, y1, z1), kind, None, "wall"))
-    w, h = "(usb_h + 2 * clr_remove)", "(usb_w + 2 * clr_remove)"          # turned with the board
-    # the USB probe through the straight part of the wall (the chamfer's depth left out)
-    out.append((C.box("op_usb", f"usb_x - {w} / 2 - 0.5", "case_d - wall", f"usb_z - {h} / 2 - 0.5", f"usb_x + {w} / 2 + 0.5",
-                      "case_d - usb_chamfer - 0.05", f"usb_z + {h} / 2 + 0.5"), "usb", f"{w} * {h}", "wall - usb_chamfer - 0.05"))
+        depth = "blind_skin" if face == "front" else "wall"
+        out.append((C.box(f"op_{kind}_{i}", x0, y0, z0, x1, y1, z1), kind, None, depth))
+    # J1's opening lies inside the plug well, which opens through the back face (spec 'USB-C and cable'): the opening
+    # at the back is the well's mouth, its section and its roof's (a trapezoid well_rise high, 45 deg sides). The probe:
+    # 0.5 round it except below (the cable channel's mouth starts there), through the wall's depth as before
+    out.append((C.box("op_usb", "well_x0 - 0.5", "case_d - wall", "well_z0", "well_x1 + 0.5", "case_d - usb_chamfer - 0.05",
+                      "well_z1 + well_rise + 0.5"), "usb",
+                "(well_x1 - well_x0) * (well_z1 - well_z0) + (well_x1 - well_x0 - well_rise) * well_rise", "wall - usb_chamfer - 0.05"))
     out.append((C.box("op_veml", "veml_x - veml_d / 2 - 0.5", 0, "veml_z - veml_d / 2 - 0.5", "veml_x + veml_d / 2 + 0.5", "wall",
                       "veml_z + veml_d / 2 + 0.5"), "veml", "3.141592653589793 * veml_d * veml_d / 4", "wall"))
     return out
@@ -702,7 +737,11 @@ def low_probes(s: Script) -> list:
     skirt's foot to open_min, on the walls' flats (r_plan in from the corners). Over the button's U slot (SW1's axis
     is under 10) the front's slab is the wall under the slot and a layer through the shroud's plate (behind the wall)
     from there up over its rod hole: open in it only that hole's ring round the rod (its expected area, the check's
-    gate)."""
+    gate). The back's slabs start over the back wall's foot bevel (2 reveal). They are split at the cable's channel:
+    between them a layer through the lips' depth over the channel's width, open in it only the mouth the lips leave
+    (the cable's route, the notch through the foot under it; its expected area cable_mouth over the slab's height).
+    The back's U seam (groove_play between the hood's frame and the back wall, through the tongue and groove) has a
+    slab of its own each side, `low_rear_seam_<l|r>`, so the check names it."""
     import shape_study_check as C
     z0, z1 = "reveal + bed_chamfer", "open_min"
     fx0, fx1 = "sw_x - flex_len", "sw_x + rod_d / 2 + 0.5 + flex_slot"
@@ -710,10 +749,18 @@ def low_probes(s: Script) -> list:
     sz0 = "sw_z - flex_w / 2 - flex_slot"
     under = C.box("low_front_under", fx0, 0, z0, fx1, "wall", sz0)
     seal = C.box("low_front_seal", fx0, "shroud_y0 + 0.05", f"{sz0} - shroud_m", fx1, "shroud_y0 + shroud_t - 0.05", "sw_z + shroud_hole_d / 2 + 0.1")
+    # the back: over the back wall's foot (a 45 deg reveal up to 2 reveal, hood_base._back_wall); each side's seam (the
+    # frame's edge, groove_play, the panel's edge) in a slab of its own, 0.5 into the panel
+    r0, (px0, px1, _, _) = "2 * reveal", HB.panel_exprs()
+    cable = C.box("low_rear_cable", "cab_x0", "case_d - cable_lip_t + 0.05", r0, "cab_x1", "case_d - 0.05", z1)
     return [C.box("low_front_l", "r_plan", 0, z0, fx0, "wall", z1),
             under, (seal, ring, "shroud_t - 0.1"),
             C.box("low_front_r", fx1, 0, z0, "case_w - r_plan", "wall", z1),
-            C.box("low_rear", "r_plan", "case_d - wall", z0, "case_w - r_plan", "case_d", z1),
+            C.box("low_rear_seam_l", "r_plan", "case_d - wall", r0, f"{px0} + 0.5", "case_d", z1),
+            C.box("low_rear_l", f"{px0} + 0.5", "case_d - wall", r0, "cab_x0", "case_d", z1),
+            (cable, f"cable_mouth * ({z1} - {r0})", "cable_lip_t - 0.1"),
+            C.box("low_rear_r", "cab_x1", "case_d - wall", r0, f"{px1} - 0.5", "case_d", z1),
+            C.box("low_rear_seam_r", f"{px1} - 0.5", "case_d - wall", r0, "case_w - r_plan", "case_d", z1),
             C.box("low_left", 0, "r_plan", z0, "wall", "case_d - r_plan", z1),
             C.box("low_right", "case_w - wall", "r_plan", z0, "case_w", "case_d - r_plan", z1)]
 
