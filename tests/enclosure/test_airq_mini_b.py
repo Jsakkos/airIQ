@@ -166,15 +166,40 @@ def _holes():
     return out
 
 
+def _blind(c) -> bool:
+    """A band hole's cylinder ends in the wall (it leaves the inner skin): front or left, from outside."""
+    return V(c["base"][1]) + V(c["height"]) < V("wall") - 1e-6 if c["axis"] == "Y" and V(c["base"][1]) < 0 else False
+
+
+def _open_holes():
+    return {k: [h for h in hs if not _blind(h[2])] for k, hs in _holes().items()}
+
+
+def _facing(face="front"):
+    """What faces the front wall within clr_holes, independently of the model's own list: every rigid part (the
+    tongue included) and every box joined to the hood, standing between the wall's inner face and clr_holes behind
+    it."""
+    lim = V("wall + clr_holes") - 1e-9
+    boxes = [SL.part_boxes(LAY)[n] for n in ("board", "board_parts", "antenna", "sen66", "tongue")]
+    boxes += [_box(n) for n, c in CMDS.items() if c.get("operation") == "join" and c.get("targets") == ["shell"] and "corner" in c]
+    return [b for b in boxes if b[1] < lim and b[4] > V("wall")]
+
+
+def _meets(b, x, z):
+    return math.hypot(max(b[0] - x, 0.0, x - b[3]), max(b[2] - z, 0.0, z - b[5])) < V("hole_d") / 2
+
+
 def test_openings_meet_their_areas():
-    """The spec's minimums (intake >= 154.5, outlet >= 296 mm2), counted on the holes the generator cuts: Task 1's
-    bands, hole for hole (intake on the front and right walls, outlet on the left wall and the base's back wall)."""
-    holes = _holes()
-    cut = {k: sum(len(v) for (kk, _), v in holes.items() if kk == k) for k in ("intake", "outlet")}
+    """The spec's minimums (intake >= 155, outlet >= 296 mm2), counted on the open holes the generator cuts (Task 4
+    fix 1: the blind ones do not count): Task 1's bands, hole for hole (intake on the front and right walls, outlet on
+    the left wall and the base's back wall)."""
+    holes, opened = _holes(), _open_holes()
+    cut = {k: sum(len(v) for (kk, _), v in opened.items() if kk == k) for k in ("intake", "outlet")}
     assert cut["intake"] == V("in_holes") and cut["outlet"] == V("out_holes")
-    assert SS.field_area(int(V("in_holes")), V("hole_d")) >= 154.5
+    assert SS.field_area(int(V("in_holes")), V("hole_d")) >= 155.0
     assert SS.field_area(int(V("out_holes")), V("hole_d")) >= 296.0
-    assert SS.field_area(int(V("in_holes")), V("hole_d")) == pytest.approx(L1.open_area_b1(LAY, "intake"))
+    blind = sum(len(hs) - len(opened[k]) for k, hs in holes.items())
+    assert blind == sum(len(hs) for _, hs in L1.band_centres(LAY)["intake"]) - V("in_holes")
     assert SS.field_area(int(V("out_holes")), V("hole_d")) == pytest.approx(L1.open_area_b1(LAY, "outlet"))
     for kind, pieces in L1.band_centres(LAY).items():
         for face, hs in pieces:
@@ -213,6 +238,9 @@ def test_every_band_hole_opens_through():
             a, h = V(c["base"][0 if face in ("left", "right") else 1]), V(c["height"])
             if face == "front":
                 inner = w
+                if _blind(c):                                                # Task 4 fix 1: the skin stays
+                    assert a < 0 and w - (a + h) == pytest.approx(V("blind_skin")) and V("blind_skin") >= 0.6
+                    continue
                 assert a < 0 and a + h >= inner + 0.05, (face, u, z)
             elif face == "left":
                 inner = max(w, xf0 - (ft - u - r))
@@ -225,6 +253,30 @@ def test_every_band_hole_opens_through():
                 assert a + h > V("case_d") and a <= V("case_d") - inner - 0.05, (face, u, z, inner)
             n_deep += inner > w + 1e-9
     assert n_deep > 0                                                    # the slope zone and the rib do take some
+
+
+def test_rear_holes_pass_the_tongue_rib_profile():
+    """Review (Task 4 fix 1): the back wall's edge tongue's real profile (`hood_base.tongue_profile`: s outward from
+    the panel's side edge, d in from the back face): at every point of each rear hole's circle, the material's depth
+    there (the profile's, else wall) is less than the hole's cut."""
+    prof = HB.tongue_profile(V)
+    px0, px1 = V("r_plan + frame_lip"), V("case_w - r_plan - frame_lip")
+    r = V("hole_d / 2")
+
+    def depth(s):
+        """The material's depth behind the back face at s: the profile's d where its polygon spans s."""
+        best = V("wall")
+        for (s0, d0), (s1, d1) in zip(prof, prof[1:] + prof[:1]):
+            if min(s0, s1) - 1e-9 <= s <= max(s0, s1) + 1e-9:
+                d = d0 if abs(s1 - s0) < 1e-12 else d0 + (d1 - d0) * (s - s0) / (s1 - s0)
+                best = max(best, d0 if abs(s1 - s0) < 1e-12 else d, d1 if abs(s1 - s0) < 1e-12 else d)
+        return best
+    for u, z, c in _holes()[("outlet", "rear")]:
+        cut = V("case_d") - V(c["base"][1])                                  # from the cut's start to the back face
+        for k in range(41):
+            x = u - r + 2 * r * k / 40
+            s = max(px0 - x, x - px1)                                        # outward from the nearer side edge
+            assert cut >= depth(s) + 0.05, (u, z, x, s, depth(s), cut)
 
 
 def test_print_parts_cover_every_body():
@@ -295,6 +347,12 @@ def test_lock_snaps_low_and_clear_of_the_sen66():
                 assert rib[4] + V("clr_remove") <= left[1] + 1e-9 or left[4] + V("clr_remove") <= rib[1] + 1e-9, n
     g = HB._lock("left", "lock_at", "lock_z")
     assert V(g["o_ti"]) <= V("sen_x0 - clr_align") + 1e-9                    # the tab beside the module
+    # review (Task 4 fix 1): as the hood comes down the catch passes the module's port face and its port-side ribs
+    # (the module may sit against them): its inner face stays clr_align off the ribs' inner face the whole way
+    catch_x1 = V(f"{g['o_ti']} + {g['hc']}")
+    assert catch_x1 + V("clr_align") <= V("crib_px1") + 1e-9
+    yc0, yc1 = V(g["y_c"]), V(g["y_f"])
+    assert V("sen_y0") < yc0 < yc1 < V("sen_y1")                              # it does pass the module's face
     assert V(g["z"]) <= V("sen_z0 - clr_align") + 1e-9                       # the catch (further in) under it
 
 
@@ -405,50 +463,85 @@ def test_board_stands_in_two_slots():
     assert not [n for n in CMDS if n.startswith(("Board top rib", "Board top prong"))]
 
 
+def _courtyards_world():
+    """Every main-board part's courtyard as world (y0, y1, z_low): y = board_y1 - Y, its lowest point z = board_z1 - X1."""
+    by1, bz1 = V("board_y1"), V("board_z1")
+    return {ref: (by1 - y1, by1 - y0, bz1 - x1) for ref, ((x0, y0), (x1, y1)) in HB.board_courtyards().items()}
+
+
 def test_board_detent_grips():
-    """Spec 'Holding the parts' and controller ruling (Task 4): the back-wall channel takes the board's rear edge above
-    the plug well (from its top, clr_remove up, to the board's top end), its bare-face lip sprung with the detent:
-    the bump stands detent_h (>= 0.2) into the channel past the board's bare face, over the board's rear edge strip
-    clear of the mounting holes, the lip's strain 1.5 slot_t detent_h / detent_arm^2 <= 0.02. Below the well a guide
-    (lip and stop, no detent) runs from the board's seat. No parts-face wall: J1 and the ESP32 module sweep the parts
-    face behind the rear edge as the board goes in from above (the channel stays x <= board_x1 - clr_align)."""
+    """Review (Task 4 fix 1, controller ruling): with the hood off, the base alone holds the board. The grip at its
+    lower end: a sprung lip on the bare face with the detent bump, and facing it across slot_gap a wall on the parts
+    face standing at the bump's y and z (the reaction), so with the board in the bump bends the lip detent_h and
+    `detent_specs`' forces apply (strain <= 0.02 with a thick board; the hold well over the board's weight)."""
     import snapfit
-    assert V("slot_gap") == pytest.approx(V("board_t") + 2 * V("clr_align"))
-    assert V("ch_z0") == pytest.approx(V("well_z1 + clr_remove")) and V("ch_z1") == pytest.approx(V("board_z1"))
-    c = HB._channel("board_x0", "board_y1", "ch_z0", "ch_z1", False)
-    assert V(c["x_lip1"]) == pytest.approx(V("board_x0 - clr_align"))         # the lip clr_align off the bare face
-    assert V(c["y_stop"]) == pytest.approx(V("board_y1 + clr_align"))         # the stop clr_align behind the edge
-    assert V(c["x_stop1"]) <= V("board_x1 - clr_align") + 1e-9
-    for n in ("Board channel channel", "Board channel lip", "Board channel detent", "Board guide channel", "Board guide lip"):
+    c = HB._grip("board_x0", "board_z0")
+    for n in ("Board grip pedestal", "Board grip wall", "Board grip lip", "Board grip detent"):
         assert CMDS[n]["operation"] == "join" and CMDS[n]["targets"] == ["base"], n
-    assert "Board guide detent" not in CMDS and "Board channel pedestal" not in CMDS
-    lip = CMDS["Board channel lip"]
-    assert V(lip["distance"]) == pytest.approx(V("ch_z1 - ch_z0"))
-    det = _sketch_pts("Board channel detent outline")
+    lip, det = _sketch_pts("Board grip lip outline"), _sketch_pts("Board grip detent outline")
+    wall = _box("Board grip wall")
+    # the bump: its apex, its y span (the detent's extrusion from grip_y0 by grip_w) and its z span
     xmax = max(x for x, _ in det)
-    # no parts-face wall: the board's x stop is the floor slots' toe and the hood locator's slot, clr_align off its
-    # parts face; with the board against it the bump still bites detent_h into its bare face
-    assert xmax - V("board_x0 + clr_align") == pytest.approx(V("detent_h")) and V("detent_h") >= 0.2
-    assert V("slot_tx0") == pytest.approx(V("board_x1 + clr_align"))
     zb = [z for x, z in det if abs(x - xmax) < 1e-9][0]
     hb = V("detent_h + slot_gap - board_t")
-    assert V("ch_z0") < zb - hb and zb + hb <= V("ch_z1") + 1e-9
-    strain = 1.5 * V("slot_t") * V("detent_h") / V("detent_arm") ** 2
-    assert strain <= snapfit.STRAIN_MAX and HB.detent_specs(V)["strain_max"] <= snapfit.STRAIN_MAX
-    # over the rear edge strip of the board, clear of its mounting holes
-    y0, y1 = V(c["y_lip0"]), V(c["y_lip1"])
-    assert V("board_y0") < y0 < y1 < V("board_y1")
+    by0, by1 = V("grip_y0"), V("grip_y0 + grip_w")
+    assert V(CMDS["Board grip detent"]["distance"]) == pytest.approx(by1 - by0)
+    assert max(x for x, _ in lip) == pytest.approx(V("board_x0 - clr_align"))          # the lip on the bare face
+    # the reaction: the wall's face on the parts face side, clr_align off it, over the bump's whole y and z
+    assert wall[0] == pytest.approx(V("board_x0 + board_t + clr_align"))
+    assert wall[1] <= by0 + 1e-9 and by1 <= wall[4] + 1e-9
+    assert wall[2] <= V("wall") and wall[5] >= zb + hb - 1e-9 and wall[2] <= zb - hb
+    # with the board against the wall the bump bites detent_h into its bare face: the lip bends that much
+    assert xmax - (wall[0] - V("board_t")) == pytest.approx(V("detent_h")) and V("detent_h") >= 0.2
+    # the lip rooted at the board's seat, the bump detent_arm up, inside the board's length
+    assert V(c["z_bump"]) == pytest.approx(zb) and zb - V("board_z0") == pytest.approx(V("detent_arm"))
+    assert _box("Board grip pedestal")[5] == pytest.approx(V("board_z0"))
+    # the wall is rigid next to the lip: (t_wall / t_lip)^3 (L_lip / L_wall)^3 >= 10
+    stiff = (V("grip_wall_t") / V("slot_t")) ** 3 * (V("detent_arm") / (wall[5] - V("board_z0"))) ** 3
+    assert stiff >= 10.0
+    sp = HB.detent_specs(V, "grip_w")
+    assert sp["strain_max"] <= snapfit.STRAIN_MAX
+    board_n = 0.15                                                           # the main board with its parts, about 15 g
+    assert sp["hold_min_n"] >= 3 * board_n
+    # the bump bears on the bare face clear of the mounting holes
     m = B.MAIN["mounting_holes"]
     for hx, hy in m["centers"]:
         hz, hyy = V("board_z1") - hx, V("board_y1") - hy
-        far_z = abs(zb - hz) >= m["clear_diameter"] / 2 + hb
-        far_y = hyy + m["clear_diameter"] / 2 <= y0 or y1 <= hyy - m["clear_diameter"] / 2
-        assert far_z or far_y, (hx, hy)
-    # the guide below: from the board's seat up to the channel's root, its lip the sprung lip's column
-    g = CMDS["Board guide lip"]
-    assert V(g["distance"]) == pytest.approx(V("ch_z0 - board_z0"))
-    flat = lambda n: [c for p in _sketch_pts(n) for c in p]                 # noqa: E731
-    assert flat("Board guide lip outline") == pytest.approx(flat("Board channel lip outline"))
+        assert abs(zb - hz) >= m["clear_diameter"] / 2 + hb or not (hyy - 2.2 < by1 and by0 < hyy + 2.2), (hx, hy)
+
+
+def test_board_grip_wall_is_not_swept():
+    """The grip's wall stands on the parts face: no part whose courtyard (layout.yaml, `hood_base.board_courtyards`)
+    lies within clr_align of the wall's y span reaches down to the wall's top as the board comes in from above (each
+    stops above it); and the strip is the only one at the lower end: the module's courtyard on one side, R11's on the
+    other, clr_align off each."""
+    wall = _box("Board grip wall")
+    ca = V("clr_align")
+    seen = []
+    for ref, (y0, y1, z_low) in _courtyards_world().items():
+        if y1 > wall[1] - ca + 1e-9 and y0 < wall[4] + ca - 1e-9:
+            assert z_low > wall[5], (ref, y0, y1, z_low, wall)
+            seen.append(ref)
+    cy = _courtyards_world()
+    assert wall[4] == pytest.approx(cy["U3"][0] - ca) and wall[1] == pytest.approx(cy["R11"][1] + ca)
+    assert cy["U3"][2] < wall[5] and cy["R11"][2] < wall[5]                   # both reach lower than the wall's top
+
+
+def test_board_guide_on_the_back_wall():
+    """The back-wall guide (Task 4 fix 1: no detent there, no parts-face wall can stand there): the bare-face lip clr_align
+    off the board, tied to its stop over its height by the web (no slit: not a spring), from the board's seat to its
+    top end, the stop clr_align behind the rear edge and under the board's thickness."""
+    c = HB._channel("board_x0", "board_y1", "board_z0", "ch_z1", False)
+    assert V(c["x_lip1"]) == pytest.approx(V("board_x0 - clr_align"))
+    assert V(c["y_stop"]) == pytest.approx(V("board_y1 + clr_align"))
+    assert V(c["x_stop1"]) <= V("board_x1 - clr_align") + 1e-9
+    for n in ("Board guide channel", "Board guide lip", "Board guide web", "Board guide pedestal"):
+        assert CMDS[n]["operation"] == "join" and CMDS[n]["targets"] == ["base"], n
+    assert not [n for n in CMDS if n.startswith("Board channel") or n == "Board guide detent"]
+    web = _box("Board guide web")
+    assert web[1] <= V(c["y_lip1"]) + 1e-9 and web[4] >= V(c["y_stop"]) and web[5] == pytest.approx(V("ch_z1"))
+    assert V(CMDS["Board guide lip"]["distance"]) == pytest.approx(V("ch_z1 - board_z0"))
+    assert V("ch_z1") == pytest.approx(V("board_z1"))
 
 
 def test_board_keeps_off_the_antenna_sweep():
@@ -470,18 +563,27 @@ def test_board_keeps_off_the_antenna_sweep():
         c = CMDS[n]
         if c.get("operation") == "join" and c.get("targets") == ["base"] and "corner" in c and SL.overlaps(_box(n), sweep):
             assert i < i_col, n
-    for n in ("Board guide channel outline", "Board channel channel outline", "Board guide lip outline",
-              "Board channel lip outline", "Board channel detent outline"):
+    for n in ("Board guide channel outline", "Board guide lip outline"):
         assert max(p[0] for p in _sketch_pts(n)) <= V("board_x1 - clr_align") + 1e-9, n
 
 
 def test_front_rib_locates_the_top_corner():
-    """Spec 'Holding the parts': the hood only locates the board's top front corner, with a rib grown from the front
-    wall (it prints face down): a slot slot_gap wide over the board's thickness, its front end clr_align in front of
-    the board's front edge and its roof clr_align over the board's top end; prongs down both faces."""
+    """Spec 'Holding the parts': the hood only locates the board's top front corner: a slot slot_gap wide over the
+    board's thickness, its front end clr_align in front of the board's front edge and its roof clr_align over the
+    board's top end; prongs down both faces. Task 4 fix 1: its face stands clr_holes behind the front wall across the
+    intake band (the holes there stay open), a bridge (<= 10) between a foot under the band and a head over it, both
+    grown from the front wall and clear of the band's holes."""
     rib, slot = _box("Board front locator"), _box("Board front locator slot")
+    foot, head = _box("Board front locator foot"), _box("Board front locator head")
     assert CMDS["Board front locator"]["targets"] == ["shell"] and CMDS["Board front locator slot"]["targets"] == ["shell"]
-    assert rib[1] <= V("wall")                                              # grown from the front wall
+    assert rib[1] == pytest.approx(V("wall + clr_holes"))
+    assert foot[1] <= V("wall") and head[1] <= V("wall") and foot[4] > rib[1] and head[4] > rib[1]
+    assert foot[0] == rib[0] and foot[3] == rib[3] and head[0] == rib[0] and head[3] == rib[3]
+    assert foot[5] >= rib[2] and head[2] <= rib[5]
+    r = V("hole_d") / 2
+    for x, z, _ in _holes()[("intake", "front")]:
+        assert not _meets(foot, x, z) and not _meets(head, x, z), (x, z)
+    assert V(M.PRINT_BRIDGES["Board front locator"]) == pytest.approx(head[2] - foot[5]) and head[2] - foot[5] <= 10.0
     assert slot[3] - slot[0] == pytest.approx(V("slot_gap"))
     assert slot[0] == pytest.approx(V("board_x0 - clr_align"))
     assert slot[1] == pytest.approx(V("board_y0 - clr_align"))              # the front edge's stop
@@ -490,28 +592,53 @@ def test_front_rib_locates_the_top_corner():
     assert rib[4] <= SL.keepouts(LAY)["plug_j2"][1] - V("clr_align") + 1e-9     # off J2's plug room (the bay)
 
 
-CLEARANCE_PARTS = ("board", "board_parts", "antenna", "sen66")    # the base's rigid parts (the tongue rides with the hood)
+CLEARANCE_PARTS = ("board", "board_parts", "antenna", "sen66", "tongue")    # the rigid parts, the tongue included
 
 
 def test_clearance_beside_holes():
-    """Spec 'Holding the parts': wherever a board edge, a part or the antenna faces a wall with a band piece, the gap is
-    at least clr_holes (clr_remove + 0.5 for the holes' printed roughness). The tongue is the hood's (it rides with it,
-    clr_remove behind the front wall by its kept clip) and is left out here: see the Task 4 report."""
+    """Spec 'Holding the parts' (Task 4 fix 1: the tongue included): wherever a board edge, a part, the antenna or the
+    tongue faces an open band hole, the gap to the wall's inner face is at least clr_holes (clr_remove + 0.5 for the
+    holes' printed roughness). So does everything the hood grows behind the front wall."""
     parts = SL.part_boxes(LAY)
     inner = {"front": V("wall"), "rear": V("case_d - wall"), "left": V("wall"), "right": V("case_w - wall")}
+    hood = [_box(n) for n, c in CMDS.items() if c.get("operation") == "join" and c.get("targets") == ["shell"] and "corner" in c]
     n = 0
-    for kind, pieces in L1.bands(LAY).items():
-        for face, (u0, u1, z0, z1) in pieces:
-            for name in CLEARANCE_PARTS:
-                b = parts[name]
-                bu = (b[0], b[3]) if face in ("front", "rear") else (b[1], b[4])
-                if bu[1] <= u0 or u1 <= bu[0] or b[5] <= z0 or z1 <= b[2]:
-                    continue                                                 # does not face the piece
+    for (kind, face), hs in _open_holes().items():
+        for u, z, _ in hs:
+            boxes = [(name, parts[name]) for name in CLEARANCE_PARTS] + ([("hood", b) for b in hood] if face == "front" else [])
+            for name, b in boxes:
+                lo, hi = (b[0], b[3]) if face in ("front", "rear") else (b[1], b[4])
+                pb = (lo, 0, b[2], hi, 0, b[5])
+                if not _meets(pb, u, z):
+                    continue                                                 # does not face the hole
                 gap = {"front": b[1] - inner["front"], "rear": inner["rear"] - b[4],
                        "left": b[0] - inner["left"], "right": inner["right"] - b[3]}[face]
-                assert gap >= V("clr_holes") - 1e-9, (kind, face, name, gap)
+                if name == "hood":
+                    if b[4] <= inner["front"] + 1e-9:
+                        continue                                             # a box in the wall's own thickness
+                    gap = max(gap, 0.0)                                      # grown from the wall: it stands at 0
+                assert gap >= V("clr_holes") - 1e-9, (kind, face, name, u, z, gap)
                 n += 1
     assert n > 0
+
+
+def test_blind_holes_where_parts_face_the_band():
+    """Controller ruling (Task 4 fix 1): the front holes a part or a hood feature faces within clr_holes of the wall's
+    inner face (the tongue at 0.2, its clip fin and top fin grown from the wall) are cut blind from the outside, a
+    blind_skin (>= 0.6) skin on the inner face; every other hole opens; the open ones still meet 155 mm2. Each skin
+    is a hole_d bridge in the hood's face-down print (PRINT_BRIDGES)."""
+    facing = _facing()
+    blind = []
+    for x, z, c in _holes()[("intake", "front")]:
+        faced = any(_meets(b, x, z) for b in facing)
+        assert _blind(c) == faced, (x, z)
+        if faced:
+            blind.append(c["name"])
+            assert M.PRINT_BRIDGES[c["name"]] == "hole_d"
+    assert blind and V("blind_skin") >= 0.6
+    assert SS.field_area(int(V("in_holes")), V("hole_d")) >= 155.0
+    tongue = SL.part_boxes(LAY)["tongue"]
+    assert tongue[1] - V("wall") < V("clr_holes")                           # why the tongue's holes are blind
 
 
 def test_sen66_cradle_takes_the_deep_module():
@@ -604,31 +731,6 @@ def test_tongue_goes_in_tilted():
     assert lead["distance"] == "tg_mouth" and lead["edges"][0][0] == pytest.approx(V("tongue_x0 + tg_ledge"))
 
 
-TONGUE_SHADE_MAX = 3           # Task 4 (was 5 % of the intake's holes): Task 1's front band puts 3 of 56 behind the
-                               # tongue's clip fin and top fin (5.4 %); reported
-LOCATOR_SHADE_MAX = 6          # Task 4: the board's front locator reaches the wall across the band's rows (reported)
-SHADE_DEPTH = 2.0              # what stands within this of the front wall's inner face shades the holes in front of it
-
-
-def _shaded(names):
-    """The front intake holes whose circle meets the x-z projection of one of the named boxes standing within
-    SHADE_DEPTH behind the wall."""
-    r = V("hole_d") / 2
-    near = [_box(n) for n in names if _box(n)[1] < V("wall") + SHADE_DEPTH]
-    return [(x, z) for x, z, _ in _holes()[("intake", "front")]
-            if any(math.hypot(max(b[0] - x, 0.0, x - b[3]), max(b[2] - z, 0.0, z - b[5])) < r for b in near)]
-
-
-def test_tongue_holding_shades_little_of_the_intake():
-    """The intake's holes whose circle meets the projection of a feature standing within SHADE_DEPTH behind the
-    wall (the tongue's holding and the board's front locator, which reach the wall to print): at most
-    TONGUE_SHADE_MAX and LOCATOR_SHADE_MAX, and the intake's holes left open still meet the spec's 154.5 mm2."""
-    tongue, locator = _shaded(M.TONGUE_HOLD), _shaded(("Board front locator",))
-    assert len(tongue) <= TONGUE_SHADE_MAX and len(locator) <= LOCATOR_SHADE_MAX
-    left = int(V("in_holes")) - len(set(tongue) | set(locator))
-    assert SS.field_area(left, V("hole_d")) >= 154.5
-
-
 def _chamfers():
     return {c["params"]["name"]: c["params"] for c in S.commands if c["command"] == "solid.chamfer"}
 
@@ -705,6 +807,30 @@ def test_joint_uses_b_values():
               "detent_slit"):
         assert j.v(n) == pytest.approx(V(n)), n
     assert (j.v("case_w"), j.v("case_d"), j.v("case_h")) == pytest.approx((V("case_w"), V("case_d"), V("case_h")), abs=1e-4)
+    for n in ("grip_y0", "grip_y1", "grip_w", "grip_wall_t", "board_x0", "board_y1", "board_z0", "blind_skin"):
+        assert j.v(n) == pytest.approx(V(n)), n
+    # Task 4 fix 1: the joint builds B's grip and guide with the same helpers: the same features, the same kinds, the
+    # same geometry (the grip on its own coupon body; the guide cut at the piece's height)
+    jc = {c["params"]["name"]: c for c in j.commands if isinstance(c.get("params"), dict) and "name" in c["params"]}
+    bc = {c["params"]["name"]: c for c in S.commands if isinstance(c.get("params"), dict) and "name" in c["params"]}
+    mine = [n for n in bc if n.startswith(("Board grip", "Board guide")) and bc[n]["command"] != "parameters.add"]
+    assert mine and all(n in jc for n in mine)
+    assert not [n for n in jc if n.startswith(("Joint board", "Board channel"))]
+    for n in mine:
+        a, b = bc[n], jc[n]
+        assert a["command"] == b["command"], n
+        if a["command"] == "solid.box":
+            pa = [V(e) for e in a["params"]["corner"]] + [V(a["params"][k]) for k in ("length", "width")]
+            pb = [j.v(e) for e in b["params"]["corner"]] + [j.v(b["params"][k]) for k in ("length", "width")]
+            assert pa == pytest.approx(pb), n
+            if n.startswith("Board grip"):
+                assert V(a["params"]["height"]) == pytest.approx(j.v(b["params"]["height"])), n
+        if a["command"] == "sketch.create":
+            pa = [c for q in _sketch_pts(n) for c in q]
+            i = next(i for i, c in enumerate(j.commands) if c["command"] == "sketch.create" and c["params"]["name"] == n)
+            k = next(k for k in range(i, len(j.commands)) if j.commands[k]["command"] == "sketch.finish")
+            pb = [j.v(c) for cc in j.commands[i:k] if cc["command"] == "sketch.line" for q in cc["params"]["points"] for c in q]
+            assert pa == pytest.approx(pb), n
 
 
 def test_slack_bay_holds_the_spare_cable_out_of_the_air_and_the_light():

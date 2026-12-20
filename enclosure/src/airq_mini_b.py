@@ -18,13 +18,16 @@ thickness; a locking snap low on each side wall (`hood_base.lock_snap`, its catc
 the outlet band), released through the base's floor.
 
 Holding: the base holds the board alone. It stands in the floor slots (lip, toe, stop, seat at each edge, as
-before) and its rear edge in a back-wall channel above the plug well (`hood_base.board_channel`, the bare-face lip
-sprung with the detent bump), the lip a guide column from the board's seat (a guide below the well, no detent). The
-channel has no parts-face wall: J1 and the ESP32 module stand on the parts face up to the rear edge and come down
-through it as the board goes in from above, so everything of the channel stays x <= board_x1 - clr_align, and the
-antenna's way in (its section from its lowest point up, clr_align round it) is cut through the well block. The hood
-only locates the board's top front corner: a rib from the front wall (`Board front locator`) with a slot_gap slot
-over the board's thickness, clr_align off its front edge and its top end. The SEN66 stands on two rails in a cradle
+before), gripped at its lower end (`hood_base.board_grip`, Task 4 fix 1: a sprung lip with the detent bump on the
+bare face against a rigid wall on the parts face, in the strip between the ESP32 module's courtyard and R11's that no
+part sweeps as the board goes in from above), and its rear edge in a back-wall guide from its seat to its top end
+(`hood_base.board_guide`: the bare-face lip tied to its stop, no detent). The guide has no parts-face wall: J1 and the
+module stand on the parts face up to the rear edge and come down through it, so everything of it stays x <=
+board_x1 - clr_align, and the antenna's way in (its section from its lowest point up, clr_align round it) is cut
+through the well block. The hood only locates the board's top front corner: a rib (`Board front locator`) with a
+slot_gap slot over the board's thickness, clr_align off its front edge and its top end, its face clr_holes behind
+the front wall across the intake band (a bridge from a foot under the band to a head over it). The front holes a part
+or the tongue's fins face within clr_holes are cut blind (a blind_skin skin inside); only the open ones count. The SEN66 stands on two rails in a cradle
 of corner ribs; the tongue clips into the hood and rides with it (the check's RIDES_WITH_SHELL), as before.
 
 USB-C and cable (all on the base, so it lines up with J1): J1's opening in the back wall, the plug well (the plug
@@ -250,9 +253,13 @@ def _band_params(s: Script) -> None:
                 s.param(n, _r(val), f"{LAY_NOTE}: the {kind} band on the {face}, {what} (its holes' edges; shape_layout_b1.bands)")
             out.append((kind, face, names))
     s.hole_fields = out
-    count = {k: sum(len(hs) for _, hs in v) for k, v in SLB1.band_centres(LAYOUT).items()}
-    s.param("in_holes", count["intake"], "derived: intake hole count (shape_layout_b1.band_centres)", unit="")
-    s.param("out_holes", count["outlet"], "derived: outlet hole count (shape_layout_b1.band_centres)", unit="")
+    p = s.param
+    # the hood's front locator (Task 4 fix 1): its face clr_holes behind the front wall across the intake band, a
+    # bridge in the hood's print between a foot under the band and a head over it, both grown from the front wall
+    p("loc_y0", "wall + clr_holes", "derived: the front locator's front face across the band: clr_holes behind the wall (the band's holes stay open)")
+    p("loc_foot_z1", "intake_front_z0 - 0.2", "derived: the locator's foot's top, 0.2 under the band's lowest holes")
+    p("loc_foot_z0", "loc_foot_z1 - 1.0", "derived: the locator's foot's bottom (1.0 high: the bridge's abutment; over the CO2 window's recess)")
+    p("loc_head_z0", "intake_front_z1 + 0.5", "derived: the locator's head's bottom, 0.5 over the band's highest holes")
 
 
 def _well_params(s: Script) -> None:
@@ -282,8 +289,7 @@ def _well_params(s: Script) -> None:
     p("blk_x1", "W - r_plan - frame_lip", "derived: the well block's right face, the back panel's edge (clr_snap inside the hood's frame)")
     p("blk_y0", "board_y1 + clr_align", "derived: the well block's front, clr_align behind the board's rear edge (the stop)")
     p("blk_z1", "well_z1 + well_rise + slot_t", "derived: the well block's top, slot_t over its roof")
-    p("ch_z0", "well_z1 + clr_remove", "derived: the board's back-wall channel above the well: its sprung lip's root (spec: clr_remove off the well)")
-    p("ch_z1", "board_z1", "derived: the channel's top, the board's top end")
+    p("ch_z1", "board_z1", "derived: the back-wall guide's top, the board's top end")
 
 
 def _lock_params(s: Script) -> None:
@@ -334,14 +340,46 @@ def fields(s: Script) -> list[tuple[str, str, tuple[str, str, str, str]]]:
     return s.hole_fields
 
 
+FACING_PARTS = ("board", "board_parts", "antenna", "sen66", "tongue")     # shape_layout.part_boxes: the rigid parts
+
+
+def facing_boxes(s: Script) -> list[tuple[float, ...]]:
+    """What stands behind the front wall within clr_holes of its inner face (numbers): the rigid parts and the
+    hood's own boxes joined to it (the tongue's fins, grown from the wall)."""
+    lim = s.v("wall + clr_holes") - 1e-9
+    boxes = [SL.part_boxes(LAYOUT)[n] for n in FACING_PARTS]
+    for c in s.commands:
+        q = c["params"]
+        if c["command"] == "solid.box" and q.get("operation") == "join" and q.get("targets") == ["shell"]:
+            x, y, z = (s.v(e) for e in q["corner"])
+            boxes.append((x, y, z, x + s.v(q["length"]), y + s.v(q["width"]), z + s.v(q["height"])))
+    return [b for b in boxes if b[1] < lim and b[4] > s.v("wall")]
+
+
+def blind_holes(s: Script, hs: list[tuple[float, float]]) -> list[int]:
+    """The front holes (indexes) whose circle meets the x-z projection of a facing box: cut blind (Task 4 fix 1)."""
+    r = s.v("hole_d") / 2
+    near = facing_boxes(s)
+    return [i for i, (x, z) in enumerate(hs)
+            if any(math.hypot(max(b[0] - x, 0.0, x - b[3]), max(b[2] - z, 0.0, z - b[5])) < r for b in near)]
+
+
 def _band_holes(s: Script) -> None:
     """Task 1's band holes, hole for hole (`hood_base.band_holes`, through each wall's local thickness): the rear
-    piece through the base's back wall, the others through the hood."""
+    piece through the base's back wall, the others through the hood. On the front, the holes a part or the tongue's
+    fins face within clr_holes are cut blind (a blind_skin skin on the inner face; each skin a hole_d bridge in the
+    hood's print, PRINT_BRIDGES): the counts `in_holes` and `out_holes` are the open holes'."""
+    count = {"intake": 0, "outlet": 0}
     for kind, pieces in SLB1.band_centres(LAYOUT).items():
         for face, hs in pieces:
             target = "base" if face == "rear" else "shell"
-            HB.band_holes(s, f"{kind.capitalize()} {face}", face, hs, target, at={"rear": "case_d", "right": "case_w"}.get(face),
-                          origin=(f"{kind}_{face}_u0", f"{kind}_{face}_z0"))
+            tag = f"{kind.capitalize()} {face}"
+            blind = blind_holes(s, hs) if face == "front" else []
+            count[kind] += HB.band_holes(s, tag, face, hs, target, at={"rear": "case_d", "right": "case_w"}.get(face),
+                                         origin=(f"{kind}_{face}_u0", f"{kind}_{face}_z0"), blind=blind)
+            PRINT_BRIDGES.update({f"{tag} hole {i + 1}": "hole_d" for i in blind})
+    s.param("in_holes", count["intake"], "derived: the intake's open holes (shape_layout_b1.band_centres less the blind ones)", unit="")
+    s.param("out_holes", count["outlet"], "derived: the outlet's open holes (shape_layout_b1.band_centres)", unit="")
 
 
 # --- build ----------------------------------------------------------------------------------------
@@ -363,10 +401,14 @@ def _board_holding(s: Script) -> None:
         _box(s, f"Board slot {end} toe", "slot_tx0", ty0, f0, "slot_tx0 + slot_t", ty1, toe_top, "base")
         sy0, sy1 = ("slot_y0", "board_y0 - clr_align") if end == "front" else ("board_y1 + clr_align", y1)
         _box(s, f"Board slot {end} stop", "slot_lx0", sy0, f0, stop_x1, sy1, lip_top, "base")
-    # the hood's front locator, grown from the front wall (the hood prints face down): over the board's top end
-    # clr_align, a slot slot_gap wide over its thickness from clr_align in front of its front edge, prongs prong_d down
-    # the bare face and prong_fd down the parts face (over J3)
-    _box(s, "Board front locator", "top_fx0", "wall - 0.3", "board_z1 - prong_d", "slot_tx0 + slot_t", "top_fy1", "roof_in", "shell")
+    # the hood's front locator over the board's top end clr_align, a slot slot_gap wide over its thickness from clr_align
+    # in front of its front edge, prongs prong_d down the bare face and prong_fd down the parts face (over J3). Its face
+    # stands clr_holes behind the front wall across the intake band (the holes there stay open): in the hood's
+    # face-down print a bridge from a foot under the band to a head over it, both grown from the front wall
+    lx0, lx1 = "top_fx0", "slot_tx0 + slot_t"
+    _box(s, "Board front locator foot", lx0, "wall - 0.3", "loc_foot_z0", lx1, "loc_y0 + 0.1", "loc_foot_z1", "shell")
+    _box(s, "Board front locator head", lx0, "wall - 0.3", "loc_head_z0", lx1, "loc_y0 + 0.1", "roof_in", "shell")
+    _box(s, "Board front locator", lx0, "loc_y0", "board_z1 - prong_d", lx1, "top_fy1", "roof_in", "shell")
     _box(s, "Board front locator slot", "board_x0 - clr_align", "board_y0 - clr_align", "board_z1 - prong_d - 1", "slot_tx0",
          "top_fy1 + 1", "board_z1 + clr_align", "shell", op="cut")
     _box(s, "Board front locator parts", "slot_tx0", "board_y0 - clr_align", "board_z1 - prong_d - 1", "slot_tx0 + slot_t + 1",
@@ -374,16 +416,14 @@ def _board_holding(s: Script) -> None:
 
 
 def _board_channel(s: Script) -> None:
-    """The base's hold on the board's rear edge (spec 'Holding the parts'): the guide from the board's seat to under
-    the well's roof (`hood_base.board_channel`, no detent: its pedestal the seat, its lip a column on the bare face,
-    its stop clr_align behind the edge), then above the well the channel proper, its lip sprung from the column's top
-    with the detent bump. No parts-face wall (J1 and the module come down through it) and nothing past board_x1 -
+    """The base's hold on the board (spec 'Holding the parts'; Task 4 fix 1): the grip at its lower end
+    (`hood_base.board_grip`: the sprung lip and its detent on the bare face against a rigid wall on the parts face, in
+    the strip the module and R11 leave free), which holds the board with the hood off, and the back-wall guide on its
+    rear edge from its seat to its top end (`hood_base.board_guide`: the bare-face lip tied to its stop, no detent:
+    no parts-face wall can stand there, J1 and the module come down through it), nothing of it past board_x1 -
     clr_align (the antenna's way in)."""
-    c = HB.board_channel(s, "Board guide", "board_x0", "board_y1", "board_z0", "ch_z0", "base", parts_wall=False, detent=False)
-    # the guide's lip is no spring: a web over its slit ties it to its stop (and, beside the well, to the well
-    # block's left wall), so the sprung lip above has a rigid root at ch_z0
-    _box(s, "Board guide web", c["x_lip0"], c["y_lip1"], "wall - 0.3", c["x_lip1"], c["y_stop"] + " + 0.3", "ch_z0", "base")
-    HB.board_channel(s, "Board channel", "board_x0", "board_y1", "ch_z0", "ch_z1", "base", parts_wall=False, pedestal=False)
+    HB.board_guide(s, "Board guide", "board_x0", "board_y1", "board_z0", "ch_z1", "base")
+    HB.board_grip(s, "Board grip", "board_x0", "board_z0", "base")
 
 
 def _well(s: Script) -> None:
@@ -445,6 +485,10 @@ PRINT_BRIDGES = {
     # the plug well's roof: 45 deg from its side walls, then flat across the antenna's way in (base); behind the
     # antenna (y > col_y1) the flat is held by the slopes' material on both sides
     "Plug well roof": "col_x1 - col_x0",
+    # the board's front locator: its face clr_holes behind the front wall, from the foot under the intake band to the
+    # head over it (both grown from the wall)
+    "Board front locator": "loc_head_z0 - loc_foot_z1",
+    # build() adds each blind band hole's skin: a hole_d disc over the hole cut from the face (the plate side)
 }
 
 
@@ -551,6 +595,7 @@ def build() -> Script:
     _layout_params(s)
     _board_params(s)
     _holding_params(s)
+    HB.grip_params(s)
     _band_params(s)
     _well_params(s)
     _lock_params(s)

@@ -1,7 +1,7 @@
 """airq-mini-b-joint (enclosure/src/airq_mini_b_joint.py): the joint test print, cut from a full-size mini B revision 1
 case: the hood's back-right corner (side wall, frame, groove, one locking snap) and the matching corner of the L-base
-(floor, rim, back-wall edge tongue, catch pocket, release slot) with 15 mm of the board's back-wall channel and its
-detent. The fast tests read the command script; the SolidCraft tests skip without solidcraft-cli."""
+(floor, rim, back-wall edge tongue, catch pocket, release slot) with 15 mm of the board's back-wall guide, and a coupon
+of B's floor with the board's grip (its sprung lip, detent and reaction wall: Task 4 fix 1). The fast tests read the command script; the SolidCraft tests skip without solidcraft-cli."""
 import json
 
 import pytest
@@ -17,7 +17,8 @@ S = J.build()
 V = S.v
 LAY = L1.layout_b1()
 # every value the joint shares with model B (B is rebuilt in Task 4, which adds the same test against B's build)
-SHARED = ("wall", "groove_d", "groove_play", "frame_lip", "lock_d", "lock_h", "snap_len", "snap_arm", "slot_gap", "detent_h")
+SHARED = ("wall", "groove_d", "groove_play", "frame_lip", "lock_d", "lock_h", "snap_len", "snap_arm", "slot_gap", "detent_h",
+          "grip_w", "grip_wall_t")
 LIMIT = (30.0, 30.0, 25.0)            # each piece's box (x, y, z), spec "Joint test print": about 30 minutes
 VOLUME_MAX = 6000.0                   # mm3, both pieces: about 30 minutes on the P1S
 
@@ -28,6 +29,8 @@ def _ref() -> Script:
     SS.form_params(s)
     HB.hood_params(s)
     HB.channel_params(s)
+    s.param("board_y1", LAY.board_at[1], "the layout's")
+    HB.grip_params(s)
     return s
 
 
@@ -62,9 +65,11 @@ def _piece(name):
 
 
 def test_joint_is_small():
-    for name in ("Joint hood piece", "Joint base piece"):
+    for name in ("Joint hood piece", "Joint base piece", "Joint grip floor"):
         x0, y0, z0, x1, y1, z1 = _piece(name)
         assert all(a <= b + 1e-9 for a, b in zip((x1 - x0, y1 - y0, z1 - z0), LIMIT)), name
+    # the grip's coupon lies in front of the base piece (two separate prints, apart in the model too)
+    assert _piece("Joint grip floor")[4] < _piece("Joint base piece")[1]
     # the hood's cut is 22 mm high over its skirt
     x0, y0, z0, x1, y1, z1 = _piece("Joint hood piece")
     assert z1 - V("reveal") == pytest.approx(22.0)
@@ -88,26 +93,32 @@ def test_pieces_hold_the_snap_and_the_channel():
     # the tab's catch stays clear of the frame too (it must flex)
     x_catch = w - V(f"({g['o_ti']}) + {g['hc']}")
     assert V(g["y_f"]) < V("case_d - frame_t") - (x_catch - xf1)
-    c = HB._channel("board_x0", "board_y1", "jt_ch_z0", "jt_ch_z1", True)
+    c = HB._channel("board_x0", "board_y1", "board_z0", "jt_ch_z1", False)
     assert V(c["x_lip0"]) - V("wall") >= bx0 - 1e-9
     assert V(c["z1"]) <= bz1 and V(c["z1"]) - V(c["z0"]) == pytest.approx(15.0)
+    # the grip whole on its coupon, its top under the piece's height
+    g = HB._grip("board_x0", "board_z0")
+    gx0, gy0, _, gx1, gy1, _ = _piece("Joint grip floor")
+    assert gx0 < V(g["x_lip0"]) and V(g["x_wall1"]) < gx1 and gy0 < V("grip_y0") and V("grip_y1") < gy1
+    assert V(g["z_top"]) <= bz1
 
 
 def test_registered():
     assert encbuild.DESIGNS["airq-mini-b-joint"] == "airq_mini_b_joint"
     mod = encbuild.module("airq-mini-b-joint")
     assert mod.DESIGN == "airq-mini-b-joint" and mod.OUTPUT == "airq-mini-b-joint.sc"
-    assert mod.PRINT_PARTS == {"hood": {"turns": [("x", 90)]}, "base": {"turns": []}}
-    assert encbuild.exports_of("airq-mini-b-joint") == [f"export/airq-mini-b-joint-{p}.{e}" for p in ("hood", "base")
+    assert mod.PRINT_PARTS == {"hood": {"turns": [("x", 90)]}, "base": {"turns": []}, "grip": {"turns": []}}
+    assert encbuild.exports_of("airq-mini-b-joint") == [f"export/airq-mini-b-joint-{p}.{e}" for p in ("hood", "base", "grip")
                                                          for e in ("3mf", "step")]
 
 
 def test_bodies_and_names():
-    assert S.bodies == ["hood", "base"]
+    assert S.bodies == ["hood", "base", "grip"]
     names = [c["params"]["name"] for c in S.commands if c["command"] != "parameters.add" and "name" in c["params"]]
     assert len(names) == len(set(names))
     for n in ("Lock tab right", "Lock catch right", "Lock pad right", "Lock pocket right", "Lock release right",
-              "Joint board channel", "Joint board lip", "Joint board detent"):
+              "Board guide channel", "Board guide lip", "Board guide web", "Board grip pedestal", "Board grip wall",
+              "Board grip lip", "Board grip detent"):
         assert n in names, n
 
 
@@ -135,10 +146,11 @@ def _snap_region():
 
 
 def _stand_in():
-    """The board's rear edge strip pushed against the channel's parts-face wall (0.01 off it), on its seat."""
-    c = HB._channel("board_x0", "board_y1", "jt_ch_z0", "jt_ch_z1", True)
+    """The board's lower end over the grip's strip (and 1 mm past each side), pushed against the grip's parts-face
+    wall (0.01 off it), on its seat (0.01 over it)."""
+    c = HB._grip("board_x0", "board_z0")
     x1 = V(c["x_wall0"]) - 0.01
-    return _box("board_edge", x1 - V("board_t"), V("board_y1 - 8"), V(c["z0"]) + 0.01, x1, V("board_y1"), V(c["z1"]))
+    return _box("board_edge", x1 - V("board_t"), V("grip_y0 - 1"), V("board_z0") + 0.01, x1, V("grip_y1 + 1"), V("board_z0 + 15"))
 
 
 @pytest.fixture(scope="module")
@@ -162,7 +174,7 @@ def run(cli):
         "bodies": ["base", *names], "budget_s": 600,
         "exclude_pairs": [[a, b] for i, a in enumerate(names) for b in names[i + 1:]]}})
     add(None, {"command": "timeline.delete", "params": {"features": names}}, _stand_in())
-    add("board", {"command": "inspect.interference", "params": {"bodies": ["board_edge", "base"], "budget_s": 120}})
+    add("board", {"command": "inspect.interference", "params": {"bodies": ["board_edge", "grip"], "budget_s": 120}})
     path.write_text(json.dumps(script, indent=1), encoding="utf-8")
     res = encbuild.run_script(path, cli, encbuild.BUILD_DIR / f"{stem}.results.json")
     encbuild.check_results(stem, cmds, res)
@@ -171,7 +183,7 @@ def run(cli):
 
 def test_joint_builds(run):
     bodies = {b["name"]: b for b in run["measure"]["bodies"]}
-    assert set(bodies) == {"hood", "base"}
+    assert set(bodies) == {"hood", "base", "grip"}
     assert all(b["closed"] for b in bodies.values())
     inter = run["assembled"]
     assert not inter.get("budget_exceeded") and not inter.get("truncated")
@@ -205,14 +217,15 @@ def test_joint_is_small_built(run):
 
 
 def test_detent_grips_the_board(run):
-    """The board's edge strip, against the parts-face wall, meets the base only at the detent's bump: a 45 deg ridge
-    detent_h (plus the 0.01 the board stands off the wall, toward the bump) into the board along the lip's width."""
+    """The board's lower end, against the grip's parts-face wall, meets the grip only at the detent's bump: a 45 deg
+    ridge detent_h (plus the 0.01 the board stands off the wall, toward the bump) into the board along the grip's
+    width: the lip has to bend that much, the wall behind the board takes the reaction."""
     inter = run["board"]
     hits = [p for p in inter["interferences"] if p["volume_mm3"] > 1e-4]
     assert len(hits) == 1
     d = V("detent_h") + 0.01
-    assert hits[0]["volume_mm3"] == pytest.approx(d * d * V("detent_w"), rel=0.05)
-    c = HB._channel("board_x0", "board_y1", "jt_ch_z0", "jt_ch_z1", True)
+    assert hits[0]["volume_mm3"] == pytest.approx(d * d * V("grip_w"), rel=0.05)
+    c = HB._grip("board_x0", "board_z0")
     assert hits[0]["bbox"]["min"][2] == pytest.approx(V(c["z_bump"]) - d, abs=0.05)
 
 
@@ -223,9 +236,9 @@ def built(cli):
 
 def test_exports(built):
     assert not built["warnings"], built["warnings"]
-    assert sorted(built["bodies"]) == ["base", "hood"]
+    assert sorted(built["bodies"]) == ["base", "grip", "hood"]
     files = {e["file"].name for e in built["exports"]}
-    assert files == {f"airq-mini-b-joint-{p}.{e}" for p in ("hood", "base") for e in ("3mf", "step")}
+    assert files == {f"airq-mini-b-joint-{p}.{e}" for p in ("hood", "base", "grip") for e in ("3mf", "step")}
     for e in built["exports"]:
         if e["parts"] is not None:
             assert len(e["parts"]) == 1

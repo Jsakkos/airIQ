@@ -73,7 +73,7 @@ def test_lock_snap_holds_20_n():
     sp = HB.lock_snap_specs(_s().v)
     assert sp["hold_n"] >= 20.0
     assert sp["strain"] <= snapfit.STRAIN_MAX
-    assert sp["strain"] == pytest.approx(1.5 * 1.8 * 0.6 / 10.0 ** 2)
+    assert sp["strain"] == pytest.approx(1.5 * 1.8 * 0.45 / 10.0 ** 2)          # lock_d 0.45 (Task 4 fix 1)
     assert _s().v("snap_len") == 6.0                     # Task 4: model B's left snap lies under the SEN66
     assert sp["hold_n"] == pytest.approx(HB.TAU_PETG * 6.0 * 1.2)
     assert 0 < sp["push_n"] < 100.0

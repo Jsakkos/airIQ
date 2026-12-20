@@ -43,8 +43,10 @@ forward to a stop behind the board's rear edge, a parts-face wall `slot_gap` fro
 sprung: a vertical cantilever rooted at the channel's seat whose bump takes up the channel's play and bends it
 `detent_h`, so the board is gripped, not just guided (`detent_specs`: strain, press, hold, push). Everything stands on
 a pedestal from the floor, walls vertical and the bump's underside 45 deg, for the base's floor-down print. Model B
-(Task 4) also builds it without the pedestal (its lip stands on a guide column below) and without the detent (a plain
-guide).
+(Task 4) builds it without the parts-face wall or the detent, as a plain guide (`board_guide`), and grips the board at
+its lower end instead (`board_grip`, Task 4 fix 1: a lip with no reaction wall bends nothing): the same sprung lip and
+bump on the bare face, the rigid wall on the parts face in the one strip the board's parts leave free there
+(`grip_params`, from the parts' courtyards: `board_courtyards`).
 
 The band holes (`band_holes`) are cut through the wall's local thickness: where a side wall's band reaches the back
 frame's 45 deg inside slope, and where the rear band passes behind the back wall's edge tongue rib, the cylinder
@@ -106,12 +108,13 @@ def hood_params(s: Script) -> None:
     p(s, "corner_blend", 0.8, "mini B revision 1: blend on the hood's front top corner where the side-top and front-top rounds meet in a mitre (SMLib's largest there is 0.83)")
     p(s, "corner_blend_2", 0.5, "mini B revision 1: blend where the side-top round meets the front plan round at the same corner (SMLib's largest there is 0.58)")
     p(s, "cut_over", 1.0, "mini B revision 1: cutting tools and envelopes start this far outside a face (model only)")
+    p(s, "blind_skin", 0.6, "mini B revision 1 (Task 4 fix 1): skin a blind band hole leaves on the wall's inner face (three 0.2 layers), where a part faces the hole within clr_holes")
     p(s, "clr_holes", "clr_remove + 0.5", "mini B revision 1: gap next to a wall with holes (clr_remove plus 0.5 for the holes' printed roughness; spec 'Holding the parts')")
     _set(s, "label_depth", 0.6, "mini B revision 1: label inlay depth, three 0.2 mm layers from the face (spec 'Labels')")
     _set(s, "label_h", 6.0, "mini B revision 1: label cap height, so the built-in font's strokes are >= 0.8 (hood_base.STROKE_K 0.135: ceil(0.8 / K, 0.1))")
     _set(s, "label_sub_h", 6.0, "mini B revision 1: the CO2 label's subscript cap height, its strokes >= 0.8 as the label's")
     _set(s, "snap_len", 6.0, "mini B revision 1 (Task 4): locking snap's height (z) and catch length: model B's left snap lies under the SEN66 and its tab below the outlet band's 10 mm line; hold TAU_PETG x 6 x lock_h = 144 N")
-    p(s, "lock_d", 0.6, "mini B revision 1: locking snap's catch depth past the pad's face (the tab's deflection to pass it)")
+    p(s, "lock_d", 0.45, "mini B revision 1: locking snap's catch depth past the pad's face (the tab's deflection to pass it); Task 4 fix 1: 0.45 so model B's left catch (o_ti + lock_d + clr_snap) passes the SEN66's port-side ribs clr_align off on the way down")
     p(s, "lock_h", 1.2, "mini B revision 1: locking snap's catch height at its root and the pocket's lip above it (the sheared height of the hold)")
     p(s, "lock_gap", "clr_remove + lock_d * (1 + 1.5 * (snap_len - 2 * clr_snap) / snap_arm)",
       "mini B revision 1: air between a locking tab and its wall: the catch's far end deflects lock_d plus the slope at its near end times its length (1.5 lock_d / snap_arm per mm), plus clr_remove")
@@ -148,7 +151,7 @@ def release_specs(v) -> dict:
     def ratio(x):
         return x * x * (3 * a - x) / (2 * a ** 3) if x <= a else (3 * x - a) / (2 * a)
 
-    xs = [L + cs + i * (clen - cs) / 400 for i in range(1, 401)]
+    xs = [L + cs + i * (clen - cs) / 400 for i in range(1, 401)] + [L + hc]     # and the full depth's start exactly
     need = max(min(x - L - cs, d) / ratio(x) for x in xs)
     far = need * ratio(L + clen)
     return {"release_at": a, "release_d": need, "release_room": hc, "release_margin": hc - need,
@@ -171,14 +174,14 @@ def channel_params(s: Script) -> None:
     p(s, "detent_slit", 0.6, "board channel detent: the gap between the sprung lip and the channel's stop, wide enough that a 0.4 nozzle leaves it open")
 
 
-def detent_specs(v) -> dict:
+def detent_specs(v, width: str = "detent_w") -> dict:
     """The board channel's sprung lip (`v` evaluates parameter expressions): a PETG cantilever detent_w wide (y),
     slot_t thick (x), detent_arm from its root to the bump, k = 3 E I / L^3, I = b t^3 / 12. The bump takes up the
     channel's play and deflects the lip d = detent_h with a nominal board in (detent_h + board_t_tol with a thick
     one, detent_h - board_t_tol with a thin one). strain = 1.5 t d / L^2; press = k d; hold (the board sliding out
     with the base tilted or shaken) = 2 mu press, friction on the bump and on the parts-face wall; push (the board
     going in over the 45 deg lead-in) = press ((1 + mu) / (1 - mu) + mu), the lead-in plus the wall's friction."""
-    b, L, t = v("detent_w"), v("detent_arm"), v("slot_t")
+    b, L, t = v(width), v("detent_arm"), v("slot_t")
     d, tol = v("detent_h"), v("board_t_tol")
     k = 3.0 * snapfit.E_PETG * (b * t ** 3 / 12.0) / L ** 3
     mu = math.tan(math.radians(snapfit.FRICTION_DEG))
@@ -187,6 +190,122 @@ def detent_specs(v) -> dict:
             "strain": 1.5 * t * d / L ** 2, "strain_max": 1.5 * t * (d + tol) / L ** 2,
             "press_n": k * d, "hold_n": 2.0 * mu * k * d, "hold_min_n": 2.0 * mu * k * max(d - tol, 0.0),
             "push_n": k * d * push, "push_max_n": k * (d + tol) * push}
+
+
+# --- the board's grip at its lower end (mini B revision 1, Task 4 fix 1) -------------------------------
+
+# KiCad's stock footprints on the main board (hardware/src/main/*.yaml `footprint:`): their F.CrtYd half sizes
+# (x, y) in the footprint's frame, from KiCad 8's Resistor_SMD / Capacitor_SMD / Connector_PinHeader libraries
+STOCK_CRTYD = {
+    "R_0402_1005Metric": ((-0.93, -0.47), (0.93, 0.47)),
+    "C_0402_1005Metric": ((-0.91, -0.46), (0.91, 0.46)),
+    "R_0603_1608Metric": ((-1.48, -0.73), (1.48, 0.73)),
+    "C_0603_1608Metric": ((-1.48, -0.73), (1.48, 0.73)),
+    "C_0805_2012Metric": ((-1.70, -0.98), (1.70, 0.98)),
+    "PinHeader_1x06_P2.54mm_Vertical": ((-1.8, -1.8), (1.8, 14.5)),
+}
+HOLES = ("MountingHole_2.2mm_M2",)          # NPTH holes, nothing on the face: not parts
+
+
+def _stock_footprints() -> dict:
+    import yaml
+    out = {}
+    for f in sorted(BS.LAYOUT_MAIN.glob("*.yaml")):
+        if f.name == "layout.yaml":
+            continue
+        for ref, part in ((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("parts") or {}).items():
+            if isinstance(part, dict) and part.get("footprint"):
+                out[ref] = part["footprint"].split(":", 1)[1]
+    return out
+
+
+def board_courtyards() -> dict:
+    """{ref: ((X0, Y0), (X1, Y1))}: every main-board part's courtyard in the board's frame (interface.yaml: X along
+    the board from its J2/J4 end, Y from its rear edge (J1) to its front edge), from layout.yaml: the airq library's
+    footprints by `board_sources.layout_part`, KiCad's stock ones by STOCK_CRTYD (turned by the placement's
+    rotation, multiples of 90 deg). The mounting holes (HOLES) are left out."""
+    stock = _stock_footprints()
+    out = {}
+    for ref, at in BS._placements().items():
+        fp = stock.get(ref)
+        if fp in HOLES:
+            continue
+        if fp is None:
+            out[ref] = BS.layout_part(ref)["box"]
+            continue
+        a = at["at"] if isinstance(at, dict) else at
+        x, y, rot = a
+        (cx0, cy0), (cx1, cy1) = STOCK_CRTYD[fp]
+        r = round(rot) % 360
+        pts = [(cx0, cy0), (cx1, cy1)]
+        pts = {0: pts, 90: [(cy0, -cx1), (cy1, -cx0)], 180: [(-cx1, -cy1), (-cx0, -cy0)], 270: [(-cy1, cx0), (-cy0, cx1)]}[r]
+        (px0, py0), (px1, py1) = pts
+        out[ref] = ((x + min(px0, px1), y + min(py0, py1)), (x + max(px0, px1), y + max(py0, py1)))
+    return out
+
+
+def grip_params(s: Script) -> None:
+    """The grip's strip on the board's lower end: between the ESP32 module's courtyard (U3, toward the rear edge) and
+    R11's (toward the front), clr_align off each; the only strip of the lower end the parts leave free across the
+    board (`board_courtyards`; the floor slots hold the edges). World y = board_y1 - Y. And the grip's wall."""
+    cy = board_courtyards()
+    u3, r11 = cy["U3"], cy["R11"]
+    p = SS._ensure
+    p(s, "grip_y0", f"board_y1 - ({r11[0][1]} - clr_align)",
+      f"mini B revision 1 (Task 4 fix 1): the board grip's front side, clr_align behind R11's courtyard (layout.yaml R11, 0402, Y {r11[0][1]:.2f})")
+    p(s, "grip_y1", f"board_y1 - ({u3[1][1]} + clr_align)",
+      f"mini B revision 1 (Task 4 fix 1): the board grip's rear side, clr_align in front of the ESP32 module's courtyard (layout.yaml U3, Y {u3[1][1]:.2f})")
+    p(s, "grip_w", "grip_y1 - grip_y0", "derived: the grip's sprung lip's and wall's width along y")
+    p(s, "grip_wall_t", 3.0, "mini B revision 1 (Task 4 fix 1): the grip's parts-face wall thickness (x): 12 x stiffer than the sprung lip over its height, so the lip takes the bump's deflection")
+
+
+def _grip(x0: str, z0: str) -> dict:
+    """The grip's expressions: x0 the board's bare face, z0 its lower end (the seat, the lip's root)."""
+    c = {"z0": z0}
+    c["x_lip1"] = f"({x0}) - clr_align"
+    c["x_lip0"] = f"({c['x_lip1']}) - slot_t"
+    c["x_wall0"] = f"({c['x_lip1']}) + slot_gap"            # clr_align off the board's parts face
+    c["x_wall1"] = f"({c['x_wall0']}) + grip_wall_t"
+    c["z_bump"] = f"({z0}) + detent_arm"
+    c["bump_h"] = "(detent_h + slot_gap - board_t)"
+    c["z_top"] = f"({c['z_bump']}) + {c['bump_h']}"
+    return c
+
+
+def board_grip(s: Script, tag: str, x0: str, z0: str, target: str) -> dict:
+    """The board's grip at its lower end on `target` (mini B revision 1, Task 4 fix 1), over the strip grip_y0..grip_y1
+    (`grip_params`): a pedestal from the floor to the seat z0 (the board's lower end rests on it), on it a sprung lip
+    on the board's bare face (slot_t thick, rooted at z0) with the detent bump detent_arm up, and facing it across
+    slot_gap a rigid wall on the parts face from the floor to the bump's top: with the board in, the bump bends the
+    lip detent_h against the wall (`detent_specs(v, "grip_w")`), so the base holds the board with the hood off. Walls
+    vertical and the bump's underside 45 deg (floor-down print). Returns `_grip`'s expressions."""
+    c = _grip(x0, z0)
+    y0, y1 = "grip_y0", "grip_y1"
+    xl0, xl1, xw0, xw1, zt = c["x_lip0"], c["x_lip1"], c["x_wall0"], c["x_wall1"], c["z_top"]
+    s.box(f"{tag} pedestal", [xl0, y0, "wall - 0.3"], [f"({xw1}) - ({xl0})", "grip_w", f"({z0}) - (wall - 0.3)"],
+          operation="join", targets=[target])
+    s.box(f"{tag} wall", [xw0, y0, "wall - 0.3"], [f"({xw1}) - ({xw0})", "grip_w", f"({zt}) - (wall - 0.3)"],
+          operation="join", targets=[target])
+    with s.sketch(f"{tag} lip outline", "XY", offset=z0) as sk:
+        sk.rect(xl0, y0, xl1, y1)
+    s.extrude(f"{tag} lip", f"{tag} lip outline", f"({zt}) - ({z0})", operation="join", targets=[target])
+    zb, hb = c["z_bump"], c["bump_h"]
+    with s.sketch(f"{tag} detent outline", SS._XZ, offset=f"-({y0})") as sk:
+        sk.polyline([(f"({xl1}) - 0.3", f"({zb}) - {hb}"), (xl1, f"({zb}) - {hb}"), (f"({xl1}) + {hb}", zb),
+                     (xl1, f"({zb}) + {hb}"), (f"({xl1}) - 0.3", f"({zb}) + {hb}")])
+    s.extrude(f"{tag} detent", f"{tag} detent outline", "grip_w", operation="join", targets=[target], direction="negative")
+    return c
+
+
+def board_guide(s: Script, tag: str, x0: str, y_edge: str, z0: str, z1: str, target: str) -> dict:
+    """The back-wall guide on the board's rear edge (Task 4 fix 1: no detent; the grip holds the board): `board_channel`
+    without the parts-face wall or the detent, from the seat z0 to z1, and a web over the lip's slit tying the lip to
+    its stop over its height (a guide, not a spring)."""
+    c = board_channel(s, tag, x0, y_edge, z0, z1, target, parts_wall=False, detent=False)
+    s.box(f"{tag} web", [c["x_lip0"], c["y_lip1"], "wall - 0.3"],
+          [f"({c['x_lip1']}) - ({c['x_lip0']})", f"({c['y_stop']}) + 0.3 - ({c['y_lip1']})", f"({z1}) - (wall - 0.3)"],
+          operation="join", targets=[target])
+    return c
 
 
 def label_size_ok(v) -> bool:
@@ -599,13 +718,15 @@ def _thick(s: Script, face: str, u: str, target: str) -> str | None:
 
 
 def band_holes(s: Script, tag: str, face: str, centres: list[tuple[float, float]], target: str, at=None,
-               origin: tuple[str, str] | None = None) -> int:
+               origin: tuple[str, str] | None = None, blind=()) -> int:
     """`hole_d` holes through the wall `face` ("front", "rear", "left", "right") of `target` at the given centres (u,
     z): Task 1's `band_centres` (u along x on front and rear, along y on left and right), written to 4 decimals. `at`:
     the outer plane of a rear (y) or right (x) wall. Cut as `shape_study.hole_field` cuts them, `wall + 1` long, or
     through the local thickness where the wall is thicker (`_thick`), the centring kept. `origin` (u0, z0): parameter
     expressions the centres are written from, `(u0) + du` as `shape_study.hole_field` writes them, so the holes follow
-    the piece's parameters. Returns the count."""
+    the piece's parameters. `blind`: the indexes of holes cut blind from the outside, a `blind_skin` skin left on the
+    inner face (the pattern stays whole outside; Task 4 fix 1: holes facing a part within clr_holes). Returns the
+    count of holes cut through."""
     _, _, axis, plane = SS._field_axes(face, at)
     rear = face in ("rear", "right")
     for i, (u, z) in enumerate(centres):
@@ -619,9 +740,13 @@ def band_holes(s: Script, tag: str, face: str, centres: list[tuple[float, float]
         else:
             start = "-wall / 2"
         height = "wall + 1" if deep is None else (f"({deep}) + 1" if rear else f"({deep}) + wall / 2 + 0.5")
+        if i in blind:
+            if deep is not None or rear:
+                raise ValueError(f"{tag} hole {i + 1}: blind holes only through a plain front or left wall")
+            height = "wall / 2 + wall - blind_skin"
         base = [uu, start, zz] if axis == "Y" else [start, uu, zz]
         s.cylinder(f"{tag} hole {i + 1}", base, "hole_d", height, axis=axis, operation="cut", targets=[target])
-    return len(centres)
+    return len(centres) - len(blind)
 
 
 def usb_opening(s: Script, x, z, target: str, turned: bool = False) -> None:
