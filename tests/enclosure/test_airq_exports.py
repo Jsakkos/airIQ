@@ -200,6 +200,6 @@ def test_build_writes_the_committed_exports(cli):
 
 
 def test_file_prefix_comes_from_the_design():
-    import airq_mini
+    import airq_mini_a
     assert encbuild.part_of(airq, "export/airq-shell.3mf") == "shell"
-    assert encbuild.part_of(airq_mini, "export/airq-mini-shell.3mf") == "shell"
+    assert encbuild.part_of(airq_mini_a, "export/airq-mini-a-shell.3mf") == "shell"

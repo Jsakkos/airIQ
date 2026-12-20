@@ -1,4 +1,7 @@
-"""The airQ mini check design: enclosure/airq-mini.sc with every reference part placed (Task 4a).
+"""Retired as a design (2026-12-20, docs/superpowers/specs/2026-12-20-airq-rework-design.md): kept only as the layout
+source `shape_layout` reads; not built, exported or tested. Do not change what it returns (test_shape_study_golden).
+
+The airQ mini check design: enclosure/airq-mini.sc with every reference part placed (Task 4a).
 
 The construction and the probes are the airQ's (airq_check, whose helpers this module uses); the
 places are the mini's. `check_script()` returns a command script for `solidcraft-cli run --in
@@ -31,7 +34,6 @@ import sys
 
 import airq_check as A
 import airq_mini
-import airq_mini_snap
 import airq_mini_face as MF
 import board_sources as B
 import enclosure_common as C
@@ -457,7 +459,7 @@ def run(cli: str | None = None, variant: bool = False) -> dict:
     `variant`: on the fastener-free airq-mini-snap (enclosure/airq-mini-snap.sc)."""
     s = airq_mini.build(fastener_free=variant)
     sc = check_script(variant=variant)
-    design = ENCLOSURE / (airq_mini_snap.OUTPUT if variant else airq_mini.OUTPUT)
+    design = ENCLOSURE / ("airq-mini-snap.sc" if variant else airq_mini.OUTPUT)
     res = A.run_commands(sc["commands"], "airq-mini-snap-check" if variant else "airq-mini-check", design, cli)
     m = sc["mark"]
     out = {"inserted": res[:len(REFS)], "interference": res[m["interference"]], "measure": res[m["measure"]],

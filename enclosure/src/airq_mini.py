@@ -1,4 +1,7 @@
-"""airq_mini: the airQ mini enclosure (Plan 3 Task 4, owner decision 69.5 x 50 x 42, R51). Task 4a:
+"""Retired as a design (2026-12-20, docs/superpowers/specs/2026-12-20-airq-rework-design.md): kept only as the layout
+source `shape_layout` reads; not built, exported or tested. Do not change what it returns (test_shape_study_golden).
+
+airq_mini: the airQ mini enclosure (Plan 3 Task 4, owner decision 69.5 x 50 x 42, R51). Task 4a:
 body and internals. Task 4b: the split light band and the labels (`airq_mini_face`), the dot and its
 flexure (the airQ's, `airq_face`), the light-sensor window and the openings (`openings`), on the
 positions 4a fixed here.

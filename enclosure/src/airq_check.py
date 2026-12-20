@@ -33,7 +33,6 @@ import sys
 from pathlib import Path
 
 import airq
-import airq_snap
 import airq_face as F
 import board_sources as B
 import enclosure_common as C
@@ -1222,7 +1221,7 @@ def run(cli: str | None = None, variant: bool = False) -> dict:
     """Build the check design and return {inserted, interference, measure, touch} (the run's results).
     `variant`: on the fastener-free airq-snap (enclosure/airq-snap.sc)."""
     sc = check_script(variant=variant)
-    design = ENCLOSURE / (airq_snap.OUTPUT if variant else airq.OUTPUT)
+    design = ENCLOSURE / ("airq-snap.sc" if variant else airq.OUTPUT)
     res = run_commands(sc["commands"], "airq-snap-check" if variant else "airq-check", design, cli)
     m = sc["mark"]
     return {"inserted": res[:6], "interference": res[m["interference"]], "measure": res[m["measure"]],
