@@ -47,6 +47,7 @@ DESIGNS = {
     "airq-tongue": "ref_pcb_tongue",
     "coupons": "coupons",
     "airq": "airq",
+    "airq-joint": "airq_joint",
     "airq-mini-a": "airq_mini_a",
     "airq-mini-b": "airq_mini_b",
     "airq-mini-b-joint": "airq_mini_b_joint",
