@@ -741,7 +741,8 @@ def low_probes(s: Script) -> list:
     between them a layer through the lips' depth over the channel's width, open in it only the mouth the lips leave
     (the cable's route, the notch through the foot under it; its expected area cable_mouth over the slab's height).
     The back's U seam (groove_play between the hood's frame and the back wall, through the tongue and groove) has a
-    slab of its own each side, `low_rear_seam_<l|r>`, so the check names it."""
+    slab of its own each side, `low_rear_seam_<l|r>`, so the check names it: the assembly joint, not a vent,
+    exempt by name and capped in the tests (controller ruling, Task 5)."""
     import shape_study_check as C
     z0, z1 = "reveal + bed_chamfer", "open_min"
     fx0, fx1 = "sw_x - flex_len", "sw_x + rod_d / 2 + 0.5 + flex_slot"

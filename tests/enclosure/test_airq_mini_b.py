@@ -15,8 +15,8 @@ probes, the snap ride and the grip's bite as the check reads them). SolidCraft t
 solidcraft-cli): the build, and the check design (interference with the references and the cable keep-outs, the
 side-angle plug's envelope and the cable's run, the hood's way on over the back wall, the locking tabs' flex room,
 the board's way in biting only at the grip, the windows and the labels touching the shell, the SEN66 at its depth
-extremes, nothing open under 10 mm but the ring round the button's rod in its shroud and the cable's route, the open
-areas, the intake to outlet distance, the antenna distance).
+extremes, nothing open under 10 mm but the ring round the button's rod in its shroud, the cable's route and the
+back's seam (the assembly joint), the open areas, the intake to outlet distance, the antenna distance).
 """
 import math
 import re
@@ -1187,19 +1187,26 @@ def test_sen66_depth_extremes_fit(check):
     assert check["extremes"] == []
 
 
-SEAM_FINDING = ("Task 5 finding, for the controller's ruling: the back's U seam (groove_play 0.25 between the hood's "
-                "frame and the back wall, through the tongue and groove) is open from the foot up: low_rear_seam_l/r "
-                "4.55 mm3 each under the 10 mm rule. The spec accepts the seam; the ruling exempts only the cable notch.")
+# controller ruling (Task 5): the back's U seam is the hood-to-base assembly joint, not a vent. Its two slabs are exempt
+# by name, each capped at its measured miss + 10 % (4.55 mm3 in the Task 5 run: groove_play 0.25 through the tongue
+# and groove, from the foot up)
+SEAM_SLABS = ("low_rear_seam_l", "low_rear_seam_r")
+SEAM_MAX_MM3 = 5.0
+LOW_FAULT = re.compile(r"(low_\w+): ([0-9.]+) mm3 not material under the 10 mm rule$")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=SEAM_FINDING)
 def test_nothing_opens_below_10_mm(check):
-    """Nothing opens under the 10 mm rule but the accounted openings: the ring round the button's rod in its shroud and
-    the cable's route (its channel's mouth, the notch under it), each no more than drawn."""
+    """Nothing opens under the 10 mm rule but the accounted openings (the ring round the button's rod in its shroud and
+    the cable's route: its channel's mouth, the notch under it), each no more than drawn, and the back's U seam (the
+    assembly joint, controller ruling): its two slabs, each at most SEAM_MAX_MM3. Every other slab is all material."""
     assert {n for n in check["open_expect"] if n.startswith("low_")} == {"low_front_seal", "low_rear_cable"}
     for n in ("low_front_seal", "low_rear_cable"):
         assert check["open_mm2"][n] <= check["open_expect"][n] * 1.05, n
-    assert check["low"] == []
+    faults = [LOW_FAULT.match(t) for t in check["low"]]
+    assert all(faults), check["low"]                       # only "not material" faults (none over an accounted area)
+    assert {m[1] for m in faults} <= set(SEAM_SLABS), check["low"]
+    for m in faults:
+        assert float(m[2]) <= SEAM_MAX_MM3, m[0]
 
 
 PAIR_FLOOR = 11000            # about 75 % of B's measured 14818 candidate pairs (main run and the sweep's second chunk)
