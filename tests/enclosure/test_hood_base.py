@@ -518,3 +518,39 @@ def test_board_channel_without_parts_wall():
             assert max(p[0] for p in pts) <= xmax + 1e-9, n
     ped = _features(s)["Test board pedestal"]["params"]
     assert v(ped["corner"][0]) + v(ped["length"]) <= xmax + 1e-9
+
+
+# --- the plain plate fillets (mini A revision, plan Task 2) -------------------------------------------
+
+def _fillet_case(W=72.45, D=45.3, H=38.48):
+    s = _s()
+    HB.hood_and_lbase(s, W, D, H, plate="fillet")
+    return s
+
+
+def test_plate_fillet_option():
+    """owner 2026-12-20 (mini A): no 45 deg facet, plain fillets at the plate."""
+    s = _fillet_case()
+    f, v = _features(s), s.v
+    for n in ("Hood plate bevel", "Hood plate bevel top", "Shell face chamfer", "Base plate bevel", "Hood bevel",
+              "Hood corner blend", "Hood corner blend 2"):
+        assert n not in f, n
+    assert not [c for c in s.commands if c["command"] == "solid.chamfer"]
+    assert "hood_env" not in {c["params"].get("body_name") for c in s.commands}
+    for n, r in (("Shell plan fillet", "r_plan"), ("Shell top fillet", "r_top"),
+                 ("Shell face fillet", "bed_chamfer"), ("Base plate fillet", "min(bed_chamfer, reveal)")):
+        assert f[n]["command"] == "solid.fillet" and f[n]["params"]["radius"] == r, n
+    # the block starts at the face: its front vertical edges and front top edge are rounded (picked at y 0)
+    assert f["Shell block"]["params"]["corner"][1] == 0
+    plan = f["Shell plan fillet"]["params"]["edges"]
+    assert [e for e in plan if e[1] == 0.0] and len(plan) == 4
+    assert [v("case_w") / 2, 0.0, v("case_h")] in f["Shell top fillet"]["params"]["edges"]
+
+
+def test_plate_default_unchanged():
+    a, b = _s(), _s()
+    HB.hood_and_lbase(a, *CASE)
+    HB.hood_and_lbase(b, *CASE, plate="bevel")
+    assert a.commands == b.commands
+    with pytest.raises(ValueError):
+        HB.hood_and_lbase(_s(), *CASE, plate="round")
