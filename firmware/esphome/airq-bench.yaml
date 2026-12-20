@@ -1,0 +1,10 @@
+# airQ unit 1, the first airQ (e-ink, in the enclosure), from airq-example.yaml. Recreated 2026-12-20 from ESPHome's
+# record of the build flashed on 2026-12-15 (every substitution at its default but the names).
+substitutions:
+  name: airq-bench
+  friendly_name: airQ Bench
+  api_key: !secret airq_bench_api_key
+  ota_password: !secret airq_bench_ota_password
+
+packages:
+  model: !include packages/model-airq.yaml

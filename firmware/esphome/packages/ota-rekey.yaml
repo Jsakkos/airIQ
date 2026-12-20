@@ -1,0 +1,10 @@
+# One-time move of a device to a new OTA password, over the air (ESPHome's "Changing an Existing Password").
+# A device only accepts an upload signed with the password it already runs, so for ONE upload:
+#   - in the device file set `ota_password` to the device's current password and `ota_password_new` to its new one,
+#   - add `rekey: !include packages/ota-rekey.yaml` under `packages:`, then `esphome run` it;
+# the new firmware switches to the new password at boot. Then set `ota_password` to the new password, remove
+# `ota_password_new` and this package, and upload once more. (Flashing over USB needs none of this.)
+esphome:
+  on_boot:
+    - lambda: |-
+        id(airq_ota).set_auth_password("${ota_password_new}");
