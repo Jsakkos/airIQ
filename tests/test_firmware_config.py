@@ -226,18 +226,58 @@ def test_fallback_ap_has_password(board):
     assert len(secrets["ap_password"]) >= 8
 
 
-def test_example_api_key_is_not_a_usable_key():
-    """The committed example must never hold a valid 32-byte key: a published key
-    copied unchanged would be shared by every device (and trips secret scanners)."""
+def _usable_key(key):
     import base64
     import binascii
 
-    key = load_yaml(ESPHOME_DIR / "secrets.example.yaml")["api_key"]
     try:
-        usable = len(base64.b64decode(key, validate=True)) == 32
+        return len(base64.b64decode(str(key), validate=True)) == 32
     except (binascii.Error, ValueError):
-        usable = False
-    assert not usable
+        return False
+
+
+def test_example_api_keys_are_not_usable_keys():
+    """The committed example must never hold a valid 32-byte key: a published key
+    copied unchanged would be shared by every device (and trips secret scanners)."""
+    secrets = load_yaml(ESPHOME_DIR / "secrets.example.yaml")
+    keys = {k: v for k, v in secrets.items() if k.endswith("api_key")}
+    assert keys, "the example lists each device's api_key"
+    assert not any(_usable_key(v) for v in keys.values())
+
+
+def _device_files():
+    return sorted(p for p in ESPHOME_DIR.glob("*.yaml") if not p.name.startswith("secrets"))
+
+
+def test_keys_are_per_device(board):
+    """Each device has its own API key and OTA password: one unit's flash, read out over
+    USB, must not unlock any other unit. board.yaml takes them from the device file."""
+    assert board["api"]["encryption"]["key"] == "${api_key}"
+    ota = board["ota"][0]
+    assert ota["password"] == "${ota_password}"
+    assert ota["id"] == "airq_ota"  # packages/ota-rekey.yaml refers to it
+    files = _device_files()
+    assert {"airq-example.yaml", "airq-mini-example.yaml"} <= {p.name for p in files}
+    seen = {"api_key": {}, "ota_password": {}}
+    for p in files:
+        subs = load_yaml(p).get("substitutions", {})
+        for k in seen:
+            ref = subs.get(k)  # `!secret <name>` loads as the raw secret name
+            assert ref, f"{p.name} sets {k} from its own secret"
+            assert ref not in ("api_key", "ota_password"), f"{p.name} uses the old shared secret"
+            assert ref not in seen[k], f"{p.name} shares {k} secret {ref!r} with {seen[k].get(ref)}"
+            seen[k][ref] = p.name
+    example = load_yaml(ESPHOME_DIR / "secrets.example.yaml")
+    for p in (ESPHOME_DIR / "airq-example.yaml", ESPHOME_DIR / "airq-mini-example.yaml"):
+        subs = load_yaml(p)["substitutions"]
+        assert subs["api_key"] in example and subs["ota_password"] in example
+
+
+def test_ota_rekey_package():
+    """One upload that moves a device from its current OTA password to its own."""
+    doc = load_yaml(PKG / "ota-rekey.yaml")
+    lam = str(doc["esphome"]["on_boot"][0]["lambda"])
+    assert "id(airq_ota).set_auth_password" in lam and "${ota_password_new}" in lam
 
 
 def test_entity_names_are_bare():

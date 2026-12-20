@@ -1,7 +1,10 @@
-# Example device file for the airQ mini (no screen). Copy, rename and adjust.
+# Example device file for the airQ mini (no screen). Copy, rename and adjust: give each unit its own name and its
+# own api_key and ota_password entries in secrets.yaml (see secrets.example.yaml).
 substitutions:
   name: airq-mini
   friendly_name: airQ mini
+  api_key: !secret airq_mini_api_key
+  ota_password: !secret airq_mini_ota_password
 
 packages:
   model: !include packages/model-mini.yaml

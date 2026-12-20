@@ -53,14 +53,17 @@ logger:
   hardware_uart: USB_SERIAL_JTAG
 
 # Offline safety: never reboot just because Home Assistant or Wi-Fi is gone.
+# Each device file sets its own api_key and ota_password (substitutions, from its own entries in secrets.yaml):
+# one unit's flash, read out over USB, must not unlock any other unit.
 api:
   encryption:
-    key: !secret api_key
+    key: ${api_key}
   reboot_timeout: 0s
 
 ota:
   - platform: esphome
-    password: !secret ota_password
+    id: airq_ota  # packages/ota-rekey.yaml changes its password over the air
+    password: ${ota_password}
 
 wifi:
   ssid: !secret wifi_ssid
