@@ -401,12 +401,12 @@ uv run --with pytest --with pyyaml pytest tests/enclosure</pre></div></div>
 
 <div class="step"><div class="num">1</div><div class="body"><h4>Check the holder test</h4>
 <ol>
-<li>Slide the real tongue (Qwiic plugged in) into the <code>tongue</code> piece from its open back, front edge first. It slides freely for about 12 mm, needs a firm push for the last 2 mm, and stops at the front wall. Turn the piece over and shake it: the tongue stays put. Pull gently on the Qwiic cable (about 100 g): it doesn't move. Pull the tongue out by hand: it comes.</li>
-<li>Look at the tongue's underside: no part touched the ledges or the ribs.</li>
-<li>Set the real board's top rear corner against the <code>roof</code> piece's arm (parts face on the arm's face) and slide it in from below past the lead-in: no force, no play.</li>
+<li>Slide the real tongue (Qwiic plugged in) into the <code>tongue</code> piece from its open back, front edge first. It slides freely for about 13 mm, needs a firm push for the last 1 mm, and stops on the two small stops on the front wall. Turn the piece over and shake it: the tongue stays put. Pull gently on the Qwiic cable (about 100 g): it doesn't move. Pull the tongue out by hand: it comes, with a firm pull.</li>
+<li>Look at the tongue: no part touched the ledges, the stops or the rib, and the rib's flat land left a flat mark on the tongue's right end.</li>
+<li>Hold the real board upright, parts face toward the arm, and lower the <code>roof</code> piece over its top rear corner, as the hood goes down. The arm's lead-in finds the parts face and the arm slides down beside it, 0.15 mm off. The board's top end stops 0.15 mm above the arm's top. No part, J2, J4 or a plug, touches the arm or the fin. The piece holds only the parts face (the base's back-wall guide holds the other face, and it isn't in this test), so the board can still move away from the arm here.</li>
 <li>Drop the real SEN66 into the <code>cradle</code> piece from above, port side under the low ribs: it goes in by hand and doesn't rock.</li>
 </ol>
-<p class="small">If the tongue is loose or won't go in, report it before changing anything: <code>tg_rib_i</code> (0.10 mm) sets the crush ribs' bite, and 0.05 more raises the push and the hold by about two thirds.</p></div></div>
+<p class="small">If the tongue is loose or won't go in, report it before changing anything: <code>tg_rib_i</code> (0.20 mm) sets the crush rib's bite. Any value from 0.17 to 0.23 passes the tests: at 0.17 the hold is at least 2.1 N at worst and the push up to 18 N; at 0.23, 2.9 N and up to 25 N. Each 0.01 mm changes the push by about 1 N.</p></div></div>
 
 <div class="step"><div class="num">2</div><div class="body"><h4>Check the joint test (if you print it)</h4>
 <ol>
@@ -566,7 +566,7 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 
 <div class="step"><div class="num">5</div><div class="body"><h4>Slide the tongue into the hood</h4>
 <div class="parts">Parts: <b>hood</b>, tongue (Qwiic already plugged)</div>
-<p>Hold the hood front face down. Slide the tongue in from the hood's open back, <b>front edge first, parts down</b>, with its two ends in the grooves. It slides freely for about 12 mm, then needs a firm push for the last 2 mm (the crush ribs), and stops at the front wall. Its Qwiic cable leaves through the open back.</p>
+<p>Hold the hood front face down. Slide the tongue in from the hood's open back, <b>front edge first, parts down</b>, with its two ends in the grooves. The back opening's frame covers the hood's left 6.75 mm, so the tongue can't go straight in: put it in about 5 mm right of its place, push it in until its front edge is about 28 mm in from the back face (just short of the grooves' mouths), slide it left against the left wall, then push it home. It slides freely, then needs a firm push for the last 1 mm (the crush rib in the right groove), and stops on two small stops on the front wall. Its Qwiic cable leaves through the open back.</p>
 <p class="small">Nothing on the tongue flexes: revision 1's clip snapped on the first print because it bent across the layer lines.</p></div></div>
 
 <div class="step"><div class="num">6</div><div class="body"><h4>Qwiic cable to J4</h4>
@@ -585,7 +585,7 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 <li>Unplug the USB-C cable.</li>
 <li><b>Free both snaps at once.</b> Each catch springs back as soon as its blade comes out, so they can't be freed one at a time. Push a 2&ndash;3 mm flat screwdriver up into the slot in the floor under each side wall, both together (a second person helps), and while both are in, lift the hood a millimetre or two. The blades can then come out.</li>
 <li>Lift the hood straight off. The tongue comes with it and stays in its grooves, still on its Qwiic cable to J4: unplug the Qwiic at J4.</li>
-<li>To take the tongue out of the hood, pull it straight back out of the grooves (about 7 N), <b>holding the tongue, not the cable</b>.</li>
+<li>To take the tongue out of the hood, pull it straight back out of the grooves (about 11 N), <b>holding the tongue, not the cable</b>.</li>
 </ol>
 
 <div class="callout ok"><b>Before first power (mini B)</b>
@@ -697,9 +697,9 @@ esphome run kitchen.yaml</pre>
 <tr><td>Random resets, brown-outs</td><td>Supply below 4.5 V at load: use a 5 V &ge; 1 A supply and a shorter, thicker cable</td></tr>
 <tr><td>Sensor values show &ldquo;--&rdquo; / unavailable</td><td>Reseat J2 (SEN66) or J4 (tongue); check the cable is not pinched (airQ: in the grommets; minis: under the board or the hood)</td></tr>
 <tr><td>Blank or garbled e-ink</td><td>FFC continuity and orientation (contacts up in J7, pin 1 to pin 1); both ZIF latches closed; <code>epd_model</code> matches the panel</td></tr>
-<tr><td>Temperature reads high</td><td>Expected until compensation is tuned; check the tongue is home (airQ: in its pocket, zone wall seals in place; mini B: against the front wall)</td></tr>
+<tr><td>Temperature reads high</td><td>Expected until compensation is tuned; check the tongue is home (airQ: in its pocket, zone wall seals in place; mini B: on its stops at the front wall)</td></tr>
 <tr><td>Mini B's hood stops short; snaps don't click</td><td>Lift it, stand the board upright in its slots and try again: both top corners must meet their locators. Don't force it</td></tr>
-<tr><td>Mini B's tongue loose in, or won't go into, its grooves</td><td>Report it before changing anything (holder test, Chapter 6). <code>tg_rib_i</code> sets the crush ribs' bite</td></tr>
+<tr><td>Mini B's tongue loose in, or won't go into, its grooves</td><td>Report it before changing anything (holder test, Chapter 6). <code>tg_rib_i</code> (0.20 mm; 0.17&ndash;0.23 allowed) sets the crush rib's bite</td></tr>
 <tr><td>Mini B's hood won't come off</td><td>Both snaps must be freed together: one screwdriver in each floor slot at once, then lift a millimetre or two</td></tr>
 <tr><td>Button stays pressed or feels mushy</td><td>Flexure fit: check the coupon results; the face-down flexure has no coupon, so the first print is its test</td></tr>
 </table></div>
