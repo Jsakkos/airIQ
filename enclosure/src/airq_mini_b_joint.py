@@ -1,6 +1,7 @@
 """airq-mini-b-joint: the mini B revision 1 joint test print (docs/superpowers/specs/2026-12-19-mini-b-revision-design.md,
-"Joint test print"). The owner prints it (about 30 minutes, no support) on the calibrated filament before the 3-4 hour
-print, to check the hood-to-base joint and the board's hold.
+"Joint test print"). The owner prints it (Bambu Studio's estimate: 37 minutes for the hood piece's plate and 31 for the
+base piece's and the grip's, 1 h 8 min; no support) on the calibrated filament before the 3-4 hour print, to check
+the hood-to-base joint and the board's hold.
 
 The pieces are cut from a full-size B case (`hood_base.hood_and_lbase` on `shape_layout_b1.layout_b1`'s W x D x H,
 every size from `hood_base`'s param helpers, so both builds share one source): each body is intersected with its

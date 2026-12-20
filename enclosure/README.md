@@ -1963,9 +1963,10 @@ The owner's revision of B. The look is the same upright slab; the construction i
 | Exploded: the hood raised 40 mm off the base | ![B1 exploded](../docs/user-guide/img/study_b1_exploded.png) |
 | Back: the plug well, the cable channel and notch, the outlet band, the seam | ![B1 back](../docs/user-guide/img/study_b1_back.png) |
 
-The older `study_b*.png` and `study_ab.png` above show B as first built; the "Printing", "Assembly" and "Notes" parts below
-that follow also describe the first build. Revision 1's sliced projects are in `enclosure/print/` (see **Print files**
-below): `airq-mini-b.p1s.gcode.3mf` is now revision 1, and the first build's one-plate `airq-mini-ab` project is gone.
+The older `study_b*.png` and `study_ab.png` above show B as first built; the "Printing", "Assembly and taking apart" and
+"Notes for the print" parts below that follow also describe the first build ("First-print checks" covers revision 1).
+Revision 1's sliced projects are in `enclosure/print/` (see **Print files** below): `airq-mini-b.p1s.gcode.3mf` is now
+revision 1, and the first build's one-plate `airq-mini-ab` project is gone.
 
 **The parts** (`enclosure/export/airq-mini-b-*.{3mf,step}`):
 
@@ -1984,8 +1985,9 @@ J1's side, for the plug well; the depth grew 4.2 mm so that the USB-C plug ends 
 - The hood prints front face down, with the windows and labels as parts of the same object, printed in place in their openings.
 - The base prints floor down.
 - A few short bridges are left (the longest is 9 mm). Each has a comment in `airq_mini_b.py` (`PRINT_BRIDGES`).
-- The front shows the whole hole pattern, but 10 holes behind the tongue are blind dimples: they don't breathe. Open
-  intake is about 175 mm2 and the outlet about 365 mm2.
+- The front shows the whole hole pattern, but 12 holes are blind dimples: they don't breathe. 10 are behind the tongue
+  and 2 behind the stop in front of the board's top front corner. Open intake is about 167 mm2 and the outlet about
+  365 mm2.
 - The hood's front-top corners carry a bulge of up to 0.7 mm where three rounds meet; the CAD kernel can't blend it.
   It is cosmetic.
 
@@ -1997,9 +1999,9 @@ Bambu Studio 02.09.02.65). Print the joint test first.
 | `airq-mini-b-joint.p1s.gcode.3mf` | 1, hood piece (with a brim) | 150 | 37 min | 2.44 | | |
 | | 2, base piece + grip coupon | 113 | 31 min | 2.98 | | |
 | | together | | 1 h 8 min | 5.42 | | |
-| `airq-mini-b.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 2 h 2 min | 35.29 | 4.95 | 0.79 |
+| `airq-mini-b.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 2 h 2 min | 35.30 | 4.95 | 0.79 |
 | | 2, L-base | 360 | 1 h 33 min | 15.75 | | |
-| | together | | 3 h 36 min | 51.04 | 4.95 | 0.79 |
+| | together | | 3 h 36 min | 51.05 | 4.95 | 0.79 |
 
 Times are Bambu Studio's estimates, each with its plate's start of about 6 min (levelling and purge line). The grams
 include the prime tower and the purge. Neither project has any support: the slicer reports none.
@@ -2039,8 +2041,8 @@ To print:
     replace it.
   - When the owner's calibrated presets are saved in Bambu Studio,
     `python enclosure/print/slice_shape_study.py --calibrated` reads their nozzle temperature, flow ratio and
-    retraction length (and a pressure advance, which the P1S ignores) into the three presets and reslices both
-    projects (`--calibrated avocado="<preset name>"` names a preset with a different name).
+    retraction length into the three presets and reslices both projects (`--calibrated avocado="<preset name>"` names
+    a preset with a different name).
 - **"Floating vertical shell" in the preview.** Bambu Studio colours a few bands this way. Each is accounted for
   (`FLOATING_ACCOUNTED` in `slice_shape_study.py`, checked by the tests). None of them is a span in the air:
   - the hood's back frame, 1.5 to 4.3 mm from the back face, where the frame's 45° inside slope and the grooves'
@@ -2050,18 +2052,19 @@ To print:
     and the plug well, over their sparse infill.
 
 **Joint test first.** `enclosure/print/airq-mini-b-joint.p1s.gcode.3mf` (exports
-`enclosure/export/airq-mini-b-joint-{hood,base,grip}.{3mf,step}`): about 30 minutes a plate, no supports.
-Print it on the filament you will use for the real parts. It has three bodies: a hood piece, a base piece and a `grip`
-coupon. Check:
+`enclosure/export/airq-mini-b-joint-{hood,base,grip}.{3mf,step}`): 37 minutes for plate 1 and 31 for plate 2 (1 h 8 min),
+no supports. Print it on the filament you will use for the real parts. It has three bodies: a hood piece, a base piece
+and a `grip` coupon. The pieces are B's back-right corner, so they have one snap, B's right one. Check:
 
-1. Slide the hood piece onto the base piece. Both snaps click, and both hold when you pull the pieces apart.
-2. Push a 2-3 mm flat screwdriver into the slot in the base's floor, one side at a time. Each snap lets go.
+1. Slide the hood piece onto the base piece. The snap clicks, and it holds when you pull the pieces apart.
+2. Push a 2-3 mm flat screwdriver up into the slot in the base piece's floor, under the snap, and lift the hood piece a
+   little while the blade is in: the snap lets go. Pull the blade out before you lift and the snap catches again.
 3. Push the real board into the grip coupon by its lower end, parts face against the rigid wall and bare face against the
    bump. It should go in with a firm push. Turn the coupon upside down and tap it: the board must stay in.
 
 Why these three:
 
-- The two snaps sit low on the side walls. Each holds far above 20 N.
+- B has two snaps, low on its side walls; the joint test has one of them. Each holds far above 20 N.
 - The board is held by the base. Floor slots take its two edges, a plain guide on the back wall steadies it, and a grip at
   its lower end clamps it: a sprung lip with a bump on the board's bare face, against a rigid wall on its parts face, in
   the strip between parts U3 and R11.
@@ -2077,19 +2080,55 @@ Why these three:
 
 **Assembly:**
 
-1. Plug the cables first: the GH into the SEN66, the Qwiic into the tongue.
+1. Plug the cables into the parts first: the GH into the SEN66, the Qwiic into the tongue.
 2. Seat the SEN66 in the base.
 3. Lower the board into the base: its edges into the floor slots, its lower end into the grip, its back against the guide.
-4. Clip the tongue into the hood (the same clip as the first build).
-5. Plug the USB-C cable into the well in the back wall and run it down its channel to the notch at the bottom of the back.
-6. Slide the hood straight down over the base until both snaps click.
+4. Plug the GH's other end into J2, at the board's top end. Its spare, about 37 mm (100 mm cable, 63 mm route), goes in
+   the slack bay over the board's top end, round J2's and J4's plugs. Let the loops rest on the board's top edge; don't
+   push them down onto it (the spec says the cables must not press on the boards).
+5. Clip the tongue into the hood (the same clip as the first build: tilt it about 7.6° under the hook).
+6. Hold the hood over the base and plug the Qwiic's other end into J4, beside J2. Its spare, about 47 mm (100 mm cable,
+   53 mm route), goes in the slack bay with the GH's loop, resting the same way.
+7. Plug the USB-C cable into the well in the back wall and run it down its channel to the notch at the bottom of the back.
+8. Hold the board upright and slide the hood straight down over the base until both snaps click. With the hood off,
+   nothing holds the board's top end on its parts side. The hood's front locator takes it in a slot with 0.5 mm lead-ins
+   on its prongs, so a top end up to about 0.65 mm off its place is guided in. If the hood stops short or the snaps
+   don't click, lift it and straighten the board; don't force it.
 
-**Opening:** push a 2-3 mm flat screwdriver into the slot in the floor under each side, to free that snap, and lift the hood
-straight up. The tongue comes with the hood.
+**Opening:**
+
+1. Unplug the USB-C cable.
+2. Free both snaps together. Each catch has a square top face and springs back into its pocket as soon as its blade
+   comes out, so the snaps can't be freed one at a time. Push a 2-3 mm flat screwdriver up into the slot in the floor
+   under each side wall, both at once (two screwdrivers; a second person helps), and while both are in, lift the hood
+   a millimetre or two. Past the pockets' lips the catches ride on the pads, as they did on the way on, and the
+   blades can come out.
+3. Lift the hood straight off (up, with the unit standing). The tongue comes with it, still on its Qwiic cable to J4 on
+   the board: hold the tongue and unplug the Qwiic at J4 (the cable is long enough to lift the hood clear first). Don't
+   let the tongue hang on the cable: its clip is weakest toward the right wall, about 1.3 N/mm.
 
 **USB-C cable.** The well and channel are made for a side-angle ("left angle" or "right angle") USB-C plug, not an
-"up" or "down" one. The cable lies in the channel and leaves through the notch at the bottom of the back. A straight
-cable works meanwhile: it sticks out of the back.
+"up angle" or "down angle" one: J1 stands on edge here, so a side-angle plug's cable points down the back. USB-C is
+reversible, so a left-angle and a right-angle plug both fit, turned so that the cable points down. What fits
+(`shape_layout_b1.PLUG`; the well adds 0.2 mm round it):
+
+- The plug body: at most 7.5 mm thick (across the board), at most 12 mm long from J1's mouth to the body's end, and at
+  most 7 mm above J1's centre line and 24 mm below it.
+- The cable: at most ⌀4.5 mm. The channel's lips leave a 4.1 mm mouth; the cable presses in past them.
+- The cable must leave the body's underside within the body's last 4.9 mm, at the end away from J1. The channel runs
+  down the back face only there (from 4.9 mm in front of the back face to the back face), and it can't move forward:
+  the antenna's way in runs right in front of it, under the well. Its place is not a parameter.
+- The cable lies in the channel and leaves through the notch at the bottom of the back.
+
+A straight cable works meanwhile: its 12.1 × 6.5 mm overmold passes the well to J1, and it sticks out of the back.
+
+**Notes:**
+
+- The plug well opens through to the board's edge, so it is also an opening from the back into the case beside the
+  board: its mouth is about 260 mm², of which about 180 mm² stays open round today's straight plug, about 11.5 mm from
+  the right intake band. The spec has the well open to the board's edge on purpose; it is not part of the intake or
+  the outlet.
+- The two release slots (3.2 × 1.2 mm) are openings through the floor at the shelf; the shelf mostly closes them.
 
 ### Printing
 
@@ -2220,13 +2259,13 @@ folder and checks the same things there; that part is skipped without Bambu Stud
 
 ### First-print checks
 
-- B's snap tabs flex free of the wall. Each tab stands 0.45 mm off the inside of its side wall. Face down, its first
-  layers are an overhang about 10 mm long beside the wall, so check that the tab didn't sag or fuse to the wall and
-  still springs.
+- B's locking tabs flex free of their side walls. Each tab stands 1.02 mm off the inside of its wall (`lock_gap`):
+  check that neither fused to the wall and both still spring.
 - The board doesn't rock at A's H2. Since the rib's front became a 45° chamfer, the H2 clamp rib's stop (the
   face over the board) is only 1.5 mm long: the rear half of the 3 mm square, from H2's centre line back. On the
   first assembly, shake the closed unit gently: the board must not rattle.
-- B's intake holes round the rear-top-rib stub are clear, and the rear top rib holds the board ("Printing" above).
+- B's front locator takes the board's top end. With the board standing in the base, the hood goes down onto it and
+  both snaps click without force. Check the two prongs' lead-ins came out clean (no strings in the slot).
 
 ### Owner's comparison checklist
 
