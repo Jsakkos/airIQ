@@ -426,6 +426,173 @@ def test_board_bites_cover_the_bumps():
         assert all(r[k] <= b[k] + 1e-6 and b[k + 3] <= r[k + 3] + 1e-6 for k in range(3))
 
 
+# --- holding the SEN66 and the tongue ---------------------------------------------------------------------
+
+def _pieces(prefix):
+    return {n: b for n, b in M.hold_boxes(S).items() if n.startswith(prefix)}
+
+
+def _ports():
+    """The SEN66's ports on its port face (the rear), as (x0, x1, z0, z1) in the world."""
+    sq0 = SL.apply(LAY.sen_rot, LAY.sen_at, (SL.SEN["inlet_sq_x0"], SL.SEN["inlet_sq_y0"], 0))
+    sq1 = SL.apply(LAY.sen_rot, LAY.sen_at, (SL.SEN["inlet_sq_x1"], SL.SEN["inlet_sq_y1"], 0))
+    rd = SL.apply(LAY.sen_rot, LAY.sen_at, (SL.SEN["inlet_rd_x"], SL.SEN["inlet_rd_y"], 0))
+    ou = SL.apply(LAY.sen_rot, LAY.sen_at, (SL.SEN["outlet_x"], SL.SEN["outlet_y"], 0))
+    r_rd, r_ou = SL.SEN["inlet_rd_d"] / 2, SL.SEN["outlet_d"] / 2
+    return {"square": (min(sq0[0], sq1[0]), max(sq0[0], sq1[0]), min(sq0[2], sq1[2]), max(sq0[2], sq1[2])),
+            "round": (rd[0] - r_rd, rd[0] + r_rd, rd[2] - r_rd, rd[2] + r_rd),
+            "outlet": (ou[0] - r_ou, ou[0] + r_ou, ou[2] - r_ou, ou[2] + r_ou)}
+
+
+def test_sen66_cradle_is_tall():
+    """Spec 'Holding the SEN66': ribs crib_h 12 over the module's bottom on the connector face's two ends (clear of
+    the GH plug's room), on the right end and on the left end behind the tongue's rear groove; the port face's ribs
+    crib_rh 2.5 low, none in front of a port; clr_align round the module, the port face the datum."""
+    cr = _pieces("Cradle")
+    top, low = V("sen_z0 + crib_h"), V("sen_z0 + crib_rh")
+    assert V("crib_h") == 12.0 and V("crib_rh") == 2.5
+    tall = {n: b for n, b in cr.items() if not n.startswith("Cradle port")}
+    assert set(tall) == {"Cradle conn left", "Cradle conn right", "Cradle end right", "Cradle end left"}
+    for n, b in tall.items():
+        assert b[5] == pytest.approx(top), n
+    assert cr["Cradle conn left"][4] == pytest.approx(V("sen_y1 - sen_d - sen_d_tol - clr_align"))
+    assert cr["Cradle end right"][0] == pytest.approx(V("sen_x1 + clr_align"))
+    assert cr["Cradle end left"][3] == pytest.approx(V("sen_x0 - clr_align"))
+    assert cr["Cradle end left"][1] >= _pieces("Tongue groove rear")["Tongue groove rear end"][4] - 1e-6   # behind the groove
+    plug = SL.keepouts(LAY)["plug_sen66"]
+    for n in ("Cradle conn left", "Cradle conn right"):
+        assert not _meets(cr[n], plug), n
+    ports = _ports()
+    port = {n: b for n, b in cr.items() if n.startswith("Cradle port")}
+    assert len(port) >= 2
+    for n, b in port.items():
+        assert b[1] == pytest.approx(V("sen_y1 + clr_align")) and b[5] == pytest.approx(low), n
+        for k, (x0, x1, z0, z1) in ports.items():
+            assert b[3] <= x0 or b[0] >= x1 or b[5] <= z0, (n, k)          # not in front of a port
+    assert ports["square"][2] > low                                       # the square inlet's rib under it
+
+
+def test_sen66_cradle_takes_the_deep_module():
+    """The 21.8 module (port face the datum) fits clr_align inside the connector-face ribs; the 20.8 one still meets
+    the end ribs."""
+    cr = _pieces("Cradle")
+    deep_front = V("sen_y1 - sen_d - sen_d_tol")
+    assert cr["Cradle conn left"][4] <= deep_front - V("clr_align") + 1e-9
+    shallow_front = V("sen_y1 - sen_d + sen_d_tol")
+    for n in ("Cradle end right", "Cradle end left"):
+        assert cr[n][1] < V("sen_y1") and cr[n][4] > shallow_front, n
+
+
+def _tongue_world():
+    """The tongue's PCB and its parts' courtyards (A: on edge, its X up, its Y back from the front edge, its parts
+    face +x, max_part_height deep), as world boxes."""
+    return M.tongue_parts(S)
+
+
+def test_tongue_in_rigid_grooves():
+    """Spec 'Holding the tongue': two rigid grooves on the base from the floor round its vertical edges, each
+    tongue_t + 2 clr_align wide where it holds the bare strip; the front one's end is the FL guide's back, the rear
+    one's a wall behind the rear edge; the floor is the stop; nothing of the hood comes near the tongue."""
+    for g in ("front", "rear"):
+        pc = _pieces(f"Tongue groove {g}")
+        left, right = pc[f"Tongue groove {g} left"], pc[f"Tongue groove {g} right"]
+        assert right[0] - left[3] == pytest.approx(V("tongue_t + 2 * clr_align")), g
+        assert left[3] == pytest.approx(V("tongue_x0 - clr_align")), g
+        for b in pc.values():
+            assert b[2] == pytest.approx(V("wall - 0.3")), g                   # from the floor
+    assert _pieces("Tongue groove rear")["Tongue groove rear end"][1] == pytest.approx(V("tongue_y1 + clr_align"))
+    assert V("bp_fl_y1") == pytest.approx(V("tongue_y0 - clr_align"))         # the FL guide stops its front edge
+    assert V("tongue_z0 - wall") == pytest.approx(V("clr_align"))               # it rests on the floor
+    tb = _grow(SL.part_boxes(LAY)["tongue"], V("clr_align") - 1e-6)
+    for c in S.commands:
+        q = c["params"]
+        if c["command"] == "solid.box" and q.get("operation") == "join" and q.get("targets") == ["shell"]:
+            x, y, z = (V(e) for e in q["corner"])
+            assert not _meets((x, y, z, x + V(q["length"]), y + V(q["width"]), z + V(q["height"])), tb), q["name"]
+    for n in ("Tongue groove front lead", "Tongue groove rear lead"):
+        assert n in _chamfers() and _chamfers()[n]["distance"] == "tg_lead"
+    assert V("tg_lead") == 0.6
+
+
+def test_tongue_grooves_keep_off_parts_and_veml():
+    """The grooves (and their ribs) touch only the tongue's bare board: they miss its parts' courtyards, and the front groove stays out of the VEML7700's cone (55 deg half-angle) over its
+    first 3 mm and below the light window by veml_d."""
+    parts = _tongue_world()
+    gr = _pieces("Tongue")
+    for n, b in gr.items():
+        for r, w in parts.items():
+            assert not _meets(b, w), (n, r)
+    die = (V("veml_x"), V("tongue_y0") + B.TONGUE["veml7700"]["window_center"][1], V("veml_z"))
+    k = math.tan(math.radians(B.TONGUE["veml7700"]["half_sensitivity_angle"]))
+    for n, b in gr.items():
+        # the cone's section at the box's nearest y to the die (in front of it, up to 3 mm) against the box
+        for y in (b[1], min(b[4], die[1]), max(b[1], die[1] - 3.0)):
+            d = die[1] - y
+            if 0 < d <= 3.0:
+                r = d * k
+                assert not (b[0] < die[0] + r and die[0] - r < b[3] and b[2] < die[2] + r and die[2] - r < b[5]), (n, y)
+    front = _pieces("Tongue groove front")
+    assert max(b[5] for b in front.values()) <= V("veml_z - veml_d / 2 - veml_d") + 1e-9
+
+
+def test_tongue_hold_specs():
+    """By airq_mini_b's rib model: the aged hold at the low yield against the Qwiic's pull >= 1.0 N, the press at
+    the high yield <= 15 N; tg_rib_i 0.15."""
+    sp = M.tongue_hold_specs_a(V)
+    assert sp["hold_min_n"] >= 1.0 and sp["push_max_n"] <= 15.0
+    assert sp["interference"] == pytest.approx(0.15) and sp["ribs"] == 2
+
+
+def test_tongue_ribs_squeeze_in_layer():
+    """Each groove's crush rib is a 90 deg tooth sketched in XY (the base's layers), extruded along z, on the groove's
+    bare-face cheek pressing the tongue's back face (+x)."""
+    for g in ("front", "rear"):
+        i = next(i for i, c in enumerate(S.commands) if c["command"] == "sketch.create"
+                 and c["params"]["name"] == f"Tongue rib {g} outline")
+        assert S.commands[i]["params"]["plane"] == "XY"
+        pts = _sketch_points(f"Tongue rib {g} outline")
+        tip = max(pts, key=lambda q: q[0])
+        assert tip[0] == pytest.approx(V("tongue_x0 - clr_align + 2 * clr_align + tg_rib_i"))
+        assert CMDS[f"Tongue rib {g} join"]["target"] == "base"
+
+
+def test_check_rest_bites_default():
+    """shape_study_check's optional `rest_bites`: a model without it (B) classifies as before (no rest_grip); A's
+    tongue ribs at rest, inside their region and bound, go to rest_grip, not interference."""
+    import airq_mini_b as MB
+    import shape_study_check as C
+    sb = MB.build()
+    assert "rest_grip" not in C.classify(MB, sb, {"interferences": []})
+    hits = M.rest_bites(S)
+    (regions, bound), = hits.values()
+    assert set(hits) == {"ref_tongue"}
+    r = regions[0]
+    lo, hi = tuple(r[k] + 0.05 for k in range(3)), tuple(r[k + 3] - 0.05 for k in range(3))
+    rec = lambda vol, h: {"a": "base", "b": "airq-tongue_PCB", "a_part": {"component": ""},             # noqa: E731
+                          "b_part": {"component": "ref_tongue"}, "volume_mm3": vol, "bbox": {"min": list(lo), "max": list(h)}}
+    got = C.classify(M, S, {"interferences": [rec(bound * 0.8, hi)]})
+    assert got["interference"] == [] and len(got["rest_grip"]) == 1
+    for bad in (rec(bound * 1.3, hi), rec(0.01, (hi[0], hi[1] + 30, hi[2]))):
+        got = C.classify(M, S, {"interferences": [bad]})
+        assert len(got["interference"]) == 1 and got["rest_grip"] == []
+
+
+def test_cradle_and_grooves_clear_the_keepouts():
+    """The cradle's ribs and the grooves keep out of the plugs' rooms, the cables' runs, the slack bay, the snaps' way
+    down, the board's way down and the band holes' clr_holes."""
+    kos = _ko_boxes()
+    bw = (V("board_x0"), V("board_y0"), V("board_z0"), V("board_x1"), V("board_y1"), V("H"))
+    for n, b in {**_pieces("Cradle"), **_pieces("Tongue")}.items():
+        for k, o in kos.items():
+            assert not _meets(b, o), (n, k)
+        assert not _meets(b, _grow(bw, V("clr_align") - 1e-6)), n
+        assert b[0] >= V("wall + clr_holes") - 1e-6 and b[3] <= V("W - wall - clr_holes") + 1e-6, n
+        assert b[4] <= V("D - wall - clr_holes") + 1e-6, n
+    sen = SL.part_boxes(LAY)["sen66"]
+    for n, b in _pieces("Tongue").items():
+        assert not _meets(b, _grow(sen, V("clr_align") - 1e-6)), n
+
+
 # --- printing ------------------------------------------------------------------------------------------
 
 def test_print_parts_cover_every_body():

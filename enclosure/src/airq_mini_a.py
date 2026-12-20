@@ -287,6 +287,59 @@ def _hold_params(s: Script) -> None:
       "derived: the RL clamp's tip; its -y face rises 45 deg from there, clr_align over the parts in front of it at the board's max part height")
 
 
+
+def _tongue_courtyards() -> dict:
+    """{ref: (X0, Y0, X1, Y1)}: the tongue's parts' courtyards in its frame (X along its 22 mm width from its bottom
+    end, Y back from its front edge; hardware/src/tongue/layout.yaml and the footprints, as airq_mini_b.tongue_parts
+    reads them)."""
+    import yaml
+    import airq_mini_b as MB
+    lay = yaml.safe_load((B.REPO / "hardware" / "src" / "tongue" / "layout.yaml").read_text(encoding="utf-8"))["placement"]
+    feet = {"U1": "WSON-8_L2.5-W2.5-P0.50_TI-DEJ", "U2": "LED-SMD_4P-L6.8-W2.4_VEML7700-TR",
+            "J1": "CONN-SMD_4P-P1.00_SM04B-SRSS-TB-LF-SN"}
+    out = {}
+    for ref in ("U1", "U2", "C1", "C2", "J1"):
+        at = lay[ref]["at"] if isinstance(lay[ref], dict) else lay[ref]
+        x, y, rot = at
+        (cx0, cy0), (cx1, cy1) = B.courtyard(feet[ref]) if ref in feet else MB.CAP_0402
+        cx0, cy0, cx1, cy1 = {0: (cx0, cy0, cx1, cy1), 90: (cy0, -cx1, cy1, -cx0), 180: (-cx1, -cy1, -cx0, -cy0),
+                              270: (-cy1, cx0, -cy0, cx1)}[round(rot) % 360]
+        out[ref] = (x + cx0, y + cy0, x + cx1, y + cy1)
+    return out
+
+
+def _cradle_params(s: Script) -> None:
+    """The SEN66's cradle (spec 'Holding the SEN66') and the tongue's grooves (spec 'Holding the tongue')."""
+    p, v = s.param, s.v
+    p("crib_t", 1.2, "SEN66 cradle ribs: thickness")
+    p("crib_w", 3.0, "SEN66 cradle ribs: length along the module's edge")
+    p("crib_h", 12.0, "SEN66 cradle ribs (the connector face's ends, the left and right ends): height over the module's bottom (spec: about 12)")
+    p("crib_rh", 2.5, "SEN66 cradle: the port face's ribs' height over the module's bottom (under its ports)")
+    p("crib_fy1", "sen_y1 - sen_d - sen_d_tol - clr_align", "derived: the connector face's ribs' inner face, clr_align in front of a 21.8 deep module (port face the datum)")
+    p("crib_ry0", "sen_y1 + clr_align", "derived: the port face's ribs' inner face")
+    S_ = SL.SEN
+    rd_x1 = v("sen_x0") + S_["inlet_rd_x"] + S_["inlet_rd_d"] / 2
+    out_x0 = v("sen_x0") + S_["outlet_x"] - S_["outlet_d"] / 2
+    p("crib_sq_x", _r(v("sen_x0") + (S_["inlet_sq_x0"] + S_["inlet_sq_x1"]) / 2), "the port face's rib under the square inlet: its centre (ref_sen66)")
+    p("crib_mid_x", _r((rd_x1 + out_x0) / 2), "the port face's middle rib: midway between the round inlet and the outlet (ref_sen66)")
+    # the tongue's grooves
+    cy = _tongue_courtyards()
+    p("tg_wall", 1.2, "tongue grooves: the parts-face cheeks' and the rear end wall's thickness")
+    p("tg_grip", 3.0, "tongue grooves: the bare-face cheeks' reach along the tongue from its edge")
+    p("tg_bare", 1.5, "tongue grooves: the parts-face cheeks' reach: the strip in front of the thermal slot and behind it, bare (layout.yaml)")
+    p("tg_lead", 0.6, "tongue grooves: 45 deg lead-ins on the cheeks' and the rear wall's top inner edges")
+    p("tg_front_z1", _r(min(v("tongue_z0") + cy["U2"][0] - v("clr_align"), v("veml_z - veml_d / 2 - veml_d"))),
+      "derived: the front groove's top: clr_align under the VEML7700's courtyard and veml_d under the light window")
+    p("tg_rear_z1", _r(v("tongue_z0") + cy["J1"][0] - v("clr_align")),
+      "derived: the rear groove's top: clr_align under the Qwiic connector's courtyard (under its plug's room)")
+    p("tg_rib_i", 0.15, "tongue grooves: each crush rib's bite into the tongue's back face, the tongue against the parts-face cheek")
+    p("tg_rib_l", 0.1, "tongue grooves: the ribs' full-height band along z")
+    p("tg_rib_rise", 0.27, "tongue grooves: the ribs' entry ramps' rise per mm down (15 deg, as model B's: the press stays under 15 N)")
+    p("tg_rib_z", "tongue_z0 + 7.0", "tongue grooves: the ribs' peaks, on the bare back face (the front strip, and the rear strip behind the mounting hole)")
+    p("tg_rib_yf", "tongue_y0 + 0.75", "the front groove's rib: along y, on the front strip before the thermal slot")
+    p("tg_rib_yr", "tongue_y1 - 0.75", "the rear groove's rib: along y")
+
+
 def params(s: Script) -> None:
     """Every parameter A's build reads, before its first feature (the holder test print takes them all)."""
     SS.form_params(s, over={"r_plan": (SLA1.FORM["r_plan"], f"{LAY_NOTE}: plan radius (spec 'Form': B's; shape_layout_a1.FORM)"),
@@ -298,6 +351,7 @@ def params(s: Script) -> None:
     _band_params(s)
     _lock_params(s)
     _hold_params(s)
+    _cradle_params(s)
 
 
 # --- the face's own features and the hole bands ------------------------------------------------------------
@@ -408,32 +462,38 @@ def _face(s: Script) -> None:
 
 # --- holding the board -----------------------------------------------------------------------------------
 
-def _bump(s: Script, c: str, x_face: str, sg: int, yc: str) -> None:
-    """The crush bump on corner c's side wall: a 90 deg tooth sketched in XY (the base's layers) on the face x_face,
-    pointing sg (+1: +x), its tip clr_align + bp_rib_i off the face at bp_rib_z, its underside 45 deg and its top an
-    entry ramp of rise bp_rib_rise; joined to the base."""
+def _tooth(s: Script, name: str, x_face: str, sg: int, yc: str, zc: str, pr: str, rise: str, band: str | None = None) -> None:
+    """A crush tooth on a face x = x_face, pointing sg (+1: +x): a 90 deg tooth sketched in XY (the base's layers) and
+    extruded along z, its tip pr off the face from zc (over `band` more, if any), its underside 45 deg and its top an
+    entry ramp of rise `rise`; joined to the base. Its extent goes to s.hold[name] and s.held."""
     v = s.v
-    pr = "(clr_align + bp_rib_i)"
-    zc, rise = "bp_rib_z", "bp_rib_rise"
-    z_lo, z_hi = f"{zc} - {pr} - 0.1", f"{zc} + {pr} / {rise} + 0.1"
+    top_c = zc if band is None else f"{zc} + {band}"
+    z_lo, z_hi = f"{zc} - {pr} - 0.1", f"{top_c} + {pr} / {rise} + 0.1"
     xb, xt = f"({x_face}) - ({sg}) * 0.1", f"({x_face}) + ({sg}) * {pr}"
-    with s.sketch(f"Board bump {c} outline", "XY", offset=z_lo) as sk:
+    tag = name.replace(" ", "_").lower()
+    with s.sketch(f"{name} outline", "XY", offset=z_lo) as sk:
         sk.polyline([(xb, f"({yc}) - {pr} - 0.1"), (xt, yc), (xb, f"({yc}) + {pr} + 0.1")])
-    s.extrude(f"Board bump {c}", f"Board bump {c} outline", f"({z_hi}) - ({z_lo})", body=f"bump_{c}")
-    # its profile along z: a V notch in a rectangle (x, z), the tooth kept inside the V (tip at the apex)
+    s.extrude(name, f"{name} outline", f"({z_hi}) - ({z_lo})", body=tag)
+    # its profile along z: a V notch (with a flat `band` at its apex) in a rectangle (x, z), the tooth kept inside
     xa, xf = f"({x_face}) - ({sg}) * 0.2", f"({x_face}) + ({sg}) * ({pr} + 0.2)"
-    top, bot = f"{zc} + ({pr} + 0.2) / {rise} + 0.5", f"{zc} - {pr} - 0.7"
-    with s.sketch(f"Board bump {c} profile", SS._XZ, offset=f"-(({yc}) - {pr} - 0.2)") as sk:
-        sk.polyline([(xa, top), (xf, top), (xf, bot), (xa, bot), (xa, f"{zc} - {pr} - 0.2"), (xt, zc),
-                     (xa, f"{zc} + ({pr} + 0.2) / {rise}")])
-    s.extrude(f"Board bump {c} shape", f"Board bump {c} profile", f"2 * ({pr} + 0.2)", operation="cut", targets=[f"bump_{c}"],
-              direction="negative")
-    s.combine(f"Board bump {c} join", "base", [f"bump_{c}"], "join")
+    top, bot = f"{top_c} + ({pr} + 0.2) / {rise} + 0.5", f"{zc} - {pr} - 0.7"
+    apex = [(xt, zc)] if band is None else [(xt, zc), (xt, top_c)]
+    with s.sketch(f"{name} profile", SS._XZ, offset=f"-(({yc}) - {pr} - 0.2)") as sk:
+        sk.polyline([(xa, top), (xf, top), (xf, bot), (xa, bot), (xa, f"{zc} - {pr} - 0.2"), *apex,
+                     (xa, f"{top_c} + ({pr} + 0.2) / {rise}")])
+    s.extrude(f"{name} shape", f"{name} profile", f"2 * ({pr} + 0.2)", operation="cut", targets=[tag], direction="negative")
+    s.combine(f"{name} join", "base", [tag], "join")
     p = v(pr)
-    x, y, z = v(x_face), v(yc), v(zc)
+    x, y = v(x_face), v(yc)
     xs = sorted((x - sg * 0.1, x + sg * p))
-    s.hold[f"Board bump {c}"] = (xs[0], y - p - 0.1, z - p, xs[1], y + p + 0.1, z + p / v(rise))
-    s.held.append(s.hold[f"Board bump {c}"])
+    s.hold[name] = (xs[0], y - p - 0.1, v(zc) - p, xs[1], y + p + 0.1, v(top_c) + p / v(rise))
+    s.held.append(s.hold[name])
+
+
+def _bump(s: Script, c: str, x_face: str, sg: int, yc: str) -> None:
+    """The crush bump on corner c's side wall (board_hold_specs): its tip clr_align + bp_rib_i off the face at
+    bp_rib_z, its entry ramp's rise bp_rib_rise."""
+    _tooth(s, f"Board bump {c}", x_face, sg, yc, "bp_rib_z", "(clr_align + bp_rib_i)", "bp_rib_rise")
 
 
 def _post(s: Script, name: str, x0, y0, z0, x1, y1, z1) -> None:
@@ -508,10 +568,89 @@ def _board_holding(s: Script) -> None:
     s.hold["Board clamp RL"] = (v("bc_rl_x0"), v(f"bc_rl_tip - ({roof} - bc_z0)"), v("bc_z0"), v("bc_rl_x1"), v("bc_rl_y1"), v(roof))
 
 
-def board_hold_boxes(s: Script) -> dict:
-    """{name: (x0, y0, z0, x1, y1, z1)} numbers: every piece of the board's hold (the guides' blocks, ledges and
-    bumps on the base, the clamps on the hood), as built."""
+def _sen66_cradle(s: Script) -> None:
+    """The SEN66's cradle on the floor (spec 'Holding the SEN66'): crib_h ribs at the connector face's two ends
+    (clr_align before a 21.8 module, outside the GH plug's room), on the right end near the front and on the left end
+    behind the tongue's rear groove (the RL and RR guides stop both ends at the back); low crib_rh ribs behind the port
+    face, under the square inlet, between the round inlet and the outlet, and under the outlet's right end."""
+    f0, top, low = "wall - 0.3", "sen_z0 + crib_h", "sen_z0 + crib_rh"
+    fy0 = "crib_fy1 - crib_t"
+    _post(s, "Cradle conn left", "sen_x0", fy0, f0, "sen_x0 + crib_w", "crib_fy1", top)
+    _post(s, "Cradle conn right", "sen_x1 - crib_w", fy0, f0, "sen_x1", "crib_fy1", top)
+    _post(s, "Cradle end right", "sen_x1 + clr_align", "sen_y1 - sen_d + sen_d_tol", f0, "sen_x1 + clr_align + crib_t",
+          "sen_y1 - sen_d + sen_d_tol + crib_w", top)
+    _post(s, "Cradle end left", "sen_x0 - clr_align - crib_t", "tongue_y1 + clr_align + tg_wall", f0, "sen_x0 - clr_align",
+          "tongue_y1 + clr_align + tg_wall + crib_w", top)
+    ry1 = "crib_ry0 + crib_t"
+    _post(s, "Cradle port inlet", "crib_sq_x - crib_w / 2", "crib_ry0", f0, "crib_sq_x + crib_w / 2", ry1, low)
+    _post(s, "Cradle port mid", "crib_mid_x - crib_w / 2", "crib_ry0", f0, "crib_mid_x + crib_w / 2", ry1, low)
+    _post(s, "Cradle port right", "sen_x1 - crib_w", "crib_ry0", f0, "sen_x1", ry1, low)
+
+
+def _tongue_holding(s: Script) -> None:
+    """The tongue's two rigid grooves on the base (spec 'Holding the tongue'): round its front and rear edges from
+    the floor (its stop), tongue_t + 2 clr_align wide: a bare-face cheek tg_grip along it, a parts-face cheek on the
+    bare strip tg_bare deep; the front one's end the FL guide's back face, the rear one's a wall clr_align behind its
+    rear edge. The front groove ends under the VEML7700's courtyard and veml_d under the light window, the rear one
+    under the Qwiic connector. A crush rib on each bare-face cheek presses the tongue on its parts-face cheek (+x)."""
+    v = s.v
+    f0, xl0, xl1 = "wall - 0.3", "bp_front_x0", "tongue_x0 - clr_align"
+    xr0, xr1 = "tongue_x1 + clr_align", "tongue_x1 + clr_align + tg_wall"
+    for g, ya, yb, z1, ra, rb in (
+            ("front", "bp_fl_y1", "tongue_y0 + tg_grip", "tg_front_z1", "bp_fl_y1", "tongue_y0 + tg_bare - clr_align"),
+            ("rear", "tongue_y1 - tg_grip", "tongue_y1 + clr_align", "tg_rear_z1", "tongue_y1 - tg_bare + clr_align", "tongue_y1 + clr_align")):
+        _post(s, f"Tongue groove {g} left", xl0, ya, f0, xl1, yb, z1)
+        _post(s, f"Tongue groove {g} right", xr0, ra, f0, xr1, rb, z1)
+    _post(s, "Tongue groove rear end", xl0, "tongue_y1 + clr_align", f0, xr1, "tongue_y1 + clr_align + tg_wall", "tg_rear_z1")
+    # the lead-ins: the cheeks' top inner edges, and the rear wall's top front edge
+    fz, rz = v("tg_front_z1"), v("tg_rear_z1")
+    s.chamfer("Tongue groove front lead", [[v(xl1), v("(bp_fl_y1 + tongue_y0 + tg_grip) / 2"), fz],
+                                           [v(xr0), v("(bp_fl_y1 + tongue_y0 + tg_bare - clr_align) / 2"), fz]], "tg_lead", body="base")
+    s.chamfer("Tongue groove rear lead", [[v(xl1), v("tongue_y1 - tg_grip / 2"), rz], [v(xr0), v("tongue_y1 - tg_bare / 2"), rz],
+                                          [v("(bp_front_x0 + tongue_x1 + clr_align + tg_wall) / 2"), v("tongue_y1 + clr_align"), rz]],
+              "tg_lead", body="base")
+    pr = "(2 * clr_align + tg_rib_i)"
+    _tooth(s, "Tongue rib front", xl1, 1, "tg_rib_yf", "tg_rib_z", pr, "tg_rib_rise", band="tg_rib_l")
+    _tooth(s, "Tongue rib rear", xl1, 1, "tg_rib_yr", "tg_rib_z", pr, "tg_rib_rise", band="tg_rib_l")
+
+
+def tongue_parts(s: Script) -> dict:
+    """The tongue's parts as world boxes (numbers): each courtyard (_tongue_courtyards) on the parts face (+x),
+    max_part_height deep (interface.yaml), the tongue's X up from its bottom and its Y back from its front edge."""
+    v = s.v
+    x1, y0, z0 = v("tongue_x1"), v("tongue_y0"), v("tongue_z0")
+    h = B.TONGUE["max_part_height"]
+    return {r: (x1, y0 + Y0, z0 + X0, x1 + h, y0 + Y1, z0 + X1) for r, (X0, Y0, X1, Y1) in _tongue_courtyards().items()}
+
+
+def tongue_hold_specs_a(v) -> dict:
+    """The tongue's hold in its grooves, by airq_mini_b's rib model (tongue_hold_specs): each rib's crushed land at
+    the yield, N = sigma (2 i L + i^2 / r + i^2) (its band L, its entry ramp of rise r, its 45 deg underside), the
+    tongue pressed on its parts-face cheek: the hold 2 mu sum(N) (the rib and the cheek), `hold_min_n` aged at the low
+    yield; the press sum(N) (ramp + mu) at the high yield. The model takes the tongue's nominal thickness, as B's."""
+    import airq_mini_b as MB
+    import snapfit
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    i, L, r = v("tg_rib_i"), v("tg_rib_l"), v("tg_rib_rise")
+    lo, nom, hi = MB.RIB_SIGMA
+    land = 2 * i * L + i * i / r + i * i
+    a = math.atan(r)
+    ramp = (math.sin(a) + mu * math.cos(a)) / (math.cos(a) - mu * math.sin(a))
+    n = 2
+    return {"interference": i, "ribs": n, "n_rib": nom * land, "ramp_deg": math.degrees(a),
+            "hold_n": 2 * mu * n * nom * land, "hold_min_n": 2 * mu * n * lo * land * MB.RIB_RELAX,
+            "push_n": n * nom * land * (ramp + mu), "push_max_n": n * hi * land * (ramp + mu)}
+
+
+def hold_boxes(s: Script) -> dict:
+    """{name: (x0, y0, z0, x1, y1, z1)} numbers: every piece of the parts' holding as built (the board's guides,
+    ledges, bumps and clamps, the SEN66's cradle, the tongue's grooves and ribs)."""
     return dict(s.hold)
+
+
+def board_hold_boxes(s: Script) -> dict:
+    """The board's hold's pieces (the guides' blocks, ledges and bumps on the base, the clamps on the hood)."""
+    return {n: b for n, b in s.hold.items() if n.startswith("Board ")}
 
 
 def bump_zone(v, i: float) -> tuple[float, float]:
@@ -553,6 +692,8 @@ def build() -> Script:
     for side in SIDES:
         HB.lock_snap(s, side, "lock_at", "lock_z")
     _board_holding(s)
+    _sen66_cradle(s)
+    _tongue_holding(s)
     _band_holes(s)
     return s
 
@@ -654,6 +795,19 @@ def board_bites(s: Script) -> tuple[list[tuple[float, ...]], float]:
     hull = (*(min(b[k] for b in boxes) for k in range(3)), *(max(b[k + 3] for b in boxes) for k in range(3)))
     i, r = v("bp_rib_i"), v("bp_rib_rise")
     return [hull], len(boxes) * i ** 3 / 3 * (1 / r + 1)
+
+
+def rest_bites(s: Script) -> dict:
+    """Where the base bites a part at rest by design (shape_study_check's rest_grip): the tongue's two crush ribs in
+    its nominal place (the layout's: centred in its grooves, so each tooth reaches clr_align + tg_rib_i into it). The
+    run reports one box for the base and the tongue, so one region round both teeth, and the bound for both: each
+    tooth's part past the tongue's face, b^2 over its band and b^3 / 3 over its ramp and its underside, b its bite."""
+    v = s.v
+    teeth = [b for n, b in s.hold.items() if n.startswith("Tongue rib")]
+    hull = (*(min(b[k] for b in teeth) for k in range(3)), *(max(b[k + 3] for b in teeth) for k in range(3)))
+    b = v("clr_align + tg_rib_i")
+    per = b * b * v("tg_rib_l") + b ** 3 / 3 * (1 / v("tg_rib_rise") + 1)
+    return {"ref_tongue": ([hull], len(teeth) * per)}
 
 def extremes(s: Script) -> list[dict]:
     """The SEN66 at the ends of its depth tolerance, its port face the datum: the body 21.8 and 20.8 deep and the plug
