@@ -16,8 +16,10 @@ owner accepted (PRINT_UNSLOPED); PRINT_BRIDGES lists every bridge and its span. 
 clear PETG windows over the LEDs, the labels inlaid black under them (bodies `label_co2`, `label_pm`), the flexure
 button over SW1 (its beam along z, centred on SW1, on the front's flat), the light sensor's round hole. The hole
 bands (whole rows, `shape_layout_a1.band_centres`): the intake on the left side, the outlet on the right side and on
-the base's back wall at the same rows. A locking snap low on each side wall (`hood_base.lock_snap`, B's values),
-behind the tongue, under the bands' 10 mm line, released through the base's floor.
+the base's back wall at the same rows. A locking snap low on each side wall, behind the tongue, under the bands' 10 mm
+line, released through the base's floor: on the right B's (`hood_base.lock_snap`), on the left reversed (`_left_snap`:
+J2's and J4's plugs stand where B's tab would come down, so the hood carries only a rigid catch and the base the
+spring, a beam cut free of its rim), both with B's values.
 
 Every position comes from the layout (comment "shape_layout_a1.layout_a1") or from interface.yaml (the board), as
 parameters; `placements` puts the references where the layout does. The check is `shape_study_check`.
@@ -32,6 +34,7 @@ import hood_base as HB
 import shape_layout as SL
 import shape_layout_a1 as SLA1
 import shape_study as SS
+import snapfit
 from sclib import Script
 
 DESIGN = "airq-mini-a"
@@ -73,7 +76,8 @@ PRINT_UNSLOPED = {
 # bridges (held at both ends, no cantilever), name -> span (an expression, <= 10 mm); build() adds each blind band
 # hole's skin (a hole_d disc over the hole cut from the face)
 PRINT_BRIDGES = {
-    # each locking pad's lip over its catch pocket, along y between the pad's ends (base, floor down)
+    # each locking pad's lip over its catch pocket, along y between the pad's ends (base, floor down); on the left the
+    # beam's lip over its pocket
     "Lock pocket left": "snap_len",
     "Lock pocket right": "snap_len",
 }
@@ -223,6 +227,13 @@ def _lock_params(s: Script) -> None:
     p("lock_at", "lock_front + clr_remove + (wall + lock_gap + 0.3) + (snap_arm + snap_len - 2 * clr_snap) / 2",
       "derived: the locking snaps' centre along the side walls: each tab's root web clr_remove behind the tongue's rear groove "
       "(the tab, its web and the base's notch need 19 mm; between the tongue and the board's rear corner there are 12)")
+    # the left snap, reversed (_left_snap): its beam on the base, the catch on the hood's wall
+    p("lock_at_l", "lock_front + clr_remove + (snap_arm + snap_len - 2 * clr_snap) / 2",
+      "derived: the left snap's centre along y: its beam's root clr_remove behind the tongue's rear groove (the catch then "
+      "comes down behind J4's plug room, test_left_catch_on_the_wall)")
+    p("lock_slit", 0.6, "the left snap's beam: the slits round it through the floor (outside it, past its end), wide enough that a 0.4 nozzle leaves them open")
+    p("lock_end", 1.2, "the left snap's beam: its length past the pocket (the pocket's lip, a bridge, held at both ends)")
+    p("lock_lead", 0.4, "the hood's left wall: a 45 deg lead-in on its bottom inside edge over the beam (the wall comes down past the beam's top)")
 
 
 BOARD_POSTS = ("FL", "FR", "RL", "RR")           # the base's corner guides (front/rear, left/right)
@@ -311,6 +322,9 @@ def _tongue_courtyards() -> dict:
 def _cradle_params(s: Script) -> None:
     """The SEN66's cradle (spec 'Holding the SEN66') and the tongue's grooves (spec 'Holding the tongue')."""
     p, v = s.param, s.v
+    # the base's front corners, cut back inside the hood's inner plan round (_front_rounds)
+    p("front_round_r", "(r_plan - wall - clr_snap + 0.02) / 0.991444861", "the front round cut's arc radius: its 15 deg chords 0.02 outside the core's round r_plan - wall - clr_snap (0.991444861 = cos 7.5 deg)")
+    p("front_round_z0", "wall - 0.5", "the front round cut's bottom: over the foot (reveal), under the guides' feet (wall - 0.3)")
     p("crib_t", 1.2, "SEN66 cradle ribs: thickness")
     p("crib_w", 3.0, "SEN66 cradle ribs: length along the module's edge")
     p("crib_h", 12.0, "SEN66 cradle ribs (the connector face's ends, the left and right ends): height over the module's bottom (spec: about 12)")
@@ -477,6 +491,114 @@ def _box(s: Script, name: str, x0, y0, z0, x1, y1, z1, target: str, op: str = "j
     s.box(name, [x0, y0, z0], [f"({x1}) - ({x0})", f"({y1}) - ({y0})", f"({z1}) - ({z0})"], operation=op, targets=[target])
 
 
+# the front round cut's arc: 6 chords over 90 deg, its points on front_round_r (cos and sin as numbers: SolidCraft's
+# trigonometry takes degrees, the generator's evaluator radians)
+_ARC = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(270, 179, -15)]
+
+
+def _front_rounds(s: Script) -> None:
+    """The base's front corners cut back inside the hood's inner plan round less clr_snap, as the base's core is: the
+    FL and FR guides' columns and the tongue's front groove stand in the corners, and the hood's inside is round there
+    (radius r_plan - wall about each front round's axis). The cut is the corner outside 6 chords whose ends lie on
+    front_round_r (the chords stay 0.02 off the core's round, so the cut never meets it), from front_round_z0 (over
+    the foot, under the guides' feet in the floor) to over the guides' tops."""
+    for side, cx, sg in (("left", "r_plan", 1), ("right", "W - r_plan", -1)):
+        edge = "-cut_over" if sg == 1 else "W + cut_over"
+        arc = [(f"({cx}) + ({sg}) * front_round_r * ({c:.9f})", f"r_plan + front_round_r * ({sn:.9f})") for c, sn in _ARC]
+        pts = [(edge, "-cut_over"), (cx, "-cut_over"), *arc, (edge, "r_plan")]
+        with s.sketch(f"Base front round {side} outline", "XY", offset="front_round_z0") as sk:
+            sk.polyline(pts)
+        s.extrude(f"Base front round {side}", f"Base front round {side} outline", "bp_top + 1 - front_round_z0",
+                  operation="cut", targets=["base"])
+
+
+def _lock_rooms(s: Script) -> None:
+    """A pocket behind the right locking tab in the hood's back frame (the left snap has no tab). A's frame returns run in to the panel's edge (about
+    5 mm), so their 45 deg slope (hood_base._frame) reaches the side wall at y D - frame_t - (panel x0 - groove_play -
+    wall), over the tab's free end and its flex room. The pocket clears the flex room and clr_snap over the tab's end
+    out past the catch, from under the hood's bottom to clr_snap over the tab; its roof the frame's own 45 deg (an
+    underside in the hood's face-down print), clr_snap up."""
+    for side in ("right",):
+        g = HB._lock(side, "lock_at", "lock_z")
+        pos = lambda o: HB._pos(g, o)                                   # noqa: E731
+        yf, xe = g["y_f"], f"({g['o_ti']}) + {g['hc']} + clr_snap"
+        pts = [(pos("wall"), f"({yf}) - 2"), (pos(g["o_to"]), f"({yf}) - 2"), (pos(g["o_to"]), yf), (pos(xe), yf),
+               (pos(xe), f"({yf}) + clr_snap + ({xe}) - wall"), (pos("wall"), f"({yf}) + clr_snap")]
+        # from under the hood's bottom: on the way on the frame under the tab passes the tab's room too
+        with s.sketch(f"Lock room {side} outline", "XY", offset="-cut_over") as sk:
+            sk.polyline(pts)
+        s.extrude(f"Lock room {side}", f"Lock room {side} outline", f"({g['z_t']}) + snap_len + clr_snap + cut_over",
+                  operation="cut", targets=["shell"])
+
+
+def left_beam(s: Script | None = None) -> dict:
+    """The left snap's expressions (`hood_base._lock`'s on the left at lock_at_l): y_r the beam's root, y_c..y_f the
+    catch, y_e the beam's end; x_out the beam's outer face (clr_snap in from the wall), x_in its inner face (wall
+    thick), x_room its flex room's inner edge (lock_gap in), x_slit the outer slit's outer edge (lock_slit out);
+    z_t..z the catch, hc its depth, clen its length."""
+    g = HB._lock("left", "lock_at_l", "lock_z")
+    b = {k: g[k] for k in ("y_r", "y_c", "y_f", "z_t", "z", "hc", "clen")}
+    b.update(x_out="wall + clr_snap", x_slit="wall + clr_snap - lock_slit", x_in="2 * wall + clr_snap",
+             x_room="2 * wall + clr_snap + lock_gap", y_e=f"({g['y_f']}) + clr_snap + lock_end", z_top="wall + rim_h")
+    return b
+
+
+def _left_snap(s: Script) -> None:
+    """The left locking snap, reversed (J2's and J4's plugs, plugged in from the left before the hood goes on, stand
+    where B's tab would come down). The hood: B's catch (square top, 45 deg lead-in below, its -y end tapered) on its
+    wall's inside, and a 45 deg lead-in on the wall's bottom inside edge over the beam. The base: its rim and floor
+    over the snap cut free as a beam along y (a U slot through the floor: lock_slit outside it through the foot,
+    lock_slit past its end, lock_gap inside it, its flex room), rooted at y_r, standing on the bed, wall thick, so it
+    flexes in x in the floor-down base's layers; B's pocket in its outer face (its lip a bridge, PRINT_BRIDGES); the
+    release a 45 deg face on its outer bottom edge under the pocket (hc run, release_w long from y_c + hc, where
+    hood_base.release_specs pushes), reached through the outer slit. Numbers: left_snap_specs."""
+    b = left_beam(s)
+    yr, yc, yf, ye, zt, zc, hc = (b[k] for k in ("y_r", "y_c", "y_f", "y_e", "z_t", "z", "hc"))
+    xs, xo, xi, xr = (b[k] for k in ("x_slit", "x_out", "x_in", "x_room"))
+    # the hood: the catch, as hood_base.lock_snap's on its tab, here on the wall
+    with s.sketch("Lock catch left outline", SS._XZ, offset=f"-({yc})") as sk:
+        sk.polyline([("wall - 0.3", zt), ("wall - 0.3", zc), (f"wall + {hc}", zc), (f"wall + {hc}", f"({zt}) + {hc}"), ("wall", zt)])
+    s.extrude("Lock catch left", "Lock catch left outline", b["clen"], operation="join", targets=["shell"], direction="negative")
+    with s.sketch("Lock catch left taper outline", "XY", offset=f"({zt}) - 0.1") as sk:
+        sk.polyline([("wall", f"({yc}) - 0.1"), ("wall", yc), (f"wall + {hc} + 0.1", f"({yc}) + {hc} + 0.1"),
+                     (f"wall + {hc} + 0.1", f"({yc}) - 0.1")])
+    s.extrude("Lock catch left taper", "Lock catch left taper outline", "lock_h + 0.2", operation="cut", targets=["shell"])
+    with s.sketch("Lock lead-in left outline", SS._XZ, offset=f"-({yr})") as sk:
+        sk.polyline([("wall + 0.1", "reveal - 0.1"), ("wall + 0.1", "reveal + lock_lead + 0.1"), ("wall - lock_lead - 0.1", "reveal - 0.1")])
+    s.extrude("Lock lead-in left", "Lock lead-in left outline", f"({ye}) - ({yr})", operation="cut", targets=["shell"],
+              direction="negative")
+    # the base: the beam cut free, its pocket, its release face
+    with s.sketch("Lock beam left outline", "XY", offset="-cut_over") as sk:
+        sk.polyline([(xs, yr), (xo, yr), (xo, ye), (xi, ye), (xi, yr), (xr, yr), (xr, f"({ye}) + lock_slit"),
+                     (xs, f"({ye}) + lock_slit")])
+    s.extrude("Lock beam left", "Lock beam left outline", "wall + rim_h + 1 + cut_over", operation="cut", targets=["base"])
+    s.box("Lock pocket left", [f"({xo}) - 0.1", f"({yc}) - clr_snap", f"({zt}) - clr_snap"],
+          ["lock_d + clr_snap + 0.1", f"({yf}) - ({yc}) + 2 * clr_snap", f"({zc}) - ({zt}) + 2 * clr_snap"],
+          operation="cut", targets=["base"])
+    with s.sketch("Lock release left outline", SS._XZ, offset=f"-(({yc}) + {hc})") as sk:
+        sk.polyline([(f"({xo}) - 0.1", "-0.1"), (f"({xo}) + {hc} + 0.1", "-0.1"), (f"({xo}) - 0.1", f"{hc} + 0.1")])
+    s.extrude("Lock release left", "Lock release left outline", "release_w", operation="cut", targets=["base"],
+              direction="negative")
+
+
+def left_snap_specs(v) -> dict:
+    """The left snap's numbers (`v` evaluates parameter expressions): a PETG cantilever (the beam) b = the rim's height
+    (z), wall thick (x), snap_arm from its root to the catch; strain = 1.5 t lock_d / L^2; hold = TAU_PETG over the
+    catch's root (clen x lock_h) or the beam's lip over the pocket (snap_len x its height), the smaller; push (this
+    side alone, over the catch's 45 deg lead-in) = k lock_d (1 + mu) / (1 - mu), k = 3 E I / L^3, I = b t^3 / 12; the
+    release `hood_base.release_specs`' (the same arm, thickness, catch and slot: the blade pushes the beam's 45 deg
+    face, hc run, where B's pushes the catch's)."""
+    b, L, t, d = v("wall + rim_h"), v("snap_arm"), v("wall"), v("lock_d")
+    k = 3.0 * snapfit.E_PETG * (b * t ** 3 / 12.0) / L ** 3
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    lip = v("wall + rim_h - lock_z - clr_snap")
+    out = {"arm": L, "b": b, "strain": 1.5 * t * d / L ** 2, "k_n_per_mm": k,
+           "hold_n": HB.TAU_PETG * min(v("snap_len - 2 * clr_snap") * v("lock_h"), v("snap_len") * lip),
+           "push_n": k * d * (1.0 + mu) / (1.0 - mu)}
+    out.update(HB.release_specs(v))
+    return out
+
+
 def _face(s: Script) -> None:
     """The light frame behind the face (the windows' surround and the divider between them, grown from the front
     wall), the windows, the button, the labels and the light sensor's window."""
@@ -616,6 +738,23 @@ def _sen66_cradle(s: Script) -> None:
     _post(s, "Cradle port right", "sen_x1 - crib_w", "crib_ry0", f0, "sen_x1", ry1, low)
 
 
+def _lead(s: Script, name: str, along: str, edge: str, sg: int, z_top: str, a0: str, a1: str) -> None:
+    """A 45 deg lead-in, tg_lead deep, on the top edge at (edge, z_top) of base material lying on the sg side of
+    `edge` (an x if the edge runs along y, a y if it runs along x): a wedge sketched across the edge and cut along it
+    from a0 to a1."""
+    d = "tg_lead"
+    u = lambda k: f"({edge}) + ({sg}) * ({k})"      # noqa: E731
+    pts = [(u("-0.1"), f"{z_top} - {d} - 0.1"), (u(f"{d} + 0.1"), f"{z_top} + 0.1"), (u("-0.1"), f"{z_top} + 0.1")]
+    if along == "y":
+        with s.sketch(f"{name} outline", SS._XZ, offset=f"-({a0})") as sk:
+            sk.polyline(pts)
+        s.extrude(name, f"{name} outline", f"({a1}) - ({a0})", operation="cut", targets=["base"], direction="negative")
+    else:
+        with s.sketch(f"{name} outline", "YZ", offset=a0) as sk:
+            sk.polyline(pts)
+        s.extrude(name, f"{name} outline", f"({a1}) - ({a0})", operation="cut", targets=["base"])
+
+
 def _tongue_holding(s: Script) -> None:
     """The tongue's two rigid grooves on the base (spec 'Holding the tongue'): round its front and rear edges from
     the floor (its stop), tongue_t + 2 clr_align wide: a bare-face cheek tg_grip along it, a parts-face cheek on the
@@ -631,13 +770,17 @@ def _tongue_holding(s: Script) -> None:
         _post(s, f"Tongue groove {g} left", xl0, ya, f0, xl1, yb, z1)
         _post(s, f"Tongue groove {g} right", xr0, ra, f0, xr1, rb, z1)
     _post(s, "Tongue groove rear end", xl0, "tongue_y1 + clr_align", f0, xr1, "tongue_y1 + clr_align + tg_wall", "tg_rear_z1")
-    # the lead-ins: the cheeks' top inner edges, and the rear wall's top front edge
-    fz, rz = v("tg_front_z1"), v("tg_rear_z1")
-    s.chamfer("Tongue groove front lead", [[v(xl1), v("(bp_fl_y1 + tongue_y0 + tg_grip) / 2"), fz],
-                                           [v(xr0), v("(bp_fl_y1 + tongue_y0 + tg_bare - clr_align) / 2"), fz]], "tg_lead", body="base")
-    s.chamfer("Tongue groove rear lead", [[v(xl1), v("tongue_y1 - tg_grip / 2"), rz], [v(xr0), v("tongue_y1 - tg_bare / 2"), rz],
-                                          [v("(bp_front_x0 + tongue_x1 + clr_align + tg_wall) / 2"), v("tongue_y1 + clr_align"), rz]],
-              "tg_lead", body="base")
+    # the lead-ins: a 45 deg wedge, tg_lead deep, along each top inner edge over that edge's own length (SMLib's
+    # chamfer fails where the edges meet at the cheeks' ends, against the FL guide and the rear wall)
+    for g, ya, yb, z1, ra, rb in (
+            ("front", "bp_fl_y1", "tongue_y0 + tg_grip", "tg_front_z1", "bp_fl_y1", "tongue_y0 + tg_bare - clr_align"),
+            ("rear", "tongue_y1 - tg_grip", "tongue_y1 + clr_align", "tg_rear_z1", "tongue_y1 - tg_bare + clr_align", "tongue_y1 + clr_align")):
+        _lead(s, f"Tongue groove {g} left lead", "y", xl1, -1, z1, ya, yb)
+        _lead(s, f"Tongue groove {g} right lead", "y", xr0, 1, z1, ra, rb)
+    _lead(s, "Tongue groove rear end lead", "x", "tongue_y1 + clr_align", 1, "tg_rear_z1", xl1, xr0)
+    # the tongue's way through the base's rim: the rim's pocket round (radius r_plan - 2 wall - clr_snap) at the front
+    # left corner crosses the tongue's front foot; cut between the cheeks, from the floor to over the rim
+    _box(s, "Tongue way", xl1, "tongue_y0 - clr_align", "wall", xr0, "tongue_y1 + clr_align", "wall + rim_h + 0.5", "base", "cut")
     pr = "(2 * clr_align + tg_rib_i)"
     _tooth(s, "Tongue rib front", xl1, 1, "tg_rib_yf", "tg_rib_z", pr, "tg_rib_rise", band="tg_rib_l")
     _tooth(s, "Tongue rib rear", xl1, 1, "tg_rib_yr", "tg_rib_z", pr, "tg_rib_rise", band="tg_rib_l")
@@ -744,11 +887,13 @@ def build() -> Script:
     s.held, s.hold = [], {}
     HB.hood_and_lbase(s, "W", "D", "H", plate="fillet")
     _face(s)
-    for side in SIDES:
-        HB.lock_snap(s, side, "lock_at", "lock_z")
+    HB.lock_snap(s, "right", "lock_at", "lock_z")
+    _left_snap(s)
+    _lock_rooms(s)
     _board_holding(s)
     _sen66_cradle(s)
     _tongue_holding(s)
+    _front_rounds(s)
     _band_holes(s)
     _well(s)
     return s
@@ -794,14 +939,39 @@ def keepouts(s: Script) -> list[dict]:
             hi = [max(a[k], b[k]) + r for k in range(3)]
             out.append(C.box(f"ko_{name}_{i}", *lo, *hi))
     out.append(C.box("ko_bay", "bay_x0", "bay_y0", "bay_z0", "bay_x1", "bay_y1", "bay_z1"))
+    # the USB-C cable's run (B's): down the channel and through the notch in front of the lips, and between them the
+    # mouth the lips leave
+    lip = "(cab_w - cable_mouth) / 2"
+    for i, b in enumerate(SLA1.cable_path(LAYOUT), 1):
+        out.append(C.box(f"ko_cable_{i}", b[0], b[1], b[2], b[3], "case_d - cable_lip_t", b[5]))
+        out.append(C.box(f"ko_cable_{i}_mouth", f"cab_x0 + {lip}", "case_d - cable_lip_t", b[2], f"cab_x1 - {lip}", "case_d", b[5]))
     return out
 
 
+def snap_rides(s: Script) -> tuple[list[tuple[float, ...]], float]:
+    """Where the locking catches ride over the base on the hood's way on (numbers): the left catch over the beam's lip
+    (from the beam's outer face to the catch's inner face, along the catch), the right over its pad (as
+    airq_mini_b's: from the catch's inner face to the pad's back, along the catch); both from the floor to the beam's
+    top (the check reports one box round both sides: each of its corners must fall in a region); the most a raised
+    hood may overlap the base there, per side lock_d over the catch's height and lead-in along snap_len."""
+    v = s.v
+    z0, z1 = v("wall - 0.3"), v("wall + rim_h") + 0.01
+    b = left_beam(s)
+    g = HB._lock("right", "lock_at", "lock_z")
+    o0, o1 = v(g["o_ti"]) - 0.01, v(f"({g['o_pf']}) + wall")
+    regions = [(v(b["x_out"]) - 0.01, v(b["y_c"]) - 0.01, z0, v(f"wall + {b['hc']}") + 0.01, v(b["y_f"]) + 0.01, z1),
+               (v("case_w") - o1, v(g["y_c"]) - 0.01, z0, v("case_w") - o0, v(g["y_f"]) + 0.01, z1)]
+    return regions, len(SIDES) * v("snap_len * lock_d * (lock_h + lock_d + clr_snap)")
+
+
 def flex_probes(s: Script) -> list[dict]:
-    """The locking tabs' flex rooms (`hood_base.lock_flex_room`) as probe boxes `flex_left`, `flex_right`: the check
-    keeps every body out of them."""
+    """The locking springs' flex rooms as probe boxes, kept clear of every body: `flex_left` the beam's (lock_gap less
+    clr_remove inside it, along it, from the bed to its top), `flex_right` the right tab's
+    (`hood_base.lock_flex_room`)."""
     import shape_study_check as C
-    return [C.box(f"flex_{side}", *HB.lock_flex_room(s, side, "lock_at", "lock_z")) for side in SIDES]
+    b = left_beam(s)
+    return [C.box("flex_left", b["x_in"], b["y_r"], 0.0, f"({b['x_room']}) - clr_remove", b["y_e"], b["z_top"]),
+            C.box("flex_right", *HB.lock_flex_room(s, "right", "lock_at", "lock_z"))]
 
 
 OPENINGS_IN = ("shell", "base")       # the openings are in the hood and in the base (the rear band, USB-C)
@@ -818,18 +988,39 @@ def opening_probes(s: Script) -> list[tuple[dict, str, str | None, str]]:
         x0, y0, x1, y1 = {"front": (u0, 0, u1, "wall"), "rear": (u0, "case_d - wall", u1, "case_d"),
                           "left": (0, u0, "wall", u1), "right": ("case_w - wall", u0, "case_w", u1)}[face]
         out.append((C.box(f"op_{kind}_{i}", x0, y0, z0, x1, y1, z1), kind, None, "wall"))
+    # the plug's way out through the back (spec 'USB-C and the cable'): the head's and the drop's section through the
+    # base's back wall, up to the hood's notch's roof (groove_play over the head's top); 0.5 round it at the sides,
+    # where the step's posts stand (open over their tops to the notch's roof: groove_play); from the 10 mm line (under
+    # it the low slabs take the drop)
+    out.append((C.box("op_usb", "head_x0 - 0.5", "case_d - wall", "open_min", "head_x1 + 0.5", "case_d", "head_z1 + groove_play + 0.5"),
+                "usb", "(head_x1 - head_x0) * (head_z1 + groove_play - open_min) + 2 * 0.5 * groove_play", "wall"))
     out.append((C.box("op_veml", "veml_x - veml_d / 2 - 0.5", 0, "veml_z - veml_d / 2 - 0.5", "veml_x + veml_d / 2 + 0.5", "wall",
                       "veml_z + veml_d / 2 + 0.5"), "veml", "3.141592653589793 * veml_d * veml_d / 4", "wall"))
     return out
 
 
-def low_probes(s: Script) -> list[dict]:
-    """Nothing opens below the 10 mm rule: a slab over each wall's thickness, from over the skirt's foot to
-    open_min, on the walls' flats (r_plan in from the corners)."""
+def low_probes(s: Script) -> list:
+    """Nothing opens below the 10 mm rule: a slab over each wall's thickness, from over the skirt's foot to open_min,
+    on the walls' flats (r_plan in from the corners). The back's (B's pattern) start over the back wall's foot bevel
+    (2 reveal): the U seam's slab each side by name (`low_rear_seam_<l|r>`: the assembly joint, not a vent), the
+    wall either side of the well, the plug's drop from its bottom to open_min (its room, all open: its section the
+    expected area), and under it the cable's mouth between the lips (cable_mouth over the slab's height) with the wall
+    either side of the channel."""
     import shape_study_check as C
     z0, z1 = "reveal + bed_chamfer", "open_min"
+    r0, (px0, px1, _, _) = "2 * reveal", HB.panel_exprs()
+    rear = "case_d - wall"
+    cable = C.box("low_rear_cable", "cab_x0", "case_d - cable_lip_t + 0.05", r0, "cab_x1", "case_d - 0.05", "drop_z0")
+    drop = C.box("low_rear_drop", "head_x0", rear, "drop_z0", "head_x1", "case_d", z1)
     return [C.box("low_front", "r_plan", 0, z0, "case_w - r_plan", "wall", z1),
-            C.box("low_rear", "r_plan", "case_d - wall", z0, "case_w - r_plan", "case_d", z1),
+            C.box("low_rear_seam_l", "r_plan", rear, r0, f"{px0} + 0.5", "case_d", z1),
+            C.box("low_rear_l", f"{px0} + 0.5", rear, r0, "head_x0", "case_d", z1),
+            C.box("low_rear_drop_l", "head_x0", rear, r0, "cab_x0", "case_d", "drop_z0"),
+            (cable, f"cable_mouth * (drop_z0 - {r0})", "cable_lip_t - 0.1"),
+            C.box("low_rear_drop_r", "cab_x1", rear, r0, "head_x1", "case_d", "drop_z0"),
+            (drop, f"(head_x1 - head_x0) * ({z1} - drop_z0)", "wall"),
+            C.box("low_rear_r", "head_x1", rear, r0, f"{px1} - 0.5", "case_d", z1),
+            C.box("low_rear_seam_r", f"{px1} - 0.5", rear, r0, "case_w - r_plan", "case_d", z1),
             C.box("low_left", 0, "r_plan", z0, "wall", "case_d - r_plan", z1),
             C.box("low_right", "case_w - wall", "r_plan", z0, "case_w", "case_d - r_plan", z1)]
 
@@ -844,25 +1035,30 @@ def board_column(s: Script) -> list[dict]:
 def board_bites(s: Script) -> tuple[list[tuple[float, ...]], float]:
     """Where the board (going in, or at rest) may meet the base by design (shape_study_check): its four crush bumps.
     The run reports one box for the board and the base, so one region round all four bumps' teeth, and the bound for
-    them all: each tooth's part inside the board's outline at the nominal bite, the tooth's section past the edge is b^2
-    where its bite is b, so over its height i^3 / 3 (1 / r + 1), four times."""
+    them all: each tooth's part inside the board's outline at the nominal bite i, four times (`tooth_bite`)."""
     v = s.v
     boxes = [v_ for n, v_ in s.hold.items() if n.startswith("Board bump")]
     hull = (*(min(b[k] for b in boxes) for k in range(3)), *(max(b[k + 3] for b in boxes) for k in range(3)))
-    i, r = v("bp_rib_i"), v("bp_rib_rise")
-    return [hull], len(boxes) * i ** 3 / 3 * (1 / r + 1)
+    return [hull], len(boxes) * tooth_bite(v("bp_rib_i"), v("bp_rib_rise"))
+
+
+def tooth_bite(b: float, rise: float, band: float = 0.0) -> float:
+    """The volume of a `_tooth` past a face it bites b into. Its XY flanks (90 deg) meet at the full tip while the z
+    profile cuts the tip back by d, so the section past the face is b^2 - d^2 (not (b - d)^2): over the entry ramp
+    (d = rise t, t up to b / rise) 2 b^3 / (3 rise), over the 45 deg underside 2 b^3 / 3, over a flat band b^2 each mm.
+    (The first full check measured the board's four bumps at 0.020 mm3: this, not the b^3 / 3 first written.)"""
+    return b * b * band + 2 * b ** 3 / 3 * (1 / rise + 1)
 
 
 def rest_bites(s: Script) -> dict:
     """Where the base bites a part at rest by design (shape_study_check's rest_grip): the tongue's two crush ribs in
     its nominal place (the layout's: centred in its grooves, so each tooth reaches clr_align + tg_rib_i into it). The
     run reports one box for the base and the tongue, so one region round both teeth, and the bound for both: each
-    tooth's part past the tongue's face, b^2 over its band and b^3 / 3 over its ramp and its underside, b its bite."""
+    tooth's part past the tongue's face (`tooth_bite`, b = clr_align + tg_rib_i its bite, over its band tg_rib_l)."""
     v = s.v
     teeth = [b for n, b in s.hold.items() if n.startswith("Tongue rib")]
     hull = (*(min(b[k] for b in teeth) for k in range(3)), *(max(b[k + 3] for b in teeth) for k in range(3)))
-    b = v("clr_align + tg_rib_i")
-    per = b * b * v("tg_rib_l") + b ** 3 / 3 * (1 / v("tg_rib_rise") + 1)
+    per = tooth_bite(v("clr_align + tg_rib_i"), v("tg_rib_rise"), v("tg_rib_l"))
     return {"ref_tongue": ([hull], len(teeth) * per)}
 
 def extremes(s: Script) -> list[dict]:

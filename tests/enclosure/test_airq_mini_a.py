@@ -8,6 +8,7 @@ locking snaps, the print rules, the registration. SolidCraft tests (skipped with
 the check design.
 """
 import math
+import re
 
 import pytest
 
@@ -209,21 +210,139 @@ def test_lock_snaps_specs():
 
 def test_lock_snaps_below_the_bands():
     """Spec 'Joint': each snap low on its side wall, the tab's top WEB under the bands' lowest hole edge."""
-    tab_top = V("lock_z - lock_h + snap_len")
+    tab_top = max(V("lock_z - lock_h + snap_len"), V("wall + rim_h"))         # the right tab, the left beam
     for kind, face, (u0, u1, z0, z1) in M.fields(S):
         assert tab_top <= V(z0) - SL.WEB + 1e-9, (kind, face)
     assert V("lock_z - lock_h - clr_snap") >= V("wall")                         # its pocket over the floor
 
 
 def test_lock_snaps_behind_the_tongue():
-    """The tab's root web and the base's notch start clr_remove behind the tongue's rear groove (lock_front), and the
-    base's pad ends inside the rim."""
-    for side in M.SIDES:
-        notch = _box(f"Lock notch {side}")
-        assert notch[1] >= V("lock_front") - 1e-9
-        assert notch[1] >= V("tongue_y1") + V("clr_remove")
-        pad = _box(f"Lock pad {side}")
-        assert pad[4] <= V("D - 2 * wall - clr_snap") + 1e-9
+    """The right tab's root web and the base's notch start clr_remove behind the tongue's rear groove (lock_front), and
+    the base's pad ends inside the rim; on the left the beam's root does."""
+    notch = _box("Lock notch right")
+    assert notch[1] >= V("lock_front") - 1e-9
+    assert notch[1] >= V("tongue_y1") + V("clr_remove")
+    pad = _box("Lock pad right")
+    assert pad[4] <= V("D - 2 * wall - clr_snap") + 1e-9
+    assert V(M.left_beam(S)["y_r"]) >= V("lock_front + clr_remove") - 1e-9
+
+
+# --- the left snap: its spring on the base --------------------------------------------------------------
+
+def test_left_snap_reversed():
+    """On the left J2's and J4's plugs (plugged in before the hood goes on) stand where B's tab would come down: the
+    left snap is reversed. The hood carries only a rigid catch on its wall, the base the spring: no tab, notch, pad
+    or lock room on the left; the right snap is B's."""
+    for n in ("Lock tab left", "Lock notch left", "Lock pad left", "Lock room left"):
+        assert n not in CMDS, n
+    for n in ("Lock tab right", "Lock notch right", "Lock pad right", "Lock room right", "Lock catch left", "Lock beam left"):
+        assert n in CMDS, n
+
+
+def test_left_catch_on_the_wall():
+    """B's catch (square top, 45 deg lead-in below, its -y end tapered 45 deg) on the hood's left wall's inside, at
+    most wall + hc in from the outside; it comes down behind every keepout it would otherwise pass (J4's plug room
+    is the nearest), clr_align clear."""
+    b = M.left_beam(S)
+    c = CMDS["Lock catch left"]
+    assert c["operation"] == "join" and c["targets"] == ["shell"] and V(c["distance"]) == pytest.approx(V(b["clen"]))
+    xs = [q[0] for q in _sketch_points("Lock catch left outline")]
+    zs = [q[1] for q in _sketch_points("Lock catch left outline")]
+    assert min(xs) == pytest.approx(V("wall - 0.3")) and max(xs) == pytest.approx(V("wall") + V(b["hc"]))
+    assert (min(zs), max(zs)) == pytest.approx((V(b["z_t"]), V(b["z"])))
+    assert CMDS["Lock catch left taper"]["operation"] == "cut"
+    yc, yf, xo = V(b["y_c"]), V(b["y_f"]), V("wall") + V(b["hc"])
+    for st in M.keepouts(S):
+        p = st["params"]
+        x0, y0 = V(p["corner"][0]), V(p["corner"][1])
+        y1 = y0 + V(p["width"])
+        if x0 < xo:
+            assert y1 + V("clr_align") <= yc + 1e-9 or y0 >= yf + V("clr_align") - 1e-9, p["name"]
+
+
+def test_left_beam_cut_free():
+    """The base's rim and floor over the snap become a beam along y (flexing in x, in the floor-down base's layers):
+    a U slot through the floor frees it, lock_slit outside it (through the foot under the hood's wall) and past its
+    end, lock_gap inside it (its flex room); it stands on the bed, rooted at y_r, wall thick, the rim's height."""
+    b = M.left_beam(S)
+    c = CMDS["Lock beam left"]
+    assert c["operation"] == "cut" and c["targets"] == ["base"]
+    i = next(i for i, k in enumerate(S.commands) if k["command"] == "sketch.create" and k["params"]["name"] == "Lock beam left outline")
+    assert V(S.commands[i]["params"]["offset"]) < 0 and V(S.commands[i]["params"]["offset"]) + V(c["distance"]) >= V("wall + rim_h")
+    pts = _sketch_points("Lock beam left outline")
+    xo0, xo1, xi0, xi1 = (V(b[k]) for k in ("x_slit", "x_out", "x_in", "x_room"))
+    assert xo1 - xo0 == pytest.approx(V("lock_slit")) and V("lock_slit") >= 0.6
+    assert xo1 == pytest.approx(V("wall + clr_snap")) and xi0 - xo1 == pytest.approx(V("wall"))
+    assert xi1 - xi0 == pytest.approx(V("lock_gap"))
+    assert {round(q[0], 6) for q in pts} == {round(x, 6) for x in (xo0, xo1, xi0, xi1)}
+    ys = sorted({round(q[1], 6) for q in pts})
+    assert ys == pytest.approx([V(b["y_r"]), V(b["y_e"]), V(b["y_e"]) + V("lock_slit")])
+    assert V(b["y_r"]) == pytest.approx(V(b["y_c"]) - V("snap_arm"))
+    assert V(b["y_e"]) == pytest.approx(V(b["y_f"]) + V("clr_snap + lock_end"))
+    # its end clr_snap short of the frame's slope at the wall (hood_base._frame: 45 deg down to the wall)
+    foot = V("D - frame_t") - (SLA1.panel(LAY)[0] - V("groove_play") - V("wall"))
+    assert V(b["y_e"]) <= foot - V("clr_snap") + 1e-9
+    # its flex room stays clear of the RL guide (bp_arm_o from the outside)
+    assert xi1 <= V("bp_arm_o") + 1e-9
+
+
+def test_left_pocket_on_the_beam():
+    """B's pocket (lock_d + clr_snap deep, clr_snap round the catch) in the beam's outer face; over it the beam's lip,
+    at least lock_h high (the hold's sheared height), a bridge along y (PRINT_BRIDGES)."""
+    b = M.left_beam(S)
+    pk = _box("Lock pocket left")
+    assert pk[0] == pytest.approx(V("wall + clr_snap - 0.1")) and pk[3] == pytest.approx(V("wall + 2 * clr_snap + lock_d"))
+    assert (pk[1], pk[4]) == pytest.approx((V(b["y_c"]) - V("clr_snap"), V(b["y_f"]) + V("clr_snap")))
+    assert (pk[2], pk[5]) == pytest.approx((V(b["z_t"]) - V("clr_snap"), V(b["z"]) + V("clr_snap")))
+    assert V("wall + rim_h") - pk[5] >= V("lock_h")
+    assert CMDS["Lock pocket left"]["targets"] == ["base"] and M.PRINT_BRIDGES["Lock pocket left"] == "snap_len"
+    assert pk[4] - pk[1] == pytest.approx(V("snap_len"))
+    assert pk[4] + V("lock_end") <= V(b["y_e"]) + 1e-9
+
+
+def test_left_release_under_the_pocket():
+    """Opening, as B's: a 2-3 mm flat blade pushed up through the beam's outer slit meets a 45 deg face on the beam's
+    outer bottom edge (hc run), from y_c + hc for release_w (where hood_base.release_specs pushes), and pushes the
+    beam in off the catch."""
+    b = M.left_beam(S)
+    c = CMDS["Lock release left"]
+    assert c["operation"] == "cut" and c["targets"] == ["base"] and V(c["distance"]) == pytest.approx(V("release_w"))
+    i = next(i for i, k in enumerate(S.commands) if k["command"] == "sketch.create" and k["params"]["name"] == "Lock release left outline")
+    assert V(S.commands[i]["params"]["offset"]) == pytest.approx(-(V(b["y_c"]) + V(b["hc"])))
+    pts = _sketch_points("Lock release left outline")
+    xo, hc = V("wall + clr_snap"), V(b["hc"])
+    face = [q for q in pts if abs(q[0] + q[1] - (xo + hc)) < 1e-6]
+    assert len(face) == 2                                          # the 45 deg face through (xo + hc, 0) and (xo, hc)
+    assert min(q[1] for q in face) < 0 and max(q[1] for q in face) > hc and min(q[0] for q in face) < xo
+    # the blade's way up: the slit under the face is at least release_t wide
+    assert xo + hc - V(b["x_slit"]) >= V("release_t") - 1e-9
+
+
+def test_left_wall_lead_in():
+    """The hood's left wall's bottom inside edge over the beam: a 45 deg lead-in lock_lead high, so the wall comes
+    down past the beam's top even with the hood's clr_snap of play taken up toward it."""
+    b = M.left_beam(S)
+    c = CMDS["Lock lead-in left"]
+    assert c["operation"] == "cut" and c["targets"] == ["shell"]
+    pts = _sketch_points("Lock lead-in left outline")
+    w, rv, ll = V("wall"), V("reveal"), V("lock_lead")
+    face = [q for q in pts if abs((q[0] - w) - (q[1] - rv - ll)) < 1e-6]
+    assert len(face) == 2 and ll >= V("clr_snap")
+    assert min(q[0] for q in face) < w - ll and max(q[0] for q in face) > w
+    i = next(i for i, k in enumerate(S.commands) if k["command"] == "sketch.create" and k["params"]["name"] == "Lock lead-in left outline")
+    y0 = -V(S.commands[i]["params"]["offset"])
+    assert y0 <= V(b["y_r"]) + 1e-9 and y0 + V(c["distance"]) >= V(b["y_e"]) - 1e-9
+
+
+def test_left_snap_specs():
+    """The beam (wall thick, the rim's height, snap_arm to the catch): strain under the limit, the catch's root (or the
+    lip) sheared >= 20 N, a hand's push (no stiffer than one of B's tabs), and B's release (release_specs: the same
+    arm, thickness and catch)."""
+    sp = M.left_snap_specs(V)
+    assert sp["arm"] == V("snap_arm") and sp["b"] == pytest.approx(V("wall + rim_h"))
+    assert sp["strain"] <= snapfit.STRAIN_MAX and sp["hold_n"] >= 20.0
+    assert sp["push_n"] <= HB.lock_snap_specs(V)["push_n"] / 2 + 1e-9
+    assert sp["release_ok"] and sp["release_margin"] > 0
 
 
 # --- holding the board -----------------------------------------------------------------------------------
@@ -339,16 +458,15 @@ def test_board_posts_clear_the_keepouts():
     avoid["antenna way"] = _grow((a[0], a[1], a[2], a[3], a[4], H), V("clr_align") - eps)
     light = SL.keepouts(LAY)["face_light"]
     avoid["light path"] = (light[0], V("wall"), light[2], light[3], V("tongue_y0"), light[5])
-    for side in M.SIDES:
-        g = HB._lock(side, "lock_at", "lock_z")
-        arm, catch = V(f"{g['o_ti']} + clr_snap"), V(f"{g['o_ti']} + {g['hc']} + clr_snap")
-        W = V("W")
-        lo = (lambda o: (V("wall"), o)) if side == "left" else (lambda o: (W - o, W - V("wall")))
-        xa, xc = lo(arm), lo(catch)
-        avoid[f"arm {side}"] = (xa[0], V(f"({g['y_r']}) - ({g['w45']})"), V(g["z_t"]) - V("clr_snap"), xa[1], V(g["y_f"]) + V("clr_snap"), H)
-        avoid[f"catch {side}"] = (xc[0], V(g["y_c"]) - V("clr_snap"), V(g["z_t"]) - V("clr_snap"), xc[1], V(g["y_f"]) + V("clr_snap"), H)
-        avoid[f"pocket {side}"] = _box(f"Lock pocket {side}")
-        avoid[f"release {side}"] = _box(f"Lock release {side}")
+    g = HB._lock("right", "lock_at", "lock_z")
+    W = V("W")
+    arm, catch = V(f"{g['o_ti']} + clr_snap"), V(f"{g['o_ti']} + {g['hc']} + clr_snap")
+    avoid["arm right"] = (W - arm, V(f"({g['y_r']}) - ({g['w45']})"), V(g["z_t"]) - V("clr_snap"), W - V("wall"), V(g["y_f"]) + V("clr_snap"), H)
+    avoid["catch right"] = (W - catch, V(g["y_c"]) - V("clr_snap"), V(g["z_t"]) - V("clr_snap"), W - V("wall"), V(g["y_f"]) + V("clr_snap"), H)
+    avoid["pocket right"] = _box("Lock pocket right")
+    avoid["release right"] = _box("Lock release right")
+    b = M.left_beam(S)
+    avoid["beam left"] = (V(b["x_slit"]), V(b["y_r"]), 0.0, V(b["x_room"]), V(b["y_e"]) + V("lock_slit"), H)
     for n, b in posts.items():
         for k, o in avoid.items():
             assert not _meets(b, o), (n, k)
@@ -509,9 +627,16 @@ def test_tongue_in_rigid_grooves():
         if c["command"] == "solid.box" and q.get("operation") == "join" and q.get("targets") == ["shell"]:
             x, y, z = (V(e) for e in q["corner"])
             assert not _meets((x, y, z, x + V(q["length"]), y + V(q["width"]), z + V(q["height"])), tb), q["name"]
-    for n in ("Tongue groove front lead", "Tongue groove rear lead"):
-        assert n in _chamfers() and _chamfers()[n]["distance"] == "tg_lead"
+    # the lead-ins: a 45 deg wedge cut along each top inner edge over its own length (no corner blend: SMLib's chamfer
+    # fails where three edges meet at the cheeks' ends), tg_lead deep
     assert V("tg_lead") == 0.6
+    leads = {"front left", "front right", "rear left", "rear right", "rear end"}
+    for n in leads:
+        pts = _sketch_points(f"Tongue groove {n} lead outline")
+        us = sorted({round(a, 6) for a, _ in pts})
+        zs = sorted({round(b, 6) for _, b in pts})
+        assert us[-1] - us[0] == pytest.approx(V("tg_lead + 0.2")) and zs[-1] - zs[0] == pytest.approx(V("tg_lead + 0.2")), n
+        assert CMDS[f"Tongue groove {n} lead"]["operation"] == "cut", n
 
 
 def test_tongue_grooves_keep_off_parts_and_veml():
@@ -781,6 +906,362 @@ def test_keepouts_take_the_down_angle_plug():
     assert set(M.PLUG_REFS) <= set(ko)
 
 
+def _probe_box(c):
+    q = c["params"]
+    x, y, z = (V(e) for e in q["corner"])
+    return x, y, z, x + V(q["length"]), y + V(q["width"]), z + V(q["height"])
+
+
+def test_keepouts_take_the_cable():
+    """The USB-C cable's run (shape_layout_a1.cable_path) as B's: in front of the lips (`ko_cable_<i>`) and between
+    them, the mouth the lips leave (`ko_cable_<i>_mouth`)."""
+    ko = {c["params"]["body_name"]: _probe_box(c) for c in M.keepouts(S)}
+    for i, b in enumerate(SLA1.cable_path(LAY), 1):
+        run, mouth = ko[f"ko_cable_{i}"], ko[f"ko_cable_{i}_mouth"]
+        assert run[0] == pytest.approx(b[0]) and run[3] == pytest.approx(b[3]) and run[4] == pytest.approx(V("D - cable_lip_t"))
+        assert mouth[3] - mouth[0] == pytest.approx(V("cable_mouth")) and mouth[4] == pytest.approx(V("D"))
+        assert run[2] == pytest.approx(b[2]) and run[5] == pytest.approx(b[5])
+
+
+def test_snap_rides_cover_both_catches():
+    """The locking catches ride over the base on the hood's way on: the right one over its pad (B's snap_rides), the
+    left one over the beam's lip (its part in from the beam's face, along the catch, up to the beam's top); one
+    region per side, inside the case's walls, the bound lock_d over the catch's height and length per side. The two
+    regions share their z extent (the check reports one box round both sides' overlaps: its corners must each fall
+    in a region)."""
+    regions, bound = M.snap_rides(S)
+    assert len(regions) == 2
+    assert bound == pytest.approx(2 * V("snap_len * lock_d * (lock_h + lock_d + clr_snap)"))
+    l, r = regions
+    assert 0 < l[0] < l[3] < V("W") / 2 < r[0] < r[3] < V("W")
+    b = M.left_beam(S)
+    assert l[0] <= V("wall + clr_snap") and l[3] >= V("wall") + V(b["hc"])
+    assert l[1] <= V(b["y_c"]) and l[4] >= V(b["y_f"]) and l[5] >= V("wall + rim_h")
+    assert (l[2], l[5]) == (r[2], r[5])
+
+
+def test_left_flex_probe():
+    """flex_left: the beam's flex room (lock_gap inside it, along it, floor to its top), kept clear of every body."""
+    fl = next(p for p in M.flex_probes(S) if p["params"]["name"] == "flex_left")["params"]
+    b = M.left_beam(S)
+    c = [V(x) for x in fl["corner"]]
+    assert c[0] == pytest.approx(V(b["x_in"])) and c[0] + V(fl["length"]) <= V(b["x_room"]) + 1e-9
+    assert c[1] == pytest.approx(V(b["y_r"])) and c[1] + V(fl["width"]) == pytest.approx(V(b["y_e"]))
+    assert c[2] >= 0 and c[2] + V(fl["height"]) <= V("wall + rim_h") + 1e-9
+
+
+def test_usb_opening_probe():
+    """op_usb: over the head's and the drop's section through the back wall, from the 10 mm line to over the notch's
+    roof, 0.5 round it at the sides (the posts); its open area the plug's section from open_min to the notch's roof,
+    and the gaps over the posts' tops."""
+    ops = {c["params"]["body_name"]: (c, k, exp, d) for c, k, exp, d in M.opening_probes(S)}
+    c, kind, exp, depth = ops["op_usb"]
+    b = _probe_box(c)
+    assert kind == "usb" and V(depth) == pytest.approx(V("wall"))
+    assert b[0] == pytest.approx(V("head_x0 - 0.5")) and b[3] == pytest.approx(V("head_x1 + 0.5"))
+    assert b[2] == pytest.approx(V("open_min")) and b[5] > V("head_z1 + groove_play")
+    assert V(exp) == pytest.approx(V("(head_x1 - head_x0) * (head_z1 + groove_play - open_min) + 2 * 0.5 * groove_play"))
+
+
+def test_low_probes_split_round_the_drop():
+    """The back's slabs (B's pattern): the seam's two by name, the wall beside the well, the plug's drop from its
+    bottom to open_min (all open, the plug's room: its section the expected area), the cable's mouth between the lips
+    under it (cable_mouth over its height) and the wall beside the channel; every other slab all material."""
+    got = {}
+    for e in M.low_probes(S):
+        c, exp, depth = e if isinstance(e, tuple) else (e, None, None)
+        got[c["params"]["body_name"]] = (_probe_box(c), exp, depth)
+    rear = {n for n in got if n.startswith("low_rear")}
+    assert rear == {"low_rear_seam_l", "low_rear_l", "low_rear_drop_l", "low_rear_cable", "low_rear_drop_r", "low_rear_drop",
+                    "low_rear_r", "low_rear_seam_r"}
+    drop, dexp, _ = got["low_rear_drop"]
+    assert drop[0] == pytest.approx(V("head_x0")) and drop[3] == pytest.approx(V("head_x1"))
+    assert drop[2] == pytest.approx(V("drop_z0")) and drop[5] == pytest.approx(V("open_min"))
+    assert V(dexp) == pytest.approx(V("(head_x1 - head_x0) * (open_min - drop_z0)"))
+    cab, cexp, cdepth = got["low_rear_cable"]
+    assert cab[5] == pytest.approx(V("drop_z0")) and V(cexp) == pytest.approx(V("cable_mouth * (drop_z0 - 2 * reveal)"))
+    # the slabs tile the back's flat from r_plan to W - r_plan
+    xs = sorted((b[0], b[3]) for n, (b, _, _) in got.items() if n in rear and n not in ("low_rear_drop", "low_rear_cable",
+                                                                                         "low_rear_drop_l", "low_rear_drop_r"))
+    assert xs[0][0] == pytest.approx(V("r_plan")) and xs[-1][1] == pytest.approx(V("W - r_plan"))
+    assert got["low_rear_l"][0][3] == pytest.approx(V("head_x0")) and got["low_rear_r"][0][0] == pytest.approx(V("head_x1"))
+
+
 def test_registered():
     assert encbuild.DESIGNS["airq-mini-a"] == "airq_mini_a"
     assert M.DESIGN == "airq-mini-a" and M.OUTPUT == "airq-mini-a.sc"
+
+
+
+# --- clear of the hood's inside (found by the first full check) --------------------------------------------
+
+def _tooth_bite(b, rise, band=0.0):
+    """The part of one of `_tooth`'s teeth past a face it bites b into: its XY flanks meet at the full tip while the z
+    profile cuts the tip back by d, so the section past the face is b^2 - d^2; over the ramp (d = rise t) and the 45
+    deg underside (d = t), 2 b^3 / 3 each over the slope, and b^2 over a flat band."""
+    return b * b * band + 2 * b ** 3 / 3 * (1 / rise + 1)
+
+
+def test_bite_bounds_follow_the_tooth():
+    """The board's four bumps and the tongue's two ribs: the check's bounds are the teeth's real bite volumes (the
+    first check measured 0.020 mm3 for the four bumps, twice the old b^3 / 3 bound)."""
+    _, bound = M.board_bites(S)
+    assert bound == pytest.approx(4 * _tooth_bite(V("bp_rib_i"), V("bp_rib_rise")))
+    assert 0.0195 < bound < 0.0205
+    (_, tb), = M.rest_bites(S).values()
+    assert tb == pytest.approx(2 * _tooth_bite(V("clr_align + tg_rib_i"), V("tg_rib_rise"), V("tg_rib_l")))
+
+
+def _round_ok(x, y, cx, r):
+    """(x, y) inside the hood's front inner round about (cx, r_plan) less `r` (the inner radius r_plan - wall), or
+    on the flats."""
+    rp = V("r_plan")
+    if y >= rp or (cx < V("W") / 2 and x >= cx) or (cx > V("W") / 2 and x <= cx):
+        return True
+    return math.hypot(x - cx, y - rp) <= V("r_plan - wall") - r + 1e-9
+
+
+def test_front_corners_cut_to_the_hood_round():
+    """The base's front corners (the FL and FR guides, the tongue's front groove) cut back inside the hood's inner
+    plan round less clr_snap, as the base's core is: a cut of chords outside a circle r_plan - wall - clr_snap round
+    each front round's axis, from below the guides' feet to over their tops."""
+    rp, R = V("r_plan"), V("r_plan - wall - clr_snap")
+    for side, cx in (("left", rp), ("right", V("W - r_plan"))):
+        pts = _sketch_points(f"Base front round {side} outline")
+        arc = [q for q in pts if abs(math.hypot(q[0] - cx, q[1] - rp) - V("front_round_r")) < 1e-6]
+        assert len(arc) >= 7
+        assert CMDS[f"Base front round {side}"]["operation"] == "cut"
+        assert CMDS[f"Base front round {side}"]["targets"] == ["base"]
+        # every chord stays outside the core's round (the cut leaves the core) and inside the hood's less clr_align
+        for a, b in zip(arc, arc[1:]):
+            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            assert R < math.hypot(mid[0] - cx, mid[1] - rp) < V("r_plan - wall - clr_align")
+        assert V("front_round_r") < V("r_plan - wall - clr_align")
+    assert V("front_round_z0") < min(b[2] for n, b in M.hold_boxes(S).items() if n.startswith(("Board post F", "Tongue groove front")))
+    assert V("front_round_z0") > V("reveal")
+
+
+def test_tongue_way_through_the_rim():
+    """The base's rim corner (its pocket's round, radius r_plan - 2 wall - clr_snap) crosses the tongue's front foot:
+    the tongue's way is cut through it, between the grooves' cheeks, before the crush ribs go on."""
+    c = _box("Tongue way")
+    assert CMDS["Tongue way"]["operation"] == "cut"
+    assert c[0] == pytest.approx(V("tongue_x0 - clr_align")) and c[3] == pytest.approx(V("tongue_x1 + clr_align"))
+    assert c[1] <= V("tongue_y0 - clr_align") + 1e-9 and c[4] >= V("tongue_y1 + clr_align") - 1e-9
+    assert c[2] <= V("wall") + 1e-9 and c[5] >= V("wall + rim_h")
+    assert c[5] < V("tg_rib_z - (2 * clr_align + tg_rib_i)")          # under the ribs
+    names = [c["params"].get("name") for c in S.commands]
+    assert names.index("Tongue way") < names.index("Tongue rib front")
+    # the rim's round crossed the tongue there (why the cut is needed)
+    rp, rr = V("r_plan"), V("r_plan - 2 * wall - clr_snap")
+    assert math.hypot(V("tongue_x0") - rp, V("tongue_y0") - rp) > rr
+
+
+def test_cable_runs_clear_the_front_rounds():
+    """Every cable run's keep-out (a square of the cable round its path) inside the hood's inner plan rounds."""
+    rp = V("r_plan")
+    for c in M.keepouts(S):
+        n = c["params"]["body_name"]
+        if not n.startswith(("ko_gh_", "ko_qwiic_")):
+            continue
+        b = _probe_box(c)
+        for x in (b[0], b[3]):
+            for y in (b[1], b[4]):
+                assert _round_ok(x, y, rp, 0) and _round_ok(x, y, V("W - r_plan"), 0), (n, x, y)
+
+
+def test_lock_room_clears_the_frame():
+    """The hood's back frame (its side returns run in to the panel's edge, about 5 mm) slopes 45 deg down to the side
+    wall at y D - frame_t - (panel x0 - groove_play - wall), over the tab's free end: a pocket behind each tab, its roof
+    the same 45 deg, clr_snap over the tab's end, from the wall to past the catch."""
+    xf0 = SLA1.panel(LAY)[0] - V("groove_play")
+    foot = V("D - frame_t") - (xf0 - V("wall"))
+    for side in ("right",):                                          # the left has no tab (test_left_snap_reversed)
+        g = HB._lock(side, "lock_at", "lock_z")
+        yf = V(g["y_f"])
+        assert foot < yf                                             # the fault: the slope reaches over the free end
+        pts = _sketch_points(f"Lock room {side} outline")
+        sg = 1 if side == "left" else -1
+        o = [((q[0] if sg == 1 else V("W") - q[0]), q[1]) for q in pts]        # inward offsets from the outside
+        assert min(q[0] for q in o) == pytest.approx(V("wall"))
+        assert min(q[1] for q in o) < foot                           # from below the slope's foot
+        roof = sorted((q for q in o if q[1] > yf + 1e-6), key=lambda q: q[0])
+        assert roof[0] == pytest.approx((V("wall"), yf + V("clr_snap")))
+        (o0, y0), (o1, y1) = roof[0], roof[-1]
+        assert y1 - y0 == pytest.approx(o1 - o0)                     # 45 deg, as the frame's own slope
+        assert o1 >= V(f"{g['o_ti']} + {g['hc']}") + V("clr_snap") - 1e-9
+        assert CMDS[f"Lock room {side}"]["operation"] == "cut" and CMDS[f"Lock room {side}"]["targets"] == ["shell"]
+        # from under the hood's bottom (the frame under the tab passes the room on the way on) to over the tab
+        i = next(i for i, c in enumerate(S.commands) if c["command"] == "sketch.create" and c["params"]["name"] == f"Lock room {side} outline")
+        z0 = V(S.commands[i]["params"]["offset"])
+        assert z0 < V("reveal") and z0 + V(CMDS[f"Lock room {side}"]["distance"]) >= V(g["z_t"]) + V("snap_len + clr_snap") - 1e-9
+        # the tab's free end keeps clr_snap to the frame: the roof over its outer face is clr_snap + its offset up
+        assert y0 + (V(g["o_to"]) - o0) - yf >= V("clr_snap")
+
+
+# --- SolidCraft ------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def built(cli):
+    return encbuild.build("airq-mini-a", cli, commit=False)
+
+
+# hood_base.inlay_labels joins every glyph into one body per label: SolidCraft notes the disjoint pieces (the intent)
+LABEL_NOTE = re.compile(r"Label (co2|pm)( sub)?: the joined piece doesn't touch `label_(co2|pm)`, so `label_\3` is now in \d+ separate pieces")
+
+
+def test_build_and_bounding_box(built):
+    rest = [w for w in built["warnings"] if not LABEL_NOTE.match(w)]
+    assert not rest, rest
+    assert sorted(built["bodies"]) == sorted(S.bodies)
+    box = encbuild.union(built["bodies"].values())
+    assert box["min"] == pytest.approx([0, 0, 0], abs=0.05)
+    assert box["max"] == pytest.approx([LAY.W, LAY.D, LAY.H], abs=0.05)
+    files = {e["file"].name for e in built["exports"]}
+    assert files == {f"airq-mini-a-{p}.{e}" for p in M.PRINT_PARTS for e in ("3mf", "step")}
+
+
+@pytest.fixture(scope="module")
+def check(cli):
+    import shape_study_check
+    return shape_study_check.run(M, cli)
+
+
+def test_no_interference_with_the_references(check):
+    assert check["interference"] == []
+
+
+def test_shell_rests_on_the_base_without_overlap(check):
+    assert check["shell_base"] == []
+
+
+def test_shell_way_on_is_clear(check):
+    """SHELL_PARTS lowered straight down every mm meet nothing, the back wall in its grooves and the step's posts in
+    the notch included, but the locking catches riding over their pads (`snap_rides`' bound)."""
+    assert check["sweep"] == []
+    assert check["snap_engage"]
+
+
+def test_snap_tabs_have_room_to_flex(check):
+    assert check["flex_room"] == []
+
+
+def test_plug_and_cable_clear(check):
+    """The down-angle plug's head and drop and the cable's run: nothing in them at rest or on the hood's way on."""
+    assert not [t for k in ("interference", "sweep", "board_in", "extremes") for t in check[k]
+                if "ko_usb_" in t or "ko_cable_" in t]
+
+
+def test_board_goes_in(check):
+    """Lowered past the corner guides' lead-ins onto the ledges, the board meets the base only at its four crush bumps
+    within `board_bites`' bound: going in and at rest, one bite each."""
+    assert check["board_in"] == []
+    assert sorted(t.split(":")[0] for t in check["board_grip"]) == ["base x airq-main_PCB", "base x board_in"]
+
+
+def test_tongue_ribs_bite_the_tongue(check):
+    """The base meets the tongue (at rest, in the layout's place) only at its grooves' two crush ribs, one overlap
+    within `rest_bites`' bound; no hood part touches it."""
+    assert check["interference"] == []
+    assert len(check["rest_grip"]) == 1 and check["rest_grip"][0].startswith("base x airq-tongue")
+    assert "rider_grip" not in check
+
+
+def test_windows_touch_the_shell_exactly(check):
+    assert check["windows"]["overlap_mm3"] == pytest.approx(0, abs=1e-3)
+    assert check["windows"]["nudged_mm3"] > 0
+
+
+def test_labels_touch_the_shell_exactly(check):
+    assert set(check["labels"]) == {"label_co2", "label_pm"}
+    for n, got in check["labels"].items():
+        assert got["overlap_mm3"] == pytest.approx(0, abs=1e-3), n
+        assert got["nudged_mm3"] > 0, n
+
+
+def test_sen66_depth_extremes_fit(check):
+    assert check["extremes"] == []
+
+
+# as B (controller ruling, B Task 5): the back's U seam is the hood-to-base joint, not a vent; its two slabs are exempt
+# by name, each capped at SEAM_MAX_MM3 (B measured 4.55)
+SEAM_SLABS = ("low_rear_seam_l", "low_rear_seam_r")
+SEAM_MAX_MM3 = 5.0
+LOW_FAULT = re.compile(r"(low_\w+): ([0-9.]+) mm3 not material under the 10 mm rule$")
+LOW_OPEN = ("low_rear_drop", "low_rear_cable")
+
+
+def test_nothing_opens_below_10_mm(check):
+    """Nothing opens under the 10 mm rule but the plug's drop (its room, down to drop_z0) and the cable's mouth
+    between the lips, each no more than drawn, and the back's U seam (its two slabs, each at most SEAM_MAX_MM3)."""
+    assert {n for n in check["open_expect"] if n.startswith("low_")} == set(LOW_OPEN)
+    for n in LOW_OPEN:
+        assert check["open_mm2"][n] <= check["open_expect"][n] * 1.05, n
+    faults = [LOW_FAULT.match(t) for t in check["low"]]
+    assert all(faults), check["low"]
+    assert {m[1] for m in faults} <= set(SEAM_SLABS), check["low"]
+    for m in faults:
+        assert float(m[2]) <= SEAM_MAX_MM3, m[0]
+
+
+PAIR_FLOOR = 8000
+
+
+def test_every_pair_was_checked(check):
+    assert check["unchecked"] == []
+    assert check["pairs"]["pairs_candidate"] > PAIR_FLOOR and check["pairs"]["pairs_not_checked"] == 0
+
+
+def test_intake_and_outlet_apart(check):
+    assert math.isfinite(check["apart_mm"]) and check["apart_mm"] >= 20.0
+
+
+def test_antenna_distance_reported(check):
+    assert math.isfinite(check["antenna_mm"]) and check["antenna_mm"] > 0
+
+
+def test_open_areas_measured(check):
+    """The open holes only (the blind ones keep their skin): intake >= 155, outlet >= 296, as the counts give."""
+    assert check["open_mm2"]["intake"] == pytest.approx(SS.field_area(int(V("in_holes")), V("hole_d")), rel=0.02)
+    assert check["open_mm2"]["outlet"] == pytest.approx(SS.field_area(int(V("out_holes")), V("hole_d")), rel=0.02)
+    assert check["open_mm2"]["intake"] >= 155 and check["open_mm2"]["outlet"] >= 296
+
+
+def test_usb_and_light_windows_open_as_drawn(check):
+    assert set(check["open_expect"]) == {"op_usb", "op_veml", *LOW_OPEN}
+    for n, exp in check["open_expect"].items():
+        assert check["open_mm2"][n] == pytest.approx(exp, rel=0.02), n
+
+
+def _run(cli, s, stem, extra):
+    """As test_hood_base's: the script and its extra commands through solidcraft-cli, the results checked."""
+    import json
+    encbuild.BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    path = encbuild.BUILD_DIR / f"{stem}.json"
+    script = s.to_dict()
+    script["commands"] += extra
+    path.write_text(json.dumps(script, indent=1), encoding="utf-8")
+    res = encbuild.run_script(path, cli, encbuild.BUILD_DIR / f"{stem}.results.json")
+    encbuild.check_results(stem, script["commands"], res)
+    return res
+
+
+def test_label_strokes_measured(cli):
+    """Spec 'Labels': every stroke >= 0.8. A's labels drawn as the hood draws them (an "I" at label_h for the main
+    text's stems, hood_base.subscript_sketch for the "2" at label_sub_h), measured: the stem's width >= STROKE_MIN."""
+    from sclib import Script
+    s = Script("airq-mini-a-stroke")
+    for n in ("label_h", "label_sub_h", "label_sub_w", "label_sub_off"):
+        s.param(n, V(n), "A's label size (airq_mini_a)")
+    with s.sketch("Glyph outline", "XY") as sk:
+        sk.text("I", (0, 0), "label_h")
+    s.extrude("Glyph", "Glyph outline", 1.0, body="glyph")
+    s.param("stem_x", 20.0, "the test's I centre")
+    s.param("sub_z", 0.0, "the test's baseline")
+    with s.sketch("Stem outline", "XY") as sk:
+        HB.subscript_sketch(sk, "I", "stem_x", "sub_z")
+    s.extrude("Stem", "Stem outline", 1.0, body="stem", profiles=[0, 1])
+    res = _run(cli, s, "airq-mini-a-stroke", [{"command": "inspect.measure", "params": {"summary": True}}])
+    b = {x["name"]: x["bbox"] for x in res[-1]["bodies"]}
+    assert b["glyph"]["max"][0] - b["glyph"]["min"][0] >= HB.STROKE_MIN
+    assert b["stem"]["max"][0] - b["stem"]["min"][0] >= HB.STROKE_MIN

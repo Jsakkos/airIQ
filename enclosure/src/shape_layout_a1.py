@@ -19,6 +19,7 @@ along y on the left and right.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from functools import lru_cache
 
@@ -55,6 +56,25 @@ def _drop_y0(lay) -> float:
 
 
 @lru_cache(maxsize=1)
+def _off_front_round(path, r):
+    """A cable path whose last run (into J2, along y at the wall-side x) turns off its approach along x in the hood's
+    front-left inner plan round (radius r_plan - wall about (r_plan, r_plan)): the turn moved back along y, the cable
+    first running back at the approach's x, so the keep-out square (half-side r) round the turn stays inside the
+    round. J2's run and the route's length are unchanged (layout_a's route was drawn for the first build's radius-3
+    round)."""
+    rp, ri = FORM["r_plan"], FORM["r_plan"] - WALL
+    *head, a, k, end = path
+    if not (abs(a[1] - k[1]) < 1e-9 and abs(k[0] - end[0]) < 1e-9 and k[1] - r < rp):
+        return path
+    dx = rp - (k[0] - r)
+    y_t = rp + r - math.sqrt(max(0.0, ri * ri - dx * dx)) + 0.01 if dx <= ri + 1e-9 else None
+    if y_t is None:
+        raise ValueError(f"cable run at x {k[0]} lies outside the front round")
+    if y_t <= k[1]:
+        return path
+    return (*head, a, (a[0], y_t, a[2]), (k[0], y_t, k[2]), end)
+
+
 def layout_a1():
     """Revision 1's layout: A's board and tongue poses; W + GROW_W; D = the mouth + plug_out + clr_remove; H = J1's
     axis + plug_up + clr_remove + r_top; the SEN66 forward by what PORT_GAP needs, its GH route with it, the slack bay
@@ -70,6 +90,7 @@ def layout_a1():
     paths = dict(a.paths)
     y_plug = paths["gh"][0][1]
     gh = tuple((p[0], p[1] - dy, p[2]) if abs(p[1] - y_plug) < 1e-9 else p for p in paths["gh"])
+    gh = _off_front_round(gh, SL._gh_d() / 2)
     lay = replace(a, name="a1", W=W, D=D, H=H, sen_at=sen_at, r_plan=FORM["r_plan"], snap_sides=(), snap_tab="shell",
                   paths=(("gh", gh), ("qwiic", paths["qwiic"])),
                   routes=SL._routes(SL._manhattan(gh) + 2 * SL.PLUG_BEND, SL._manhattan(paths["qwiic"]) + 2 * SL.PLUG_BEND))
