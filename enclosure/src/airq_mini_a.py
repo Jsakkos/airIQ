@@ -513,17 +513,24 @@ def _front_rounds(s: Script) -> None:
 
 
 def _lock_rooms(s: Script) -> None:
-    """A pocket behind the right locking tab in the hood's back frame (the left snap has no tab). A's frame returns run in to the panel's edge (about
-    5 mm), so their 45 deg slope (hood_base._frame) reaches the side wall at y D - frame_t - (panel x0 - groove_play -
-    wall), over the tab's free end and its flex room. The pocket clears the flex room and clr_snap over the tab's end
-    out past the catch, from under the hood's bottom to clr_snap over the tab; its roof the frame's own 45 deg (an
-    underside in the hood's face-down print), clr_snap up."""
+    """A pocket behind the right locking tab in the hood's back frame (the left snap has no tab). A's frame returns run
+    in to the panel's edge (about 5 mm), so their 45 deg slope (hood_base._frame) reaches the side wall at y D -
+    frame_t - (panel x0 - groove_play - wall), over the tab's free end and its flex room. The pocket clears the flex
+    room and clr_snap over the tab's end out past the catch, from under the hood's bottom to clr_snap over the tab.
+    Its roof (an underside in the hood's face-down print) runs straight from clr_snap over the tab's end at the wall up
+    to the frame's lip at its opening edge (D - frame_t), about 37 deg from flat, and the pocket goes on past that edge into the
+    opening. A roof at the frame's own 45 deg stopped short of the slope and left each layer of the frame's front over
+    the pocket a strip held at one end (Bambu Studio: "floating cantilever")."""
+    xf0, xf1, _, _ = HB._frame_extent()
+    lip = "case_d - frame_t"
     for side in ("right",):
         g = HB._lock(side, "lock_at", "lock_z")
         pos = lambda o: HB._pos(g, o)                                   # noqa: E731
-        yf, xe = g["y_f"], f"({g['o_ti']}) + {g['hc']} + clr_snap"
-        pts = [(pos("wall"), f"({yf}) - 2"), (pos(g["o_to"]), f"({yf}) - 2"), (pos(g["o_to"]), yf), (pos(xe), yf),
-               (pos(xe), f"({yf}) + clr_snap + ({xe}) - wall"), (pos("wall"), f"({yf}) + clr_snap")]
+        yf = g["y_f"]
+        edge = xf0 if side == "left" else f"case_w - ({xf1})"          # the lip's opening edge, in from the outside
+        far = f"({edge}) + 1"
+        pts = [(pos("wall"), f"({yf}) - 2"), (pos(g["o_to"]), f"({yf}) - 2"), (pos(g["o_to"]), yf), (pos(far), yf),
+               (pos(far), lip), (pos(edge), lip), (pos("wall"), f"({yf}) + clr_snap")]
         # from under the hood's bottom: on the way on the frame under the tab passes the tab's room too
         with s.sketch(f"Lock room {side} outline", "XY", offset="-cut_over") as sk:
             sk.polyline(pts)

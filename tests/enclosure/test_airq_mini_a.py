@@ -1072,8 +1072,12 @@ def test_cable_runs_clear_the_front_rounds():
 
 def test_lock_room_clears_the_frame():
     """The hood's back frame (its side returns run in to the panel's edge, about 5 mm) slopes 45 deg down to the side
-    wall at y D - frame_t - (panel x0 - groove_play - wall), over the tab's free end: a pocket behind each tab, its roof
-    the same 45 deg, clr_snap over the tab's end, from the wall to past the catch."""
+    wall at y D - frame_t - (panel x0 - groove_play - wall), over the tab's free end: a pocket behind the tab, clr_snap
+    over the tab's end at the wall, its roof straight up to the frame's lip at its opening edge (D - frame_t), and on
+    past that edge into the opening. So no layer of the frame over the room starts as a strip held at one end (Bambu
+    Studio's "floating cantilever" when the room stopped short of the slope): each layer of the face-down print reaches
+    at most (lip edge - wall) / (lip - clr_snap - free end) of a layer past the one below, 1.33 layers (about 37
+    deg from flat), and the roof keeps out of the side groove behind the lip."""
     xf0 = SLA1.panel(LAY)[0] - V("groove_play")
     foot = V("D - frame_t") - (xf0 - V("wall"))
     for side in ("right",):                                          # the left has no tab (test_left_snap_reversed)
@@ -1085,18 +1089,22 @@ def test_lock_room_clears_the_frame():
         o = [((q[0] if sg == 1 else V("W") - q[0]), q[1]) for q in pts]        # inward offsets from the outside
         assert min(q[0] for q in o) == pytest.approx(V("wall"))
         assert min(q[1] for q in o) < foot                           # from below the slope's foot
+        lip, edge = V("D - frame_t"), V("W") - V(HB._frame_extent()[1]) if sg == -1 else V(HB._frame_extent()[0])
         roof = sorted((q for q in o if q[1] > yf + 1e-6), key=lambda q: q[0])
         assert roof[0] == pytest.approx((V("wall"), yf + V("clr_snap")))
-        (o0, y0), (o1, y1) = roof[0], roof[-1]
-        assert y1 - y0 == pytest.approx(o1 - o0)                     # 45 deg, as the frame's own slope
-        assert o1 >= V(f"{g['o_ti']} + {g['hc']}") + V("clr_snap") - 1e-9
+        assert roof[1] == pytest.approx((edge, lip))                 # straight up to the lip's opening edge
+        assert all(q[1] == pytest.approx(lip) and q[0] > edge + 0.5 for q in roof[2:]) and len(roof) == 3
+        (o0, y0), (o1, y1) = roof[0], roof[1]
+        assert 1.0 <= (o1 - o0) / (y1 - y0) < 1.4                    # never steeper than the frame, never flatter than ~35 deg
+        assert max(q[1] for q in o) == pytest.approx(lip)            # out of the side groove behind the lip
+        assert edge >= V(f"{g['o_ti']} + {g['hc']}") + V("clr_snap") - 1e-9     # past the catch
         assert CMDS[f"Lock room {side}"]["operation"] == "cut" and CMDS[f"Lock room {side}"]["targets"] == ["shell"]
         # from under the hood's bottom (the frame under the tab passes the room on the way on) to over the tab
         i = next(i for i, c in enumerate(S.commands) if c["command"] == "sketch.create" and c["params"]["name"] == f"Lock room {side} outline")
         z0 = V(S.commands[i]["params"]["offset"])
         assert z0 < V("reveal") and z0 + V(CMDS[f"Lock room {side}"]["distance"]) >= V(g["z_t"]) + V("snap_len + clr_snap") - 1e-9
-        # the tab's free end keeps clr_snap to the frame: the roof over its outer face is clr_snap + its offset up
-        assert y0 + (V(g["o_to"]) - o0) - yf >= V("clr_snap")
+        # the tab's free end keeps clr_snap to the frame: the roof rises from clr_snap over it at the wall
+        assert y0 + (V(g["o_to"]) - o0) * (y1 - y0) / (o1 - o0) - yf >= V("clr_snap")
 
 
 # --- SolidCraft ------------------------------------------------------------------------------------
