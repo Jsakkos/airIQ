@@ -7,6 +7,30 @@
 # The timeout filter's default value is "nan" (components/sensor/__init__.py,
 # TIMEOUT_SCHEMA), published after 120 s without a new reading. 120 s must exceed
 # the ~60 s sen6x startup delay and the forced-recalibration pause.
+#
+# Room temperature calibration: the "Temperature offset" number (Home Assistant,
+# Configuration) is added to the HDC3022 temperature, in degrees C, and saved on
+# the unit. Humidity is recomputed for the corrected temperature at the same water
+# content (airq::rh_at_offset), so a unit that reads warm does not also read dry.
+# The hdc302x driver publishes temperature before humidity from the same reading,
+# so room_t's raw state is the temperature that humidity was measured at.
+number:
+  - platform: template
+    id: temp_offset
+    name: Temperature offset
+    entity_category: config
+    icon: mdi:thermometer-lines
+    # A temperature difference, not a temperature: no device_class, so Home
+    # Assistant does not convert it as an absolute degF reading.
+    unit_of_measurement: "°C"
+    mode: box
+    min_value: -10
+    max_value: 10
+    step: 0.1
+    initial_value: 0
+    restore_value: true
+    optimistic: true
+
 sensor:
   - platform: hdc302x
     address: ${addr_hdc3022}
@@ -14,11 +38,18 @@ sensor:
       id: room_t
       name: Temperature
       filters:
+        - lambda: |-
+            const float off = id(temp_offset).state;
+            return std::isnan(off) ? x : x + off;
         - timeout: 120s
     humidity:
       id: room_rh
       name: Humidity
       filters:
+        - lambda: |-
+            const float off = id(temp_offset).state;
+            if (std::isnan(off) || off == 0.0f) return x;
+            return airq::rh_at_offset(x, id(room_t).get_raw_state(), off);
         - timeout: 120s
     update_interval: 10s
 
