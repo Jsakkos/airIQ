@@ -316,6 +316,8 @@ def test_left_release_under_the_pocket():
     assert min(q[1] for q in face) < 0 and max(q[1] for q in face) > hc and min(q[0] for q in face) < xo
     # the blade's way up: the slit under the face is at least release_t wide
     assert xo + hc - V(b["x_slit"]) >= V("release_t") - 1e-9
+    # the cut's overcut stays in the slit (the foot outside it keeps its full section)
+    assert min(q[0] for q in pts) >= V(b["x_slit"]) - 1e-9
 
 
 def test_left_wall_lead_in():
@@ -376,7 +378,7 @@ def test_board_held_at_four_corners():
     """Spec 'Holding the board': four rigid guides from the base, one round each corner: a ledge under it clr_align
     below the board, a side wall clr_align off its left or right edge with a 45 deg lead-in on its top inner edge."""
     hb = M.board_hold_boxes(S)
-    ledge = V("board_z0 - clr_align")
+    ledge = V("board_z0")
     assert V("bp_ledge_z") == pytest.approx(ledge)
     x0, y0, x1, y1 = V("board_x0"), V("board_y0"), V("board_x1"), V("board_y1")
     corners = {"FL": (x0, y0), "FR": (x1, y0), "RL": (x0, y1), "RR": (x1, y1)}
@@ -502,9 +504,9 @@ def test_board_clamps_print():
     assert M.BOARD_CLAMPS == ("FL", "RL")
     fl = _box("Board clamp FL")
     assert CMDS["Board clamp FL"]["targets"] == ["shell"] and fl[1] <= V("wall") - 0.3 + 1e-9
-    assert fl[2] == pytest.approx(V("board_z1 + clr_align")) and fl[5] >= V("H - wall")
+    assert fl[2] == pytest.approx(V("bc_z0")) and fl[5] >= V("H - wall")
     pts = _sketch_points("Board clamp RL section")
-    z0 = V("board_z1 + clr_align")
+    z0 = V("bc_z0")
     assert min(z for _, z in pts) == pytest.approx(z0)
     tip_y = min(y for y, z in pts if abs(z - z0) < 1e-6)
     top = [(y, z) for y, z in pts if z > V("H - wall")]
@@ -512,7 +514,7 @@ def test_board_clamps_print():
     assert (tip_y - y_top) == pytest.approx(max(z for _, z in top) - z0)             # its -y face at 45 deg
     assert CMDS["Board clamp RL"]["targets"] == ["shell"]
     # the bow: the clamps' stop and the ledges leave the board's thickness and clr_align each way
-    assert V("board_z1 + clr_align") - V("bp_ledge_z") == pytest.approx(V("board_t + 2 * clr_align"))
+    assert V("bc_z0") - V("bp_ledge_z") == pytest.approx(V("board_t + 2 * clr_align"))
 
 
 def test_board_clamps_clear_the_parts():
@@ -527,7 +529,7 @@ def test_board_clamps_clear_the_parts():
         assert not _meets(fl, w), r
     rl = M.board_hold_boxes(S)["Board clamp RL"]
     pts = _sketch_points("Board clamp RL section")
-    zc = V("board_z1 + clr_align")
+    zc = V("bc_z0")
     tip_y = min(y for y, z in pts if abs(z - zc) < 1e-6)
     for r, w in world.items():
         if w[0] < rl[3] and rl[0] < w[3] and w[1] < rl[4]:
@@ -882,9 +884,11 @@ def test_print_parts_cover_every_body():
 
 
 def test_plate_fillets_only_unsloped():
-    """The only undersides past 45 deg are the plate-side fillets the owner accepted (2026-12-20)."""
-    assert set(M.PRINT_UNSLOPED) == {"Shell plan fillet", "Shell top fillet", "Shell face fillet", "Base plate fillet"}
-    assert all("owner 2026-12-20" in why for why in M.PRINT_UNSLOPED.values())
+    """The only undersides past 45 deg are the plate-side fillets the owner accepted (2026-12-20) and the right lock
+    room's roof (test_lock_room_roof_listed_unsloped)."""
+    owner = {"Shell plan fillet", "Shell top fillet", "Shell face fillet", "Base plate fillet"}
+    assert set(M.PRINT_UNSLOPED) == owner | {"Lock room right"}
+    assert all("owner 2026-12-20" in M.PRINT_UNSLOPED[n] for n in owner)
     for n in M.PRINT_UNSLOPED:
         assert n in CMDS
     for n, span in M.PRINT_BRIDGES.items():
@@ -1273,3 +1277,33 @@ def test_label_strokes_measured(cli):
     b = {x["name"]: x["bbox"] for x in res[-1]["bodies"]}
     assert b["glyph"]["max"][0] - b["glyph"]["min"][0] >= HB.STROKE_MIN
     assert b["stem"]["max"][0] - b["stem"]["min"][0] >= HB.STROKE_MIN
+
+
+def test_board_rests_clear_of_the_sen66():
+    """Final review: the board rests on its ledges, so the ledges' tops are where the board sits: clr_remove over the
+    SEN66's top (the layout's gap), and the hood's clamps clear a board board_t_tol thick over nominal at rest."""
+    assert V("bp_ledge_z") - V("sen_top") >= V("clr_remove") - 1e-9
+    assert V("bc_z0") >= V("bp_ledge_z + board_t + board_t_tol") - 1e-9
+
+
+def test_tongue_hold_over_its_thickness():
+    """Final review: the ribs bite the tongue's back face, so its thickness tolerance (board_t_tol, a PCB as the
+    board) moves the bite by as much: tongue_hold_specs_a reports the bite at each extreme and the hold and press
+    there, and the thin tongue's bite reaches zero (the rigid groove cannot take the spread: the builder measures the
+    tongue and sets tg_rib_i, README)."""
+    sp = M.tongue_hold_specs_a(V)
+    assert sp["i_min"] == pytest.approx(V("tg_rib_i - board_t_tol"))
+    assert sp["i_max"] == pytest.approx(V("tg_rib_i + board_t_tol"))
+    assert sp["hold_thin_n"] == 0.0 if sp["i_min"] <= 0 else sp["hold_thin_n"] > 0
+    assert sp["push_thick_n"] > sp["push_max_n"]
+
+
+def test_lock_room_roof_listed_unsloped():
+    """Final review: the right lock room's roof (37 deg from flat in the hood's print, y up) is past 45 deg, so it is
+    listed in PRINT_UNSLOPED with its angle; it is not an owner fillet."""
+    pts = _sketch_points("Lock room right outline")
+    (xa, ya), (xb, yb) = pts[-1], pts[-2]
+    deg = math.degrees(math.atan2(abs(yb - ya), abs(xb - xa)))
+    assert deg < 45
+    why = M.PRINT_UNSLOPED["Lock room right"]
+    assert f"{round(deg)} deg" in why and "owner" not in why

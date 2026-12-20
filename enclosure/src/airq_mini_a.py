@@ -66,12 +66,14 @@ OWNER_FILLETS = "owner 2026-12-20: plain fillets at the plate, no facet"
 
 # The hood prints front face down (+y up), the base floor down. Every box joined to the hood starts in the front wall,
 # is sloped 45 deg on its -y underside or is a bridge; every box joined to the base stands on its floor. The only
-# undersides past 45 deg are the plate-side fillets the owner accepted (name -> why):
+# undersides past 45 deg are the plate-side fillets the owner accepted and the right lock room's roof (name -> why):
 PRINT_UNSLOPED = {
     "Shell plan fillet": f"{OWNER_FILLETS} (the front's vertical rounds at the plate; the back ones print upward)",
     "Shell top fillet": f"{OWNER_FILLETS} (the front-top round at the plate; the side and back rounds print upward)",
     "Shell face fillet": f"{OWNER_FILLETS} (the skirt's front edge at the reveal, bed_chamfer)",
     "Base plate fillet": f"{OWNER_FILLETS} (the base's bottom perimeter on the bed)",
+    # not an owner fillet: the executor's call (final review), printed unsupported as the slice shows
+    "Lock room right": "the right lock room's roof in the back frame, 37 deg from flat over 5 mm (a 45 deg roof left the frame's first layers a floating strip; Bambu Studio slices this one clean)",
 }
 # bridges (held at both ends, no cantilever), name -> span (an expression, <= 10 mm); build() adds each blind band
 # hole's skin (a hole_d disc over the hole cut from the face)
@@ -260,7 +262,7 @@ def _hold_params(s: Script) -> None:
     ko = SL.keepouts(LAYOUT)
     p("board_t_tol", 0.16, "main board thickness tolerance, +-10 % (JLCPCB's for boards >= 1.0 mm; to confirm with the fab)")
     p("bp_out_tol", 0.1, "main board outline tolerance on its width and depth, +-0.1 (+-0.05 at each of two opposite bumps)")
-    p("bp_ledge_z", "board_z0 - clr_align", "the corner guides' ledges: their tops, clr_align under the board (it rests on them)")
+    p("bp_ledge_z", "board_z0", "the corner guides' ledges: their tops, where the board rests (the layout's board_z0, clr_remove over the SEN66)")
     p("bp_ledge", 2.0, "the front ledges' reach in under the board's corners, in x")
     p("bp_lead", 1.0, "the guides' 45 deg lead-ins on their top inner edges (a board up to about 1 mm off its place is led in)")
     p("bp_top", "board_z1 + bp_lead + 1.0", "the guides' side and rear walls: their tops, a lead-in and 1.0 of straight face over the board")
@@ -287,7 +289,7 @@ def _hold_params(s: Script) -> None:
     p("bp_rib_y_r", "(bp_rear_y0 + bp_side_y1) / 2", "RL, RR: their bumps' place along y")
     # the hood's clamps, clr_align over the board's top (with the ledges they leave the board 2 clr_align of play,
     # so a board bowed up to 0.45 rests on its corners and is held without being forced flat)
-    p("bc_z0", "board_z1 + clr_align", "the hood's board clamps: their undersides, clr_align over the board's top")
+    p("bc_z0", "board_z1 + 2 * clr_align", "the hood's board clamps: their undersides, 2 clr_align over the board's top at rest (a board board_t_tol thick still clears)")
     cy = HB.board_courtyards()["J3"]
     p("bc_fl_x1", f"board_x0 + {_r(cy[0][0])} - clr_align", "the FL clamp's right face, clr_align left of J3's courtyard (hood_base.board_courtyards)")
     p("bc_fl_y1", "board_y0 + 3.0", "the FL clamp's back (a fin from the front wall over the board's bare left strip)")
@@ -583,7 +585,9 @@ def _left_snap(s: Script) -> None:
           ["lock_d + clr_snap + 0.1", f"({yf}) - ({yc}) + 2 * clr_snap", f"({zc}) - ({zt}) + 2 * clr_snap"],
           operation="cut", targets=["base"])
     with s.sketch("Lock release left outline", SS._XZ, offset=f"-(({yc}) + {hc})") as sk:
-        sk.polyline([(f"({xo}) - 0.1", "-0.1"), (f"({xo}) + {hc} + 0.1", "-0.1"), (f"({xo}) - 0.1", f"{hc} + 0.1")])
+        # the 45 deg face x + z = xo + hc, overcut clr_snap below the floor and past each end (inside the slit)
+        sk.polyline([(f"({xo}) - clr_snap", "-clr_snap"), (f"({xo}) + {hc} + clr_snap", "-clr_snap"),
+                     (f"({xo}) - clr_snap", f"{hc} + clr_snap")])
     s.extrude("Lock release left", "Lock release left outline", "release_w", operation="cut", targets=["base"],
               direction="negative")
 
@@ -832,7 +836,10 @@ def tongue_hold_specs_a(v) -> dict:
     """The tongue's hold in its grooves, by airq_mini_b's rib model (tongue_hold_specs): each rib's crushed land at
     the yield, N = sigma (2 i L + i^2 / r + i^2) (its band L, its entry ramp of rise r, its 45 deg underside), the
     tongue pressed on its parts-face cheek: the hold 2 mu sum(N) (the rib and the cheek), `hold_min_n` aged at the low
-    yield; the press sum(N) (ramp + mu) at the high yield. The model takes the tongue's nominal thickness, as B's."""
+    yield; the press sum(N) (ramp + mu) at the high yield, at the tongue's nominal thickness, as B's. The ribs bite its
+    back face, so its thickness tolerance (board_t_tol, a PCB as the board) moves the bite as much: i_min, i_max, the
+    aged hold of the thinnest (`hold_thin_n`) and the press of the thickest (`push_thick_n`). No rib size holds both
+    ends of +-0.16 in a rigid groove; the builder measures the tongue and sets tg_rib_i (README)."""
     import airq_mini_b as MB
     import snapfit
     mu = math.tan(math.radians(snapfit.FRICTION_DEG))
@@ -842,7 +849,11 @@ def tongue_hold_specs_a(v) -> dict:
     a = math.atan(r)
     ramp = (math.sin(a) + mu * math.cos(a)) / (math.cos(a) - mu * math.sin(a))
     n = 2
+    tol = v("board_t_tol")
+    lnd = lambda b: 2 * b * L + b * b / r + b * b if b > 0 else 0.0     # noqa: E731
     return {"interference": i, "ribs": n, "n_rib": nom * land, "ramp_deg": math.degrees(a),
+            "i_min": i - tol, "i_max": i + tol, "hold_thin_n": 2 * mu * n * lo * lnd(i - tol) * MB.RIB_RELAX,
+            "push_thick_n": n * hi * lnd(i + tol) * (ramp + mu),
             "hold_n": 2 * mu * n * nom * land, "hold_min_n": 2 * mu * n * lo * land * MB.RIB_RELAX,
             "push_n": n * nom * land * (ramp + mu), "push_max_n": n * hi * land * (ramp + mu)}
 

@@ -2273,7 +2273,10 @@ and "Notes for the print" parts below also describe the first build of A.
   two ends, low ribs (2.5 mm) behind its port face, under the inlets and the outlet. It drops in from above.
 - **The tongue stands in two rigid grooves** at the left, grown from the floor, open at the top with 0.6 mm lead-ins, each
   with a crush rib (interference 0.15 mm; `tongue_hold_specs_a`: about 10 N to push it down, up to 14 N; it holds
-  about 6.6 N new, 2.5 N at worst). Nothing flexes.
+  about 6.6 N new, 2.5 N at worst, at the tongue's nominal 1.6 mm). Nothing flexes. The tongue's thickness moves the
+  ribs' bite one for one, and no rib in a rigid groove covers a PCB's ±0.16 mm (a thin tongue gets no grip, a thick
+  one needs about 50 N). So measure the tongue first, with calipers on a bare strip. If it isn't 1.60 mm, set
+  `tg_rib_i` to 0.15 + 1.60 − the measured thickness before printing the holder test.
 - **USB-C with a down-angle plug.** J1's mouth is in a well in the base's back wall, deep enough that a down-angle plug
   stands inside the back face. Its cable turns down and runs in a channel down the back, between two lips, to a
   notch through the foot, so the case stands flat. A straight plug also fits but stands out of the back. The plug envelope (`shape_layout_a1.PLUG_A`)
@@ -2321,10 +2324,12 @@ Check:
 3. Drop the real SEN66 into the cradle piece. It goes down without force and doesn't rock.
 4. Stand the snap hood strip on the snap base's narrow outer ledge, its catch toward the beam, and push it straight
    down. It clicks in with a firm push and doesn't pull up again. Push a 2–3 mm flat screwdriver up into the wide
-   end of the slit under the beam: the beam moves in and the strip lifts out. Look at the beam: no whitening at its root.
+   end of the slit under the beam, leaning it in toward the beam: its tip rides up the beam's sloped underside, the
+   beam moves in and the strip lifts out. Pushed straight up along the slit's outer side, the blade misses the
+   slope and meets the hood's edge. Look at the beam: no whitening at its root.
 
 If a hold is too tight or too loose, report it before printing the case. `bp_rib_i` (0.12) sets the board's
-interference, `tg_rib_i` (0.15) the tongue's, `lock_d` (0.45) both catches' depth.
+interference, `tg_rib_i` (0.15, for a 1.60 mm tongue; see above) the tongue's, `lock_d` (0.45) both catches' depth.
 
 **Assembly.** No part hangs on its cable at any step.
 
@@ -2347,8 +2352,9 @@ interference, `tg_rib_i` (0.15) the tongue's, `lock_d` (0.45) both catches' dept
 2. Free both snaps together. As on B, each catch springs back into its pocket as soon as its blade comes out, so the
    snaps can't be freed one at a time. Hold the case up, level, and push a 2–3 mm flat screwdriver up into each slot
    in the underside, both at once (two screwdrivers; a second person helps):
-   - left: the wide end of the slit along the base's left edge, 29.4–32.6 mm from the front (1.3 × 3.2 mm): the
-     blade pushes the base's beam in off the catch;
+   - left: the wide end of the slit along the base's left edge, 29.4–32.6 mm from the front (1.3 × 3.2 mm). Push up
+     and lean the blade in toward the case's middle: its tip rides up the beam's sloped underside and pushes the beam
+     in off the catch;
    - right: B's slot, 4.6–5.8 mm in from the right edge, 32.5–35.7 mm from the front (1.2 × 3.2 mm): the blade pushes
      the hood's tab out of its pocket.
 
@@ -2362,9 +2368,9 @@ interference, `tg_rib_i` (0.15) the tongue's, `lock_d` (0.45) both catches' dept
 
 | Project | Plate | Layers | Time | Avocado (g) | Clear (g) | Black (g) |
 |---|---|---|---|---|---|---|
-| `airq-mini-a-holders.p1s.gcode.3mf` | 1, post + tongue + cradle + snap base + snap hood (with a brim) pieces | 156 | 33 min | 2.95 | | |
-| `airq-mini-a.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 1 h 52 min | 25.16 | 4.95 | 0.79 |
-| | 2, L-base | 175 | 58 min | 15.37 | | |
+| `airq-mini-a-holders.p1s.gcode.3mf` | 1, post + tongue + cradle + snap base + snap hood (with a brim) pieces | 156 | 33 min | 2.96 | | |
+| `airq-mini-a.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 1 h 52 min | 25.15 | 4.95 | 0.79 |
+| | 2, L-base | 175 | 58 min | 15.38 | | |
 | | together | | 2 h 50 min | 40.53 | 4.95 | 0.79 |
 
 Times are Bambu Studio's estimates, each with its plate's start of about 6 min. Neither project has any support. The
@@ -2374,7 +2380,9 @@ filament 1. Print the holder test first, then A. The builder's page is `docs/use
 **First-print checks:**
 
 - Both snaps click without force and the case comes up when you lift it by the hood. On the left, the beam springs
-  back and shows no whitening at its root; on the right, the tab stands free of its wall.
+  back and shows no whitening at its root. On the right, the tab stands free of its wall. Watch its root over the
+  first open and close cycles: it is B's tab, whose arm stands vertical in the hood's face-down print, so it bends
+  across the layers (the left beam bends within them).
 - The board stays in with the hood off and the base turned over and tapped.
 - The tongue stays in its grooves with the hood off, and its cable pull doesn't lift it.
 - The USB-C plug you bought goes into J1 with the hood on, its cable lies in the channel, and the case stands flat.

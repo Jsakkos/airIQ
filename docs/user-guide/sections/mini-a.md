@@ -38,13 +38,16 @@ Five pieces cut from A's case at full size:
 
 - **post**: the board's rear-left corner guide. Press the real board's rear-left corner down into it. It should snap
   past the crush bump with a firm push, sit on the ledge, and not drop out when you turn the piece over and tap it.
-- **tongue**: the floor with both tongue grooves. Slide the real tongue down into them, parts side to the right. It
+- **tongue**: the floor with both tongue grooves. Before printing it, measure the tongue's thickness with calipers on
+  a bare strip: the grip is set for 1.60 mm, and a PCB can be 0.16 mm either way. If yours differs, set `tg_rib_i` to
+  0.15 + 1.60 − your thickness. Slide the real tongue down into them, parts side to the right. It
   should go down by hand to the floor and stay when you turn the piece over; it should come out with a firm pull.
 - **cradle**: the SEN66 cradle's front-right corner. Drop the SEN66 in: it should go down without force and not rock.
 - **snap base** and **snap hood**: A's left snap. Its spring is a beam in the base, cut free of the rim; the hood's
   wall carries a rigid catch. Stand the snap hood strip on the snap base's narrow outer ledge, its catch toward the
   beam, and push it straight down. It should click in with a firm push and not pull up again. Then push a 2–3 mm flat
-  screwdriver up through the slit under the beam, under the catch: the beam moves in and the strip lifts out.
+  screwdriver up through the slit under the beam, under the catch, leaning it in toward the beam: its tip rides up
+  the beam's sloped underside, the beam moves in and the strip lifts out.
 
 If a hold is too tight or too loose, report it before printing the case (`enclosure/README.md` says which parameter
 sets it).
@@ -73,8 +76,9 @@ No part hangs on its cable at any step.
 2. Free both snaps together, as on B: each springs back into its pocket as soon as its screwdriver comes out, and
    the hood can't tilt far enough on one snap to lift the other clear. Hold the case up, level. Push a 2–3 mm flat
    screwdriver up into each slot in the base's underside, both at once (two screwdrivers; a second person helps):
-   - left: the wide part (about 3 × 1.3 mm) of the slit along the base's left edge, about 31 mm from the front. The
-     screwdriver pushes the base's spring in off the catch;
+   - left: the wide part (about 3 × 1.3 mm) of the slit along the base's left edge, about 31 mm from the front. Push
+     up and lean the screwdriver in toward the case's middle: it rides up the spring's sloped underside and pushes it
+     in off the catch;
    - right: the slot about 5 mm in from the base's right edge, about 34 mm from the front (B's).
 
    While both are in, lift the hood a millimetre or two. Past the pockets the catches ride on the beam and on the
