@@ -25,6 +25,7 @@ release it with a 2-3 mm screwdriver up through the pocket in the floor; press t
 from __future__ import annotations
 
 import airq
+import airq_form as A
 from sclib import Script
 
 DESIGN = "airq-joint"
@@ -54,6 +55,25 @@ def _params(s: Script) -> None:
     p("jt_bx0", "h2_x - standoff_d / 2 - collar_w - jt_m", "joint test: the base piece's inner cut (x), past H2's collar")
     p("jt_by0", "snap_y1 - 11", "joint test: the base piece's front cut (y), in front of the hood piece's foot")
     p("jt_by1", "snap_y1 + 11", "joint test: the base piece's rear cut (y), behind H2 and the hood piece")
+    p("jt_rail_fill", 2.0, "joint test: the rail is solid this far in from each y cut (test_base_rail_is_solid_at_its_cuts)")
+
+
+def rail_fills(s: Script) -> None:
+    """The rail solid for jt_rail_fill from each of the base piece's y cuts. Every y cut through the rail's holes
+    (rail_hole_d on a 1.75 stagger) leaves either a hole cut with its centre in the piece, a strip of rail that starts
+    in the air, or a strip at most 0.45 wide between the cut face and the next hole, which Bambu Studio drops from the
+    layer it compares against (narrower than a line) and so reports the rail above it as floating. Each fill spans the
+    rail's width and every rail hole within reach of it, 0.3 over and under (numbers from airq_form.band_layout), and
+    stays under the rail's top."""
+    v, rr = s.v, s.v("rail_hole_d") / 2
+    holes = [(u, z) for u, z, st in A.band_layout(v)["intake side"]["holes"] if st == "open"]
+    for name, y0, y1 in (("front", "jt_by0", "jt_by0 + jt_rail_fill"), ("rear", "jt_by1 - jt_rail_fill", "jt_by1")):
+        near = [z for u, z in holes if v(y0) - rr < u < v(y1) + rr]
+        z0, z1 = min(near) - rr - 0.3, max(near) + rr + 0.3
+        s.param(f"jt_fill_{name}_z0", round(z0, 3), f"derived: the {name} rail fill's bottom, 0.3 under the rail holes it fills")
+        s.param(f"jt_fill_{name}_h", round(z1 - z0, 3), f"derived: the {name} rail fill's height, 0.3 over them")
+        s.box(f"Joint rail fill {name}", ["tub_x", y0, f"jt_fill_{name}_z0"], ["iwall", "jt_rail_fill", f"jt_fill_{name}_h"],
+              operation="join", targets=["base"])
 
 
 def _su(s_: str, u: str) -> tuple[str, str]:
@@ -87,6 +107,7 @@ def build() -> Script:
     s.box("Joint base piece", ["jt_bx0", "jt_by0", "-form_over"], ["W / 2 + form_over - jt_bx0", "jt_by1 - jt_by0", "H + 2 * form_over"],
           body="base_piece")
     s.combine("Joint base cut", "base", ["base_piece"], "intersect")
+    rail_fills(s)
     # the airQ's other bodies are not part of the joint: removed (SolidCraft's Remove feature)
     rest = [b for b in s.bodies if b not in PRINT_PARTS]
     s._feature("solid.remove", "Joint other bodies removed", {"bodies": rest})

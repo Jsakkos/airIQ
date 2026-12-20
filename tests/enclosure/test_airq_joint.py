@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import airq
+import airq_form as A
 import airq_hold as AH
 import airq_joint as J
 import encbuild
@@ -94,6 +95,28 @@ def test_base_piece_holds_the_ledge_the_pocket_and_h2():
     foot_y = [V("snap_y1") + s_ * V("sin_t") + u * V("cos_t") for u in (V("jt_u0"), V("jt_u1"))
               for s_ in [(V("floor_t - snap_z0") + u * V("sin_t")) / V("cos_t")]]
     assert y0 <= min(foot_y) and max(foot_y) <= y1
+
+
+def test_base_rail_is_solid_at_its_cuts():
+    """The rail's holes (rail_hole_d on a 1.75 stagger) leave, at any y cut, either a hole cut with its centre in the
+    piece (a strip of rail that starts in the air) or a strip at most 0.45 wide between the cut face and the next hole,
+    which Bambu Studio drops from the layer it compares against (narrower than a line) and so reports the rail above
+    as floating. The joint's rail is solid for jt_rail_fill from each cut, over every rail hole there, under the rail's
+    top (the zone wall's underside); the holes it fills are not what the joint tries."""
+    r = V("rail_hole_d") / 2
+    holes = [(u, z) for u, z, st in A.band_layout(VA)["intake side"]["holes"] if st == "open"]
+    fills = {c["params"]["name"]: c["params"] for c in S.commands if c["command"] == "solid.box"
+             and c["params"].get("name", "").startswith("Joint rail fill")}
+    assert sorted(fills) == ["Joint rail fill front", "Joint rail fill rear"]
+    top = A.rail_top(VA)
+    for name, (y0, y1) in (("Joint rail fill front", (V("jt_by0"), V("jt_by0 + jt_rail_fill"))),
+                           ("Joint rail fill rear", (V("jt_by1 - jt_rail_fill"), V("jt_by1")))):
+        b = fills[name]
+        (x, y, z), (dx, dy, dz) = [S.v(e) for e in b["corner"]], [S.v(b[k]) for k in ("length", "width", "height")]
+        assert (x, x + dx) == (V("tub_x"), V("tub_x + iwall")) and (round(y, 6), round(y + dy, 6)) == (round(y0, 6), round(y1, 6))
+        near = [zz for u, zz in holes if y0 - r < u < y1 + r]
+        assert near and z <= min(near) - r - 0.2 and max(near) + r + 0.2 <= z + dz
+        assert all(A._under_rail_top(VA, yy, z + dz, top) >= 0 for yy in (y0, y1)), name
 
 
 def _lift(part):
