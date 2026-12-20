@@ -243,14 +243,20 @@ def _holding_params(s: Script) -> None:
     p("tg_lead", 0.5, "tongue grooves: 45 deg lead-ins round the mouths, where the tongue's front edge goes in")
     p("tg_rceil", 1.5, "tongue grooves: the right groove's ceiling over the tongue's right end (its top is bare); its left face short of the intake hole over it")
     p("tg_rwall_t", 0.9, "tongue grooves: the right groove's back wall, its thickness (x), clear of the intake hole beside it")
-    p("tg_rib_i", 0.10, "tongue crush ribs: interference into the tongue once seated on its ledges, its left end on the back wall (brief: about 0.1-0.15 on PETG)")
-    p("tg_rib_l", 0.5, "tongue crush ribs: their full height's length from the tongue's front edge (y); their root is the front wall")
-    p("tg_rib_rise", 0.27, "tongue crush ribs: the lead-in ramp behind each, rise over run (tan 15 deg)", unit="")
-    p("tg_rib_h", "2 * clr_align + tg_rib_i", "derived: each rib's height off its face (the groove's two clearances and the interference)")
-    p("tg_rib_lx", "tongue_x0 + tg_ledge / 2", "derived: the left rib's tip x, over the middle of the left ledge (it presses the end on its ledge)")
-    p("tg_rib_rz", "tongue_pcb0 - clr_align + tongue_t / 2", "derived: the right rib's tip z, the middle of the seated tongue's right end face")
-    p("tg_rib_y1", "tongue_y0 + tg_rib_l", "derived: the ribs' full height ends here (y)")
-    p("tg_rib_y2", "tg_rib_y1 + tg_rib_h / tg_rib_rise", "derived: the ribs' ramps end at their faces here (y)")
+    p("tg_rib_i", 0.20, "tongue crush rib (fix round 1): interference of its land into the tongue seated with its left end on the back wall. "
+      "A tongue TONGUE_THIN (0.1) narrower than nominal still takes 0.1 of real bite; tongue_hold_specs: hold >= 2 N at worst, "
+      "push <= 25 N with a hard print, for any value 0.17-0.23 (the owner's range after the holder print)")
+    p("tg_rib_w", 0.4, "tongue crush rib: its flat land's width (z) in its section; a 0.42 perimeter rounds a 90 deg point back about 0.09, "
+      "a land prints true (its 135 deg corners round about 0.02)")
+    p("tg_rib_l", 0.35, "tongue crush rib: its land's length from the tongue's front edge (y), the front of the rib in the front wall "
+      "(it sets the hold against the push; 0.35 centres the owner's range on tg_rib_i 0.20)")
+    p("tg_rib_rise", 1.0, "tongue crush rib: the lead-in ramp behind it, rise over run (45 deg: it faces up in the print; a shallower one "
+      "only adds crushed contact, so force)", unit="")
+    p("tg_rib_h", "2 * clr_align + tg_rib_i", "derived: the rib's height off its wall (the groove's two clearances and the interference)")
+    p("tg_rib_rz", "tongue_pcb0 + tongue_t / 2", "derived: the rib's land centre z, the groove's mid-height (it meets the end face with the "
+      "tongue on its ledge or against its ceiling)")
+    p("tg_rib_y1", "tongue_y0 + tg_rib_l", "derived: the rib's land ends here (y)")
+    p("tg_rib_y2", "tg_rib_y1 + tg_rib_h / tg_rib_rise", "derived: the rib's ramp ends at its wall here (y)")
     # the board's rear locator (shell; mini B revision 2): the board's top rear corner, on its parts face (the base's
     # back-wall guide holds its bare face), an arm grown out of a fin hung from the roof, clear of J2's and J4's plugs,
     # the bay and the cables
@@ -509,7 +515,8 @@ def _sen66_cradle(s: Script) -> None:
             _box(s, f"Cradle end {end} {side}", x0, y0, f0, x1, y1, top, "base")
 
 
-TONGUE_HOLD = ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue rib left", "Tongue rib right")
+TONGUE_HOLD = ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue stop left", "Tongue stop right",
+               "Tongue rib right")
 
 # The hood prints front face down (+y up), the base floor down: nothing needs support (spec 'Parts and printing').
 # Every feature hung from the hood's roof or side walls is grown from the front wall or sloped 45 deg (the old top
@@ -542,15 +549,16 @@ def _xz(s: Script, name: str, pts, y0: str, y1: str) -> None:
 
 def _tongue_holding(s: Script) -> None:
     """The tongue's grooves in the shell (mini B revision 2; it rides with the shell): no part flexes. It slides in
-    from the hood's open back (+y to -y), the front wall its -y stop (clr_remove off its front edge at rest); both
-    rails are grown from the front wall (B prints front face down) and tied to the roof. Left: a back wall, a ledge
-    under the left end (its part-free strip) and a ceiling over it, clr_align off each. Right: a ceiling over the
-    bare top's right end and a back wall clr_align off its end face; no ledge (the VEML7700, on the front edge, sweeps
-    the whole right end as it slides in). Under the front edge a ledge in front of every part, as far as the
-    VEML7700. A crush rib in each groove by the front wall, a 90 deg tooth along y squeezing in the layer plane: the
-    left one down (z) on the left end over its ledge, the right one on the right end toward the left back wall (x),
-    each tg_rib_i into the seated tongue, its rear a ramp of rise tg_rib_rise. Both grooves open at the back, with
-    tg_lead lead-ins round their mouths."""
+    from the hood's open back (+y to -y) until its front edge meets two stops on the front wall, clr_remove proud of
+    it (fix round 1: the place the layout, the hold model and the check all use); everything is grown from the front
+    wall (B prints front face down) and the rails are tied to the roof. Left: a back wall, a ledge under the left end
+    (its part-free strip) and a ceiling over it, clr_align off each. Right: a ceiling over the bare top's right end and
+    a back wall clr_align off its end face; no ledge (the VEML7700, on the front edge, sweeps the whole right end as it
+    slides in), and its stop above the VEML7700. Under the front edge a ledge in front of every part, as far as the
+    VEML7700. One crush rib (fix round 1), in the right groove by the front wall, squeezing in the layer plane: it
+    presses the right end face toward the left back wall (x), its section a trapezoid with a flat land tg_rib_w wide
+    (a printed point rounds off), tg_rib_i into the seated tongue, 45 deg flanks, its rear a ramp of rise tg_rib_rise.
+    Both grooves open at the back, with tg_lead lead-ins round their mouths."""
     v = s.v
     ledge, z_led, ceil = "tongue_pcb0 - clr_align", "tongue_pcb0 - clr_align - tg_ledge_t", "tongue_top + clr_align"
     _box(s, "Tongue rail left", "wall - 0.3", "wall - 0.3", z_led, "tongue_x0 + tg_ledge", "tg_y1", "roof_in", "shell")
@@ -559,6 +567,11 @@ def _tongue_holding(s: Script) -> None:
     _box(s, "Tongue groove right", "tongue_x1 - tg_rceil - 0.1", "wall", f"{ledge} - 0.1", "tongue_x1 + clr_align", "tg_y1 + 1", ceil,
          "shell", op="cut")
     _box(s, "Tongue ledge front", "wall - 0.3", "wall - 0.3", z_led, "tg_front_x1", "tg_front_y1", ledge, "shell")
+    # the stops: the left one across the left groove's section, the right one above the parts (clr_align over the PCB's
+    # underside), both from inside the front wall to tongue_y0
+    _box(s, "Tongue stop left", "tongue_x0 - clr_align", "wall - 0.3", ledge, "tongue_x0 + tg_ledge", "tongue_y0", ceil, "shell")
+    _box(s, "Tongue stop right", "tongue_x1 - tg_rceil", "wall - 0.3", "tongue_pcb0 + clr_align", "tongue_x1 + clr_align", "tongue_y0", ceil,
+         "shell")
     # the mouths' lead-ins: on the left the ledge's, the ceiling's and the back wall's rear edges, on the right the
     # ceiling's and the back wall's (each a 45 deg facet facing up in the print)
     ym = v("tg_y1")
@@ -566,21 +579,16 @@ def _tongue_holding(s: Script) -> None:
                                     [v("tongue_x0 - clr_align"), ym, v(f"({ledge} + {ceil}) / 2")]], "tg_lead", body="shell")
     s.chamfer("Tongue entry right", [[v("tongue_x1 - tg_rceil / 2"), ym, v(ceil)], [v("tongue_x1 + clr_align"), ym, v(f"({ledge} + {ceil}) / 2")]],
               "tg_lead", body="shell")
-    # the crush ribs: 90 deg teeth, their bases 0.1 into their faces, from inside the front wall to their ramps' ends
-    _xz(s, "Tongue rib left", [("tg_rib_lx - tg_rib_h - 0.1", f"{ceil} + 0.1"), ("tg_rib_lx", f"{ceil} - tg_rib_h"),
-                               ("tg_rib_lx + tg_rib_h + 0.1", f"{ceil} + 0.1")], "wall - 0.3", "tg_rib_y2")
-    xw = "tongue_x1 + clr_align"
-    _xz(s, "Tongue rib right", [(f"{xw} + 0.1", "tg_rib_rz - tg_rib_h - 0.1"), (f"{xw} - tg_rib_h", "tg_rib_rz"),
-                                (f"{xw} + 0.1", "tg_rib_rz + tg_rib_h + 0.1")], "wall - 0.3", "tg_rib_y2")
-    # their ramps: behind tg_rib_y1 each tooth's tip rises back to its face at tg_rib_y2 (rise tg_rib_rise)
-    with s.sketch("Tongue rib left ramp outline", "YZ", offset="tg_rib_lx - tg_rib_h - 0.2") as sk:
-        sk.polyline([("tg_rib_y1", f"{ceil} - tg_rib_h - 0.1"), ("tg_rib_y1", f"{ceil} - tg_rib_h"), ("tg_rib_y2", ceil),
-                     ("tg_rib_y2 + 0.3", f"{ceil} - tg_rib_h - 0.1")])
-    s.extrude("Tongue rib left ramp", "Tongue rib left ramp outline", "2 * tg_rib_h + 0.4", operation="cut", targets=["shell"])
-    with s.sketch("Tongue rib right ramp outline", "XY", offset="tg_rib_rz - tg_rib_h - 0.2") as sk:
+    # the crush rib: a trapezoid, its land tg_rib_h off the wall, its flanks 45 deg to a base 0.1 into the wall, from
+    # inside the front wall to its ramp's end
+    xw, lo, hi = "tongue_x1 + clr_align", "tg_rib_rz - tg_rib_w / 2", "tg_rib_rz + tg_rib_w / 2"
+    _xz(s, "Tongue rib right", [(f"{xw} + 0.1", f"{lo} - tg_rib_h - 0.1"), (f"{xw} - tg_rib_h", lo), (f"{xw} - tg_rib_h", hi),
+                                (f"{xw} + 0.1", f"{hi} + tg_rib_h + 0.1")], "wall - 0.3", "tg_rib_y2")
+    # its ramp: behind tg_rib_y1 the land runs back to the wall at tg_rib_y2 (rise tg_rib_rise), across its whole height
+    with s.sketch("Tongue rib right ramp outline", "XY", offset=f"{lo} - tg_rib_h - 0.2") as sk:
         sk.polyline([(f"{xw} - tg_rib_h - 0.1", "tg_rib_y1"), (f"{xw} - tg_rib_h", "tg_rib_y1"), (xw, "tg_rib_y2"),
                      (f"{xw} - tg_rib_h - 0.1", "tg_rib_y2 + 0.3")])
-    s.extrude("Tongue rib right ramp", "Tongue rib right ramp outline", "2 * tg_rib_h + 0.4", operation="cut", targets=["shell"])
+    s.extrude("Tongue rib right ramp", "Tongue rib right ramp outline", "tg_rib_w + 2 * tg_rib_h + 0.4", operation="cut", targets=["shell"])
 
 
 def tongue_parts(s: Script) -> dict:
@@ -608,50 +616,55 @@ def tongue_parts(s: Script) -> dict:
 
 CAP_0402 = ((-0.91, -0.46), (0.91, 0.46))     # KiCad Capacitor_SMD:C_0402_1005Metric's courtyard (hardware/src/tongue/sense.yaml)
 
-# The crush ribs' land: PETG's compressive yield, low (aged, warm, a weak print), nominal and high (MPa; printed PETG
-# yields at about 30-55 in compression, so the rib's crushed tip carries that over its land), and the share of the
-# fresh force left after stress relaxation (PETG at room temperature over months: about half, conservative).
+# The crush rib's land: PETG's compressive yield, soft (aged, warm, a weak print), nominal and hard (MPa; printed PETG
+# yields at about 30-55 in compression, so the crushed land carries that over its contact and no more: past it the land
+# crushes), and the share of the fresh force left after stress relaxation (PETG at room temperature over months: about
+# half, conservative). TONGUE_THIN: how far under nominal a tongue may be in the rib's squeeze direction (its width,
+# routed): the worst hold is taken there.
 RIB_SIGMA = (30.0, 40.0, 55.0)
 RIB_RELAX = 0.5
+TONGUE_THIN = 0.1
 
 
 def tongue_hold_specs(v) -> dict:
-    """The tongue's hold in its grooves (mini B revision 2), PETG. Each crush rib is a 90 deg tooth tg_rib_i into the
-    seated tongue: its crushed land is 2 i wide over tg_rib_l and half that, on average, over its ramp's crushed
-    part (i / tg_rib_rise long), so its force N = sigma (2 i L + i^2 / rise) at the yield sigma (RIB_SIGMA). The hold
-    against a pull out of the back (the Qwiic's cable) is friction at each rib and at the face it presses the tongue
-    on: 2 mu sum(N), mu = tan(snapfit.FRICTION_DEG); `hold_n` fresh at the nominal yield, `hold_min_n` aged (RIB_RELAX)
-    at the low one. The push by hand at its peak, the tongue's edge up the ramps with all of N on: sum(N) (ramp + mu),
-    ramp = (sin a + mu cos a) / (cos a - mu sin a), a = atan(rise); `push_n` nominal, `push_max_n` at the high yield.
-    And the holding's stiffness at the tongue (N/mm): +x the right back wall, a tg_rwall_t strip below the right
-    ceiling's block, a cantilever from it to the tongue's mid-thickness over the groove's length (the front wall's hold
-    on its front edge left out); -x the left back wall in compression; -y the front wall in compression; +z the two
-    ceilings in compression; -z the left ledge (a cantilever from the left wall) and the front ledge (one from the
-    front wall). +y is the ribs' hold. `rib_give`: how far the faces round the stiffer-held rib's tooth give under
-    n_rib (the right rib: its strip over the rib's length, and the left back wall it presses the tongue on; the left
-    rib: the ledges under it, its ceiling a block), the larger of the two, against the interference."""
+    """The tongue's hold in its grooves (mini B revision 2, fix round 1), PETG. The crush rib's land, tg_rib_w wide with
+    45 deg flanks, crushed c by the tongue's end face: its contact is (w + 2c) wide over tg_rib_l and over its ramp's
+    crushed part, c / rise long (the ramp cuts the tooth back, so it is wider there and meets the face just as wide),
+    and its force N = sigma x contact at the yield sigma (RIB_SIGMA). The hold against a pull
+    out of the back (the Qwiic's cable) is friction at the rib and at the left back wall it presses the tongue on:
+    2 mu N, mu = tan(snapfit.FRICTION_DEG); `hold_n` fresh at the nominal yield and bite, `hold_min_n` at the soft
+    yield, RIB_RELAX of it, in a tongue TONGUE_THIN narrow (bite `bite_thin`). The push by hand, once the land is fully
+    under the tongue: it crushes the land's section ahead, sigma (w c + c^2), and slides both faces, 2 mu N; `push_n`
+    nominal, `push_max_n` at the hard yield (nominal tongue), `push_wide_n` at the hard yield in a tongue TONGUE_THIN
+    wide (for information). And the holding's stiffness at the tongue (N/mm): +x the right back wall, a tg_rwall_t
+    strip below the right ceiling's block, a cantilever from it to the rib's land over the groove's length (the front
+    wall's hold on its front edge left out); -x the left back wall in compression; -y the stops (the front wall's) in
+    compression; +z the two ceilings in compression; -z the left ledge (a cantilever from the left wall) and the front
+    ledge (one from the front wall). +y is the rib's hold. `rib_give`: how far the strip under the rib (over the rib's
+    length) and the left back wall give under n_rib, against the interference."""
     E = snapfit.E_PETG
     mu = math.tan(math.radians(snapfit.FRICTION_DEG))
-    i, L, rise = v("tg_rib_i"), v("tg_rib_l"), v("tg_rib_rise")
-    n = {k: sig * (2 * i * L + i * i / rise) for k, sig in zip(("lo", "nom", "hi"), RIB_SIGMA)}
-    a = math.atan(rise)
-    ramp = (math.sin(a) + mu * math.cos(a)) / (math.cos(a) - mu * math.sin(a))
-    ribs = 2
+    i, w, L, rise = v("tg_rib_i"), v("tg_rib_w"), v("tg_rib_l"), v("tg_rib_rise")
+    front = lambda c: w * c + c * c                                 # noqa: E731  the land's crushed section
+    contact = lambda c: (w + 2 * c) * (L + c / rise)                # noqa: E731
+    lo, nom, hi = RIB_SIGMA
+    n_nom = nom * contact(i)
     k_fin = lambda L_, I: 3 * E * I / L_ ** 3                       # noqa: E731
     depth = v("tg_y1 - wall")
-    arm = v("tongue_top + clr_align - tg_rib_rz")          # the strip's root (the ceiling's underside) to the rib's tip
+    arm = v("tongue_top + clr_align - tg_rib_rz")          # the strip's root (the ceiling's underside) to the land
     k_x = k_fin(arm, depth * v("tg_rwall_t") ** 3 / 12)
     k_strip_rib = k_fin(arm, v("tg_rib_y2 - wall") * v("tg_rwall_t") ** 3 / 12)
     k_left = E * v("tongue_t") * v("tongue_dp") / v("tongue_x0 - clr_align - (wall - 0.3)")
-    k_front = E * v("tongue_t * (tongue_x1 - tongue_x0)") / v("wall")
+    k_front = E * v("tongue_t * (tg_ledge + clr_align + tg_rceil)") / v("tongue_y0 - (wall - 0.3)")
     k_up = E * v("(tg_ledge + clr_align + tg_rceil) * tongue_dp") / v("H - wall - (tongue_top + clr_align)")
     k_ledge = k_fin(v("tongue_x0 + tg_ledge - wall"), depth * v("tg_ledge_t") ** 3 / 12)
     k_front_ledge = k_fin(v("tg_front_y1 - wall"), v("tg_front_x1 - wall") * v("tg_ledge_t") ** 3 / 12)
-    return {"interference": i, "n_rib": n["nom"], "ramp_deg": math.degrees(a),
-            "hold_n": 2 * mu * ribs * n["nom"], "hold_min_n": 2 * mu * ribs * n["lo"] * RIB_RELAX,
-            "push_n": ribs * n["nom"] * (ramp + mu), "push_max_n": ribs * n["hi"] * (ramp + mu),
+    return {"interference": i, "bite_thin": i - TONGUE_THIN, "n_rib": n_nom,
+            "hold_n": 2 * mu * n_nom, "hold_min_n": 2 * mu * lo * contact(i - TONGUE_THIN) * RIB_RELAX,
+            "push_n": nom * front(i) + 2 * mu * n_nom, "push_max_n": hi * (front(i) + 2 * mu * contact(i)),
+            "push_wide_n": hi * (front(i + TONGUE_THIN) + 2 * mu * contact(i + TONGUE_THIN)),
             "+x": k_x, "-x": k_left, "-y": k_front, "+z": k_up, "-z": k_ledge + k_front_ledge,
-            "rib_give": max(n["nom"] * (1 / k_strip_rib + 1 / k_left), n["nom"] / (k_ledge + k_front_ledge))}
+            "rib_give": n_nom * (1 / k_strip_rib + 1 / k_left)}
 
 
 def _board_rear_locator(s: Script) -> None:
@@ -921,17 +934,18 @@ def rider_box(s: Script, ref: str) -> tuple:
 
 
 def rider_bites(s: Script) -> tuple[list[tuple[float, ...]], float]:
-    """Where the shell may meet the tongue at rest by design (shape_study_check): its crush ribs' teeth in the nominal
-    tongue (the layout's, clr_align off every face), each clr_align + tg_rib_i deep: the left one down into its top
-    over the left ledge, the right one into its right end face. (x0, y0, z0, x1, y1, z1) numbers per rib, and the bound
-    for both: each a 90 deg ridge, its bite squared over its full height's length and its ramp's bitten part."""
+    """Where the shell may meet the tongue at rest by design (shape_study_check): its crush rib's land in the nominal
+    tongue (the layout's, clr_align off every face), d = clr_align + tg_rib_i deep into its right end face. Its region
+    (x0, y0, z0, x1, y1, z1) as numbers, and the bound: the crushed trapezoid's section (w d + d^2) over tg_rib_l, and
+    over the ramp, where the tooth is cut back by d - u and so widened by 2 (d - u) at a bite u, ((w + 2d) u - u^2)
+    integrated: ((w + 2d) d^2 / 2 - d^3 / 3) / rise."""
     v = s.v
-    d = v("clr_align + tg_rib_i")
-    y0, y1 = v("tongue_y0"), v("tg_rib_y1") + d / v("tg_rib_rise")
-    left = (v("tg_rib_lx") - d, y0, v("tongue_top") - d, v("tg_rib_lx") + d, y1, v("tongue_top"))
-    right = (v("tongue_x1") - d, y0, v("tg_rib_rz") - d, v("tongue_x1"), y1, v("tg_rib_rz") + d)
-    per = d * d * (v("tg_rib_y1 - tongue_y0") + d / v("tg_rib_rise"))
-    return [left, right], 2 * per
+    d, w, rise = v("clr_align + tg_rib_i"), v("tg_rib_w"), v("tg_rib_rise")
+    y0, y1 = v("tongue_y0"), v("tg_rib_y1") + d / rise
+    z0, z1 = v("tg_rib_rz") - w / 2 - d, v("tg_rib_rz") + w / 2 + d
+    region = (v("tongue_x1") - d, y0, z0, v("tongue_x1"), y1, z1)
+    bound = (w * d + d * d) * v("tg_rib_y1 - tongue_y0") + ((w + 2 * d) * d * d / 2 - d ** 3 / 3) / rise
+    return [region], bound
 
 
 def antenna_probe(s: Script) -> dict:

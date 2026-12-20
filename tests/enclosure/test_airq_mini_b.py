@@ -877,7 +877,7 @@ def _ko_boxes():
 
 def _hold_solids():
     """The tongue holding's material, as boxes (numbers) after its cuts: each rail's back wall, ceiling and (left)
-    ledge, the front ledge, and each rib's extent."""
+    ledge, the front ledge, the two stops and the rib's extent."""
     gl, rl = _box("Tongue groove left"), _box("Tongue rail left")
     gr, rr = _box("Tongue groove right"), _box("Tongue rail right")
     out = {"left back wall": (rl[0], rl[1], rl[2], gl[0], rl[4], rl[5]),
@@ -887,22 +887,28 @@ def _hold_solids():
            "right wall": (gr[3], rr[1], rr[2], rr[3], rr[4], rr[5]),
            "front ledge": _box("Tongue ledge front")}
     assert gr[0] < rr[0] and gr[2] < rr[2]                           # the right groove leaves no ledge under the tongue
+    plane, a, b, pts = _extrusion("Tongue rib right")
+    xs, zs = [p[0] for p in pts], [p[1] for p in pts]
+    out["right rib"] = (min(xs), a, min(zs), max(xs), b, max(zs))
     for side in SIDES:
-        plane, a, b, pts = _extrusion(f"Tongue rib {side}")
-        xs, zs = [p[0] for p in pts], [p[1] for p in pts]
-        out[f"{side} rib"] = (min(xs), a, min(zs), max(xs), b, max(zs))
+        out[f"{side} stop"] = _box(f"Tongue stop {side}")
     return out
 
 
 SIDES = ("left", "right")
-RIB_I = (0.10, 0.15)           # revision 2 goal 1: the crush ribs' interference on PETG
-HOLD_MIN_N = 1.0               # revision 2 goal 1: the ribs hold a 1 N cable pull (aged, the weakest PETG)
-PUSH_MAX_N = 15.0              # revision 2 goal 1: the tongue slides in by hand
+TONGUE_THIN = 0.1              # fix round 1: a tongue this far under nominal in the rib's squeeze direction ...
+BITE_MIN = 0.1                 # ... still has this much real bite (so the default interference is 0.2-0.25)
+RIB_I = (0.20, 0.25)           # the default tg_rib_i
+RIB_I_TUNE = (0.17, 0.23)      # the tg_rib_i the README lets the owner set after the holder print: each passes
+RIB_LAND_MIN = 0.4             # the rib's flat land (a 0.42 perimeter rounds a 90 deg point back about 0.09)
+HOLD_MIN_N = 2.0               # review: held at least 2 N at worst (soft print, relaxed, thin tongue)
+PUSH_MAX_N = 25.0              # review: a hand push for a board this size, at most about 25 N with a hard print
 
 
 def test_tongue_slides_into_rigid_grooves_from_the_back():
     """Revision 2 goal 1: no flexing part. Each end of the tongue slides into a groove in a rail grown from the front
-    wall, entering from the hood's open back (+y to -y); the front wall is the -y stop, clr_remove off its front edge.
+    wall, entering from the hood's open back (+y to -y); two stops on the front wall in the grooves take its front
+    edge clr_remove off the wall (fix round 1: where the layout, the hold model and the check have it).
     Left: back wall, ledge under, ceiling over, each clr_align off it. Right: back wall and ceiling only (no ledge: the
     VEML7700 at the front edge sweeps the whole right end as the tongue slides in). Both grooves open at the rear
     (the old closed end, the clip fin, its hook and the top fin are gone), with 45 deg lead-ins round the mouths."""
@@ -910,14 +916,15 @@ def test_tongue_slides_into_rigid_grooves_from_the_back():
     tg = SL.part_boxes(LAY)["tongue"]
     x0, y0, x1, y1, top, pcb0 = V("tongue_x0"), V("tongue_y0"), V("tongue_x1"), V("tongue_y1"), V("tongue_top"), V("tongue_pcb0")
     assert (x0, y0, x1, y1, top) == pytest.approx((tg[0], tg[1], tg[3], tg[4], tg[5]))
-    assert M.TONGUE_HOLD == ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue rib left", "Tongue rib right")
+    assert M.TONGUE_HOLD == ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue stop left", "Tongue stop right",
+                             "Tongue rib right")
     gone = ("Tongue clip fin", "Tongue clip hook", "Tongue clip hook front", "Tongue clip hook lead", "Tongue top fin",
             "Tongue groove mouth")
-    assert not [n for n in CMDS if n in gone or n.startswith(("Tongue post", "Tongue stop", "Tongue stub"))]
+    assert not [n for n in CMDS if n in gone or n.startswith(("Tongue post", "Tongue stub"))]
     assert "Tongue groove left" not in M.PRINT_BRIDGES
     for n in M.TONGUE_HOLD:
         assert CMDS[n]["targets"] == ["shell"] and CMDS[n]["operation"] == "join", n
-    for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front"):
+    for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue stop left", "Tongue stop right"):
         assert _box(n)[1] <= V("wall") - 0.3 + 1e-9, n                          # grown from the front wall
     gl, gr = _box("Tongue groove left"), _box("Tongue groove right")
     for g in (gl, gr):
@@ -931,8 +938,14 @@ def test_tongue_slides_into_rigid_grooves_from_the_back():
     # open at the rear: each groove runs out past its rail's rear end, which is past the tongue's rear edge
     for g, r in ((gl, rl), (gr, rr)):
         assert r[4] == pytest.approx(V("tg_y1")) and r[4] > y1 and g[4] > r[4]
-    # the -y stop: the front wall, clr_remove off the tongue; nothing else in front of its front edge across the PCB
+    # the -y stop: two pads on the front wall, their faces clr_remove off it, where the tongue rests in the layout;
+    # the left one across the left end's face, the right one above the VEML7700 (it sweeps the right end below the PCB)
+    sl, sr = _box("Tongue stop left"), _box("Tongue stop right")
     assert y0 - V("wall") == pytest.approx(cR)
+    for st in (sl, sr):
+        assert st[4] == pytest.approx(y0)
+    assert sl[0] <= x0 and sl[3] >= x0 + V("tg_ledge") / 2 and sl[2] <= pcb0 and sl[5] >= top
+    assert sr[3] >= x1 and sr[0] <= x1 - 1.0 and sr[2] >= pcb0 + cA - 1e-9 and sr[5] >= top
     leads = {n: c for n, c in _chamfers().items() if n.startswith("Tongue entry")}
     assert set(leads) == {"Tongue entry left", "Tongue entry right"}
     for n, c in leads.items():
@@ -976,45 +989,48 @@ def test_tongue_ledges_only_where_no_part_sweeps():
     assert ledge[1] <= V("tongue_y0") and ledge[4] >= V("tongue_y1") and front[3] - V("tongue_x0") >= 0.6 * V("tongue_w")
 
 
-def test_tongue_crush_ribs_squeeze_in_the_layer_plane():
-    """Revision 2 goal 1: a crush rib in each groove, near the front wall (its root), squeezing within the hood's print
-    layers (x-z): the left one down on the tongue's left end over its ledge (z), the right one on its right end
-    toward the left groove's back wall (x). Each a 90 deg tooth along y (its section in the layer plane, solid to its
-    base: nothing bends along y), tg_rib_i into the tongue once it sits on its ledges and its left end on the back
-    wall, tg_rib_l long, then a ramp of rise tg_rib_rise back to the ceiling (the lead-in the front edge meets)."""
-    cA = V("clr_align")
-    i = V("tg_rib_i")
-    assert RIB_I[0] <= i <= RIB_I[1]
-    h = V("tg_rib_h")
-    assert h == pytest.approx(2 * cA + i)
-    for side in SIDES:
-        plane, a, b, pts = _extrusion(f"Tongue rib {side}")
-        assert plane == "XZ" and a <= V("wall") - 0.3 + 1e-9                       # its section in the layer plane
-        assert b == pytest.approx(V("tg_rib_y2")) and len(pts) == 3
-        assert CMDS[f"Tongue rib {side}"]["direction"] == "negative"
-    seat_top = V("tongue_pcb0 - clr_align + tongue_t")                              # on its ledges
-    left = _hull(_sketch_pts("Tongue rib left section"))
-    assert min(p[1] for p in left) == pytest.approx(seat_top - i)                   # z: into the left end
-    tip = min(left, key=lambda p: p[1])
-    assert tip[0] == pytest.approx(V("tongue_x0 + tg_ledge / 2"))                   # over its ledge
-    right = _hull(_sketch_pts("Tongue rib right section"))
-    assert min(p[0] for p in right) == pytest.approx(V("tongue_x0 - clr_align + tongue_w") - i)   # x: against the back wall
-    tip = min(right, key=lambda p: p[0])
-    assert V("tongue_pcb0 - clr_align") < tip[1] - h and tip[1] + h < seat_top     # its tooth on the end face
-    for pts, k in ((left, 1), (right, 0)):                                          # 90 deg teeth
-        q = min(pts, key=lambda c: c[k])                                            # the tip
-        p, r = (c for c in pts if c != q)
-        assert abs((p[0] - q[0]) * (r[0] - q[0]) + (p[1] - q[1]) * (r[1] - q[1])) < 1e-6
+def test_tongue_crush_rib_squeezes_in_the_layer_plane():
+    """Revision 2 goal 1, fix round 1: one crush rib, in the right groove by the front wall, pressing the tongue's right
+    end face toward the left groove's back wall (x, in the hood's print layers). One, not two: under the hold model
+    (test_tongue_hold_specs) two ribs at a bite that survives a thin tongue need more than a hand push. Its section is
+    a trapezoid, solid to its base (nothing bends along y): a flat land tg_rib_w >= RIB_LAND_MIN wide (a 0.42 mm
+    perimeter rounds a 90 deg point back about (sqrt 2 - 1) 0.21 = 0.09, which ate revision 2's 0.10 bite; a land
+    prints true and its 135 deg corners round about 0.02), 45 deg flanks. The land stands tg_rib_i into the seated
+    tongue (its left end on the back wall) and is centred on the groove's height, so it meets the end face with the
+    tongue on its ledge or against its ceiling. tg_rib_l long from the tongue's front edge (on its stops), then a ramp
+    of rise tg_rib_rise back to the wall (at most 45 deg: it faces up in the print). The default tg_rib_i leaves
+    BITE_MIN of real bite in a tongue TONGUE_THIN under nominal."""
+    cA, i, w, h = V("clr_align"), V("tg_rib_i"), V("tg_rib_w"), V("tg_rib_h")
+    assert RIB_I[0] <= i <= RIB_I[1] and i - TONGUE_THIN >= BITE_MIN - 1e-9 and M.TONGUE_THIN == TONGUE_THIN
+    assert w >= RIB_LAND_MIN and h == pytest.approx(2 * cA + i)
+    assert not [n for n in CMDS if n.startswith("Tongue rib left")]
+    plane, a, b, pts = _extrusion("Tongue rib right")
+    assert plane == "XZ" and a <= V("wall") - 0.3 + 1e-9 and b == pytest.approx(V("tg_rib_y2"))
+    assert CMDS["Tongue rib right"]["direction"] == "negative" and CMDS["Tongue rib right"]["targets"] == ["shell"]
+    sec = _sketch_pts("Tongue rib right section")
+    assert len(set(sec)) == 4
+    xmin = min(p[0] for p in sec)
+    land = sorted(p for p in sec if p[0] == pytest.approx(xmin))
+    base = sorted(p for p in sec if p[0] != pytest.approx(xmin))
+    assert len(land) == 2 and len(base) == 2
+    seated_x1 = V("tongue_x0 - clr_align + tongue_w")                                 # its left end on the back wall
+    assert xmin == pytest.approx(seated_x1 - i)
+    assert land[1][1] - land[0][1] == pytest.approx(w)
+    mid = V("tongue_pcb0 + tongue_t / 2")                                           # the groove's mid-height
+    assert (land[0][1] + land[1][1]) / 2 == pytest.approx(mid)
+    for zl, zh in ((V("tongue_pcb0 - clr_align"), V("tongue_top - clr_align")),   # on its ledge ...
+                   (V("tongue_pcb0 + clr_align"), V("tongue_top + clr_align"))):  # ... or against its ceiling
+        assert zl < land[0][1] and land[1][1] < zh
+    for q, r in zip(land, base):                                                    # 45 deg flanks, into the wall
+        assert abs(r[0] - q[0]) == pytest.approx(abs(r[1] - q[1])) and r[0] >= V("tongue_x1 + clr_align")
     assert V("tg_rib_y1") == pytest.approx(V("tongue_y0 + tg_rib_l"))
     assert V("tg_rib_y2") == pytest.approx(V("tg_rib_y1 + tg_rib_h / tg_rib_rise"))
-    assert V("tg_rib_rise") <= math.tan(math.radians(20))
-    ramps = {"left": "Tongue rib left ramp", "right": "Tongue rib right ramp"}
-    for side, n in ramps.items():
-        assert CMDS[n]["operation"] == "cut" and CMDS[n]["targets"] == ["shell"]
-        pts = _sketch_pts(f"{n} outline")
-        u = [p[0] if side == "left" else p[1] for p in pts]                         # y: the YZ sketch's first, the XY's second
-        assert min(u) == pytest.approx(V("tg_rib_y1")) and max(u) > V("tg_rib_y2")
-    # the ribs sit by the front wall, so the rails don't bend: within the first quarter of the tongue's depth
+    assert V("tg_rib_rise") <= 1.0 + 1e-9
+    n = "Tongue rib right ramp"
+    assert CMDS[n]["operation"] == "cut" and CMDS[n]["targets"] == ["shell"]
+    u = [p[1] for p in _sketch_pts(f"{n} outline")]                                 # y, the XY sketch's second
+    assert min(u) == pytest.approx(V("tg_rib_y1")) and max(u) > V("tg_rib_y2")
+    # the rib sits by the front wall, so its wall doesn't bend: within the first quarter of the tongue's depth
     assert V("tg_rib_y2") - V("wall") <= V("tongue_dp") / 4
 
 
@@ -1022,57 +1038,116 @@ RIB_GIVE_MAX = 0.25             # the ribs' walls give at most this share of the
 
 
 def test_tongue_hold_specs():
-    """Revision 2 goal 1 (tongue_hold_specs): each rib's land, a 90 deg tooth crushed tg_rib_i, 2 i wide over tg_rib_l
-    and half that over its ramp's crushed part, at the PETG's compressive yield (RIB_SIGMA: low, nominal, high); the
-    hold against a cable pull out of the back, 2 mu sum(N) (friction at the rib and at the face it presses the tongue
-    on); aged, the low yield and RIB_RELAX of it, at least HOLD_MIN_N; the push by hand, sum(N) (the ramp's factor at
-    tg_rib_rise + mu), under PUSH_MAX_N at the high yield. The holding's stiffness at the tongue at least 1 N/mm where
-    a rigid face takes it (+x, -x, -y, +z, -z; +y is the ribs' hold)."""
-    import snapfit
+    """Revision 2 goal 1, fix round 1 (tongue_hold_specs). The rib is PETG crushed at its compressive yield (RIB_SIGMA:
+    soft, nominal, hard print): its force is the yield over the crushed land's contact (the force can't rise past
+    that: the land crushes). Checked against hand values for the default rib, then over the tuning range the README
+    offers: every tg_rib_i in RIB_I_TUNE holds HOLD_MIN_N at worst and pushes in under PUSH_MAX_N."""
+    import hood_base
+    from sclib import Script
     sp = M.tongue_hold_specs(V)
-    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
-    i, L, rise = V("tg_rib_i"), V("tg_rib_l"), V("tg_rib_rise")
-    assert sp["interference"] == pytest.approx(i)
-    lo, nom, hi = M.RIB_SIGMA
-    n = lambda sig: sig * (2 * i * L + i * i / rise)                    # noqa: E731
-    assert sp["n_rib"] == pytest.approx(n(nom))
-    assert sp["hold_n"] == pytest.approx(2 * mu * 2 * n(nom))
-    assert sp["hold_min_n"] == pytest.approx(2 * mu * 2 * n(lo) * M.RIB_RELAX) and sp["hold_min_n"] >= HOLD_MIN_N
-    a = math.atan(rise)
-    ramp = (math.sin(a) + mu * math.cos(a)) / (math.cos(a) - mu * math.sin(a))
-    assert sp["push_n"] == pytest.approx(2 * n(nom) * (ramp + mu))
-    assert sp["push_max_n"] == pytest.approx(2 * n(hi) * (ramp + mu)) and sp["push_max_n"] <= PUSH_MAX_N
-    assert sp["hold_n"] >= 2 * HOLD_MIN_N
+    # Hand values for tg_rib_i 0.2, a 0.4 land 0.35 long, a 45 deg ramp (rise 1), mu = tan 17 deg = 0.3057:
+    #   the face of a tongue crushing c meets the rib over a strip 0.4 + 2c wide (on the ramp too: the cut-back tooth
+    #   is wider there), 0.35 + c long: c 0.2: 0.8 x 0.55 = 0.44 mm2; c 0.1 (a thin tongue): 0.6 x 0.45 = 0.27 mm2.
+    #   Nominal 40 MPa: N = 17.6 N; the pull out of the back slides the rib and the wall it presses on: hold 2 mu N =
+    #   10.76 N. Worst (30 MPa, half relaxed, thin): 2 mu x 30 x 0.27 / 2 = 2.48 N. The push crushes the land's
+    #   section ahead (0.4c + c^2 = 0.12 mm2) and slides both faces: 40 x 0.12 + 10.76 = 15.56 N nominal,
+    #   55 x 0.12 + 2 mu x 55 x 0.44 = 21.40 N hard.
+    assert (V("tg_rib_i"), V("tg_rib_w"), V("tg_rib_l"), V("tg_rib_rise")) == pytest.approx((0.2, 0.4, 0.35, 1.0))
+    assert M.RIB_SIGMA == (30.0, 40.0, 55.0) and M.RIB_RELAX == 0.5
+    hand = {"n_rib": 17.6, "hold_n": 10.76, "hold_min_n": 2.48, "push_n": 15.56, "push_max_n": 21.40}
+    for k, val in hand.items():
+        assert sp[k] == pytest.approx(val, rel=0.005), k
+    assert sp["interference"] == pytest.approx(0.2) and sp["bite_thin"] == pytest.approx(0.1)
+    assert sp["hold_min_n"] >= HOLD_MIN_N and sp["push_max_n"] <= PUSH_MAX_N
+    # the tuning range: each value a fresh B with that tg_rib_i
+    lo, hi = RIB_I_TUNE
+    for k in range(round((hi - lo) / 0.01) + 1):
+        t = Script("t")
+        M.params(t)
+        hood_base._set(t, "tg_rib_i", round(lo + 0.01 * k, 3), "tuning")
+        q = M.tongue_hold_specs(t.v)
+        assert q["hold_min_n"] >= HOLD_MIN_N and q["push_max_n"] <= PUSH_MAX_N, (t.v("tg_rib_i"), q)
     for d in ("+x", "-x", "-y", "+z", "-z"):
         assert sp[d] >= 1.0, (d, sp[d])
-    # the ribs crush the tongue, not their own walls: the faces carrying each rib and the face it presses the tongue on
-    # give under n_rib by at most RIB_GIVE_MAX of the interference (the right rib's wall is a 0.9 mm strip under the
-    # right ceiling's block)
-    assert 0 < sp["rib_give"] <= RIB_GIVE_MAX * i
+    # the rib crushes the tongue, not its own wall: the wall carrying the rib and the face it presses the tongue on
+    # give under n_rib by at most RIB_GIVE_MAX of the interference (the rib's wall is a 0.9 mm strip under the right
+    # ceiling's block)
+    assert 0 < sp["rib_give"] <= RIB_GIVE_MAX * V("tg_rib_i")
 
 
-def test_tongue_ribs_bite_is_read_from_the_ribs():
-    """The shell meets the tongue only at its crush ribs (`rider_bites`): each rib's tooth in the nominal tongue (it
-    sits clr_align off every face in the layout) by clr_align + tg_rib_i, so a 90 deg ridge of at most that bite
-    squared over its length and its ramp. The run reports one box for the shell and the tongue's PCB: round both
-    ribs (inside the box round the two regions) and within the sum is the ribs; more, or past them, a fault."""
+def test_tongue_rib_bite_is_read_from_the_rib():
+    """The shell meets the tongue only at its crush rib (`rider_bites`): the rib's land in the nominal tongue (it sits
+    clr_align off every face in the layout) by d = clr_align + tg_rib_i: the crushed trapezoid's section (w d + d^2)
+    over tg_rib_l and its ramp's share (the tooth cut back, so wider, along the ramp). The run reports one box for the shell and the tongue's PCB: inside the rib's
+    region and within the bound is the rib; more, or past it, a fault."""
     import shape_study_check as C
     regions, bound = M.rider_bites(S)
-    assert len(regions) == 2
+    assert len(regions) == 1
+    # by hand (d 0.35, w 0.4, L 0.35, rise 1): the land (0.14 + 0.1225) 0.35 = 0.0919; the ramp, the tooth cut back
+    # and widened as it goes, (1.1 x 0.1225 / 2 - 0.0429 / 3) = 0.0531: 0.1450 mm3 (SolidCraft measured 0.158 with a
+    # 0.4 land, = 0.1450 + 0.2625 x 0.05)
+    assert bound == pytest.approx(0.1450, rel=0.005)
     d = V("clr_align + tg_rib_i")
-    per = d * d * (V("tg_rib_y1 - tongue_y0") + d / V("tg_rib_rise"))
-    assert bound == pytest.approx(2 * per)
-    l, r = regions
-    assert l[2] == pytest.approx(V("tongue_top") - d) and l[5] == pytest.approx(V("tongue_top"))
+    (r,) = regions
     assert r[0] == pytest.approx(V("tongue_x1") - d) and r[3] == pytest.approx(V("tongue_x1"))
-    lo = tuple(min(l[k], r[k]) + 0.05 for k in range(3))
-    hi = tuple(max(l[k + 3], r[k + 3]) - 0.05 for k in range(3))
+    assert r[1] == pytest.approx(V("tongue_y0"))
+    lo = tuple(r[k] + 0.05 for k in range(3))
+    hi = tuple(r[k + 3] - 0.05 for k in range(3))
     got = C.classify(M, S, {"interferences": [_hit("shell", "airq-tongue_PCB", bound * 0.8, lo, hi, comp_b="ref_tongue")]})
     assert got["interference"] == [] and len(got["rider_grip"]) == 1
     for bad in (_hit("shell", "airq-tongue_PCB", bound * 1.3, lo, hi, comp_b="ref_tongue"),
                 _hit("shell", "airq-tongue_PCB", 0.01, lo, (hi[0], hi[1] + 3, hi[2]), comp_b="ref_tongue")):
         got = C.classify(M, S, {"interferences": [bad]})
         assert len(got["interference"]) == 1 and got["rider_grip"] == []
+
+
+PATH_CLR = 1.0                 # mm: the tongue's way in keeps this off the frame and every shell feature
+
+
+def _shell_join_boxes():
+    """Every feature joined to the shell, as its box (numbers): solid.box joins and sketch extrusions."""
+    out = {}
+    for n, c in CMDS.items():
+        if c.get("operation") != "join" or c.get("targets") != ["shell"]:
+            continue
+        if "corner" in c:
+            out[n] = _box(n)
+        elif "sketch" in c:
+            plane, a, b, pts = _extrusion(n)
+            u, w = [p[0] for p in pts], [p[1] for p in pts]
+            out[n] = {"XZ": (min(u), a, min(w), max(u), b, max(w)), "YZ": (a, min(u), min(w), b, max(u), max(w)),
+                      "XY": (min(u), min(w), a, max(u), max(w), b)}[plane]
+    return out
+
+
+def test_tongue_has_a_way_in_from_the_back():
+    """Fix round 1 (review, minor 4): the back opening's frame covers the hood's left side at the back face (x below
+    its edge), where the tongue's left end lies, so the tongue (with its parts and the Qwiic plug in J1) goes in
+    shifted right, forward until its front edge is just behind the grooves' mouths, left into line, then home. With
+    PATH_CLR all round: through the opening (its sides and top), in the lane forward and in the move left (behind the
+    frame's 45 deg inside slope, which ends frame_t + run in from the back) no shell feature is in its way."""
+    import hood_base as HB
+    c = PATH_CLR
+    xf0, xf1, zf, run = (V(e) for e in HB._frame_extent())
+    plug = _ko_boxes()["ko_plug_tongue"]
+    x0, x1 = min(V("tongue_x0"), plug[0]), max(V("tongue_x1"), plug[3])
+    z0 = min(V("tongue_pcb0") - B.TONGUE["max_part_height"], plug[2]) - V("clr_align")
+    z1 = max(V("tongue_top"), plug[5]) + V("clr_align")
+    depth = max(V("tongue_y1"), plug[4]) - V("tongue_y0")
+    shift = xf0 + c - x0
+    assert x1 + shift <= xf1 - c and z1 <= zf - c                                   # through the opening
+    y_side = V("tg_y1") + c                                                         # its front edge for the move left
+    y_back = y_side + depth
+    # the frame's inside slope narrows the opening's left side from frame_t + run in: the PCB's left end stays in
+    # front of it during the move; the plug (J1, mid-tongue) lies right of the frame's edges wherever it is
+    assert y_side + V("tongue_dp") <= V("case_d - frame_t") - run - c
+    assert plug[0] - c >= xf0 and plug[3] + shift + c <= xf1
+    assert x0 - c >= V("wall")                                                      # the move ends at its place
+    lane = (x0 + shift - c, y_side - c, z0 - c, x1 + shift + c, V("case_d") + 1, z1 + c)
+    sweep = (x0 - c, y_side - c, z0 - c, x1 + shift + c, y_back + c, z1 + c)
+    for n, b in _shell_join_boxes().items():
+        assert not SL.overlaps(lane, b) and not SL.overlaps(sweep, b), n
+    assert shift == pytest.approx(4.75)                                             # the README's "about 5 mm"
 
 
 def _chamfers():
@@ -1512,8 +1587,8 @@ def test_board_goes_in(check):
 
 
 def test_tongue_ribs_bite_the_tongue(check):
-    """Revision 2 goal 1: the shell meets the tongue (at rest, in the layout's nominal place) only at its two crush
-    ribs, one overlap round both within `rider_bites`' bound: no other shell part touches it."""
+    """Revision 2 goal 1: the shell meets the tongue (at rest, in the layout's nominal place) only at its crush rib,
+    one overlap within `rider_bites`' bound: no other shell part touches it (the stops touch its front edge)."""
     assert check["interference"] == []
     assert len(check["rider_grip"]) == 1 and check["rider_grip"][0].startswith("shell x airq-tongue")
 

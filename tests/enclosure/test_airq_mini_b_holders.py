@@ -1,7 +1,7 @@
 """airq-mini-b-holders (enclosure/src/airq_mini_b_holders.py): mini B revision 2's holder test print, cut from a
 full-size B case built with B's own parameters and B's own feature functions: a front-wall piece with both tongue
-grooves and their crush ribs (`tongue`), a roof piece with the board's rear locator (`roof`), both printed front face
-down as the hood, and a floor piece with the SEN66 cradle (`cradle`), floor down. The fast tests read the command
+grooves, their stops and the crush rib (`tongue`), a roof piece with the board's rear locator (`roof`), both printed
+front face down as the hood, and a floor piece with the SEN66 cradle (`cradle`), floor down. The fast tests read the command
 script; the SolidCraft tests skip without solidcraft-cli."""
 import pytest
 
@@ -64,8 +64,8 @@ def test_holders_are_b_s_own_features():
 
 
 def test_pieces_hold_the_features():
-    """Each piece holds its features whole: the tongue piece the grooves, the front ledge and the ribs (and the
-    tongue's own place, with its open back), the roof piece the rear locator, the cradle piece every rib and rail."""
+    """Each piece holds its features whole: the tongue piece the grooves, the front ledge, the stops and the rib (and
+    the tongue's own place, with its open back), the roof piece the rear locator, the cradle piece every rib and rail."""
     f = _features(S)
     tongue, roof, cradle = _piece("Holders tongue piece"), _piece("Holders roof piece"), _piece("Holders cradle piece")
     for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front"):
