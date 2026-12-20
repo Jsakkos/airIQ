@@ -9,7 +9,7 @@ rear locator and SEN66 cradle (no holes, windows, labels or snaps). Each piece i
 its box:
 
 - `tongue`: the hood's front-left top corner, hd_tg_* round the tongue's grooves: the front wall (its plate), the left
-  wall, the roof, both rails with their crush ribs and the front ledge, open at the back as in the hood. It prints
+  wall, the roof, both rails, the stops, the crush rib and the front ledge, open at the back as in the hood. It prints
   front face down, as the hood. The real tongue slides in from the back.
 - `roof`: the hood's top-right, hd_rf_* round the board's rear locator (the fin from the roof, the arm), the right
   wall and its top round, cut at the front (that cut face lies on the plate: the fin's 45 deg front starts above

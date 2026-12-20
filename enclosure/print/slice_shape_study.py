@@ -8,7 +8,7 @@ Five projects, two plates each but the holder tests' one:
   airq-mini-a-holders.p1s.gcode.3mf  A revision 1's holder test, filament 1 only, no support
            plate 1  the post, tongue, cradle and snap base pieces floor down, and the snap's hood strip front
                     face down, with a brim
-  airq-mini-b.p1s.gcode.3mf        model B revision 1, no support anywhere
+  airq-mini-b.p1s.gcode.3mf        model B revision 2, no support anywhere
            plate 1  the hood, front face down, with the windows (filament 2) and the label inlays label_co2 and
                     label_pm (filament 3, matte black PETG) as parts of the same object
            plate 2  the L-base, floor down (filament 1)
@@ -94,7 +94,7 @@ PROCESS_CHANGES = {
     "support_interface_filament": "1",    # whichever is loaded, and so put clear under the shell)
 }
 # (shape_study.process.json, this process, is the study's first build of A's: no project uses it now.)
-# B revision 1's (and its joint and holder tests', and A revision 1's): the same, but no support anywhere (airq_mini_b.PRINT_UNSLOPED is empty, every
+# B's (its revision 1 preset, kept for revision 2 and the joint and holder tests, and A revision 1's): the same, but no support anywhere (airq_mini_b.PRINT_UNSLOPED is empty, every
 # bridge is in PRINT_BRIDGES), so the tree-support keys go and support is off (the parent's own "0").
 _TREE_KEYS = ("support_type", "support_on_build_plate_only", "tree_support_branch_diameter",
               "tree_support_branch_diameter_angle")
@@ -231,7 +231,7 @@ def calibration_changes(key: str) -> dict:
 
 
 def write_presets(out_dir: Path = HERE, jobs=JOBS) -> dict:
-    """The presets: the two processes (A's and B revision 1's) and the three filaments, with the owner's calibrated
+    """The presets: the two processes (A's and B's, named for revision 1) and the three filaments, with the owner's calibrated
     values (CALIBRATION); those the `jobs` use are written to out_dir (by default the committed ones next to this
     script, so slicing B leaves A's process preset as A's project was sliced with). Returns {"process": {name:
     preset}, "filament": {key: preset}, "pinned": {key: calibrated keys}, "path": {name or key: path}}; job_presets
@@ -377,8 +377,8 @@ A_LOW_SETTINGS = {"brim_type": "no_brim"}
 
 
 def job_objects(job: str) -> list:
-    """A job's objects, (name, export stem, parts, modifier volumes, per-object settings): A's and B's hood with the
-    windows and the labels as parts, and its L-base; B's joint test's three pieces; each holder test's pieces
+    """A job's objects, (name, export stem, parts, modifier volumes, per-object settings): A's and B's (revision 2) hood with
+    the windows and the labels as parts, and its L-base; B's joint test's three pieces; each holder test's pieces
     (A's snap hood strip with a brim, its four floor-down pieces without)."""
     if job == "b-joint":
         stem = "airq-mini-b-joint"

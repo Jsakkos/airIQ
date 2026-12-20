@@ -219,6 +219,21 @@ def test_stale_readings_time_out_to_nan(sensors):
         assert outs[oid]["filters"][-1] == {"timeout": "120s"}, oid
 
 
+def test_temperature_offset(sensors):
+    num = next(n for n in sensors["number"] if n.get("id") == "temp_offset")
+    assert num["restore_value"] is True and num["initial_value"] == 0
+    assert num["entity_category"] == "config"
+    # an offset is a difference: a temperature device_class would make HA convert
+    # it as an absolute reading (-2.8 C shown as 27 F)
+    assert "device_class" not in num
+    outs = dict(_all_outputs(sensors))
+    t_lambda = outs["room_t"]["filters"][0]["lambda"]
+    rh_lambda = outs["room_rh"]["filters"][0]["lambda"]
+    assert "temp_offset" in t_lambda
+    # humidity uses the uncorrected temperature it was measured at
+    assert "rh_at_offset" in rh_lambda and "get_raw_state()" in rh_lambda
+
+
 def test_fallback_ap_has_password(board):
     ap = board["wifi"]["ap"]
     assert ap.get("password") == "ap_password"  # `!secret ap_password` loads as the raw key

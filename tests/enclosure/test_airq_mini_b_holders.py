@@ -1,7 +1,7 @@
 """airq-mini-b-holders (enclosure/src/airq_mini_b_holders.py): mini B revision 2's holder test print, cut from a
 full-size B case built with B's own parameters and B's own feature functions: a front-wall piece with both tongue
-grooves and their crush ribs (`tongue`), a roof piece with the board's rear locator (`roof`), both printed front face
-down as the hood, and a floor piece with the SEN66 cradle (`cradle`), floor down. The fast tests read the command
+grooves, their stops and the crush rib (`tongue`), a roof piece with the board's rear locator (`roof`), both printed
+front face down as the hood, and a floor piece with the SEN66 cradle (`cradle`), floor down. The fast tests read the command
 script; the SolidCraft tests skip without solidcraft-cli."""
 import pytest
 
@@ -31,6 +31,19 @@ def _piece(name):
     """A piece box clipped to the case: (x0, y0, z0, x1, y1, z1)."""
     x0, y0, z0, x1, y1, z1 = _box(S, _features(S)[name])
     return max(x0, 0.0), max(y0, 0.0), max(z0, 0.0), min(x1, V("case_w")), min(y1, V("case_d")), min(z1, V("case_h"))
+
+
+def _rib_box(s):
+    """The crush rib's box: its XZ section's (x, z) extent, extruded "negative" (+y) from y = -offset by its distance."""
+    cmds = s.commands
+    i = next(i for i, c in enumerate(cmds) if c["command"] == "sketch.create" and c["params"]["name"] == "Tongue rib right section")
+    j = next(j for j in range(i, len(cmds)) if cmds[j]["command"] == "sketch.finish")
+    pts = [(s.v(a), s.v(b)) for c in cmds[i:j] if c["command"] == "sketch.line" for a, b in c["params"]["points"]]
+    ex = _features(s)["Tongue rib right"]["params"]
+    assert ex["sketch"] == "Tongue rib right section" and ex["direction"] == "negative" and len(pts) >= 4
+    y0 = -s.v(cmds[i]["params"]["offset"])
+    xs, zs = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs), y0, min(zs), max(xs), y0 + s.v(ex["distance"]), max(zs)
 
 
 def _inside(b, piece, tol=1e-6):
@@ -64,12 +77,14 @@ def test_holders_are_b_s_own_features():
 
 
 def test_pieces_hold_the_features():
-    """Each piece holds its features whole: the tongue piece the grooves, the front ledge and the ribs (and the
-    tongue's own place, with its open back), the roof piece the rear locator, the cradle piece every rib and rail."""
+    """Each piece holds its features whole: the tongue piece the grooves, the front ledge, the stops and the rib (and
+    the tongue's own place, with its open back), the roof piece the rear locator, the cradle piece every rib and rail."""
     f = _features(S)
     tongue, roof, cradle = _piece("Holders tongue piece"), _piece("Holders roof piece"), _piece("Holders cradle piece")
-    for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front"):
+    for n in ("Tongue rail left", "Tongue rail right", "Tongue ledge front", "Tongue stop left", "Tongue stop right"):
         assert _inside(_box(S, f[n]), tongue), n
+    rib = _rib_box(S)
+    assert rib[4] - rib[1] > 0 and rib[3] - rib[0] > 0 and _inside(rib, tongue), rib
     assert _inside((V("tongue_x0"), V("tongue_y0"), V("tongue_pcb0"), V("tongue_x1"), V("tongue_y1"), V("tongue_top")), tongue)
     for n in (n for n in f if n.startswith("Cradle ") and "corner" in f[n]["params"]):
         assert _inside(_box(S, f[n]), cradle), n

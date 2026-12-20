@@ -153,3 +153,133 @@ the old clip faced now open): about 167 mm² (>= 155). Outlet unchanged.
 - The holder test's roof piece prints on a cut face through the roof and right wall (an L of 1.8 mm walls), so it has a
   5 mm brim, as the joint test's hood piece.
 - The joint test (`airq_mini_b_joint.py`) is unchanged and was not resliced.
+
+## Fix round 1
+
+The review raised two Important issues and five Minor ones. All are fixed in `enclosure/src/airq_mini_b.py` and
+`tests/enclosure/test_airq_mini_b.py`, with the docs alongside.
+
+### Important 1: the printed bite was about 0
+
+- The rib is now a trapezoid, not a point (`_tongue_holding`, line 549; `tg_rib_w` 0.4). Its flat land is 0.4 mm wide
+  with 45 deg flanks. A 0.42 perimeter rounds a 90 deg point back about 0.09 mm. The land prints true, and its 135 deg
+  corners round about 0.02 mm.
+- `tg_rib_i` is now 0.20 (line 246). A tongue 0.1 mm narrower than nominal in the squeeze direction still takes 0.10 mm
+  (`bite_thin`).
+- `tongue_hold_specs` (line 628) models the land as a flat crushed at the PETG yield. The force can't rise past the
+  yield: past it the land crushes. Contact is (w + 2c)(L + c / rise): the ramp cuts the tooth back, so the tooth is
+  wider there and meets the face just as wide. Hold is 2 mu N (the rib and the left back wall). Push is the crushed
+  section ahead, sigma (w c + c^2), plus 2 mu N.
+- Default numbers (w 0.4, L 0.35, rise 1.0, i 0.20):
+
+  | Case | Value |
+  |---|---|
+  | Rib force, nominal | 17.6 N |
+  | Hold, new | 10.8 N |
+  | Hold, worst (30 MPa, half relaxed, thin tongue) | 2.48 N |
+  | Push, nominal | 15.6 N |
+  | Push, hard print | 21.4 N |
+  | Push, hard print and a tongue 0.1 mm wide (`push_wide_n`, not gated) | 33.4 N |
+  | Wall give under the rib (`rib_give`) | 0.040 mm (20 % of the bite) |
+
+- **Judgement call: one rib, not two.** It is in the right groove and squeezes x. Under this model, two ribs at a bite
+  that survives a thin tongue exceed 25 N with a hard print, even with a 0.4 land, a 45 deg ramp and the shortest land
+  (searched: `scratchpad/ribopt.py`). The left groove is now a plain sliding fit, so the tongue's left end can move
+  0.3 mm in z. Friction from the x squeeze holds it, and nothing depends on its z position.
+- The ramp is now 45 deg (rise 1.0, up from 0.27). It faces up in the face-down print. A shallower ramp only adds
+  crushed contact, so it adds force.
+- `rider_bites` (line 934): one region with a trapezoid bound, 0.1450 mm³ by hand.
+- **Caught by the SolidCraft check.** At first the ramp's contact and bite were modelled as a plain trapezoid, (w c +
+  c^2) / rise and (w d^2 / 2 + d^3 / 3) / rise, and the hand values in the tests came from the same model. B's full
+  suite then failed three tests (`test_no_interference_with_the_references`, `test_plug_envelope_fits`,
+  `test_tongue_ribs_bite_the_tongue`): SolidCraft measured 0.158 mm³ against a bound of 0.1438 x 1.02. The ramp cut
+  widens the tooth where it cuts it back. With that corrected, the model's bite with the 0.4 land is exactly 0.158 mm³.
+  `tg_rib_l` then went from 0.4 to 0.35, so the owner's range centres on 0.20.
+
+### Important 2: the tests locked the tuning setting
+
+- The limits now come from the review's physics: `HOLD_MIN_N` 2.0 at worst, `PUSH_MAX_N` 25 with a hard print. The
+  default range is `RIB_I` 0.20-0.25.
+- `test_tongue_hold_specs` builds a fresh B for every `tg_rib_i` in `RIB_I_TUNE` (0.17-0.23, steps of 0.01) and
+  checks both limits.
+  - At 0.17: hold worst 2.08 N, push hard 18.3 N.
+  - At 0.23: hold worst 2.91 N, push hard 24.7 N.
+  - Outside the range it fails: at 0.16 the hold is 1.96 N, at 0.24 the push is 25.9 N.
+- The README says which values pass: 0.17 to 0.23.
+
+### Minor fixes
+
+- **One tongue position everywhere (3).** Two stops, `Tongue stop left` and `Tongue stop right`, are grown from the
+  front wall to `tongue_y0`, 0.2 proud of the wall. They put the tongue's front edge where the layout, the hold model
+  and the check have it, and they are in `TONGUE_HOLD`.
+  - The left stop spans the left groove's section.
+  - The right stop sits clr_align above the PCB's underside, so it clears the VEML7700, which sweeps the right end below
+    the PCB.
+  - Both lie inside the rails' x-z projection, so the blind-hole set is unchanged (12 blind, 44 open, about 167 mm²).
+  - In the face-down print each stop is about one layer high.
+- **Way in from the back (4).** New fast test `test_tongue_has_a_way_in_from_the_back`, with `PATH_CLR` 1.0. The tongue,
+  its parts and the Qwiic plug pass through the opening shifted right by 4.75 mm, clear of the opening's sides and top.
+  The lane forward and the move left (front edge at y 17) keep 1 mm off every shell feature. The PCB's left end stays in
+  front of the frame's 45 deg inside slope during the move: it is 4.45 mm short of the slope, against the 1 mm
+  clearance. This test checks existing geometry. Its first red run was a fault in the test itself: it counted the plug's
+  depth against the left slope, and the plug lies right of the frame. Fixed, it passes.
+- **Sentence for README step 5 and the guide:**
+
+  > The back opening's frame covers the hood's left 6.75 mm, so the tongue can't go straight in: put it in about 5 mm
+  > right of its place, push it in until its front edge is about 28 mm in from the back face (just short of the
+  > grooves' mouths), slide it left against the left wall, then push it home.
+
+- **Holder test check 3 (5).** Reworded to what the roof piece tests:
+  - the lead-in finds the parts face;
+  - the arm slides down 0.15 off it;
+  - the board's top end stops 0.15 above the arm's top;
+  - no part or plug touches the arm or the fin.
+
+  The bare face is held by the base's guide, which is not in the test print, so "held without play" is gone.
+- **Stale "revision 1" text (6).** Fixed in:
+  - the README's "Printing" paragraph;
+  - the docstring and comments of `slice_shape_study.py`;
+  - the docstring and comment of `test_shape_study_slice.py`.
+
+  The process preset's name ("airQ mini B revision 1 @P1S") stays: the committed projects carry it.
+- **Independent checks (7).** `test_tongue_hold_specs` and `test_tongue_rib_bite_is_read_from_the_rib` now check hand
+  values, with their derivation in comments, instead of repeating the formulas.
+
+### Evidence
+
+- TDD red, the new tests before implementation: `6 failed, 55 passed, 18 skipped`. The failures:
+  - `test_tongue_slides_into_rigid_grooves_from_the_back`
+  - `test_tongue_ledges_only_where_no_part_sweeps`
+  - `test_tongue_crush_rib_squeezes_in_the_layer_plane`
+  - `test_tongue_hold_specs` (KeyError)
+  - `test_tongue_rib_bite_is_read_from_the_rib`
+  - `test_tongue_has_a_way_in_from_the_back`, the test fault described above
+- B rebuilt (6 min 35 s) and the holders rebuilt (1 min 13 s). Only the hood's interior changed: shell exports, the
+  holder test's tongue piece and the two `.sc` files. The outside is unchanged, so the renders were not remade.
+- Model A rebuilt with `--no-commit`: all six hashes identical to the baseline.
+- Resliced with `--model b --model b-holders`, both `Success`, no UNACCOUNTED floating shell. The joint test was not
+  resliced.
+
+  | Project | Plate | Time | Avocado | Clear | Black |
+  |---|---|---|---|---|---|
+  | B | 1 | 2 h 3 min (7401 s) | 36.09 g | 4.95 g | 0.79 g |
+  | B | 2 | 1 h 34 min (5628 s) | 15.94 g | | |
+  | Holder test | 1 | 37 min (2241 s) | 8.13 g | | |
+
+- Tests:
+  - fast suite (tests/enclosure, the slicing suite run separately): `537 passed, 148 skipped`;
+  - slicing suite: `30 passed`;
+  - B full SolidCraft suite plus holders: first `3 failed, 82 passed` (the ramp model, above), then after the
+    correction and a rebuild `85 passed in 1470 s` (slower: other sessions were running SolidCraft at the same time).
+  - After the correction, also rerun: A rebuilt and still identical, B and the holder test resliced (times and grams
+    above), fast suite `537 passed, 148 skipped`, slicing suite `30 passed`.
+
+### Concerns
+
+- A tongue 0.1 mm wide pushes in at about 33 N with a hard print, above the 25 N hand limit, and its hold rises to
+  match. The gated push is at the nominal tongue, as the review set it. The owner should feel this on the holder print.
+- Routed board outlines are often +/-0.1 to 0.2. A tongue more than 0.1 mm narrow keeps less than 0.1 mm of bite in x.
+- The crushed land is a one-time fit: once the tongue has been pushed in, the land stays crushed. The tongue goes back in
+  with less hold each time.
+- The model is an estimate (yield range, relaxation, mu). The holder test is the check, and `tg_rib_i` (0.17-0.23) is the
+  setting to change.

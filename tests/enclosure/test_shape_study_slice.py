@@ -6,7 +6,7 @@ The committed projects (no Bambu Studio needed), every one on the textured PEI p
 - `airq-mini-a-holders.p1s.gcode.3mf` (A revision 1's holder test): one plate, the post, tongue, cradle and snap base
   pieces floor down and the snap's hood strip front face down with a brim (2.5 x 9.5 mm on the plate, 8.2 mm tall);
   filament 1 only, no support.
-- `airq-mini-b.p1s.gcode.3mf` (B revision 1): the hood with its windows on extruder 2 and its labels on 3, plate 1 on
+- `airq-mini-b.p1s.gcode.3mf` (B revision 2): the hood with its windows on extruder 2 and its labels on 3, plate 1 on
   filaments 1, 2 and 3, plate 2 (the L-base) on 1, no support anywhere.
 - `airq-mini-b-joint.p1s.gcode.3mf` (B revision 1's joint test): plate 1 the hood piece alone, with a brim; plate 2 the
   base piece and the grip coupon; filament 1 only, no support.
@@ -172,7 +172,7 @@ def _check_listed(path: Path, job: str) -> None:
     assert len(diff) == 2 + len(FILAMENTS[job]) and diff[0] and diff[-1] == ""
     process_keys = set(diff[0].split(";"))
     assert {"wall_loops", "bottom_shell_layers", "curr_bed_type"} <= process_keys
-    # B revision 1's process: the parent's no support, and no tree keys
+    # B's process (its revision 1 preset, kept for revision 2) and A revision 1's: no support, no tree keys
     assert not process_keys & {"enable_support", "support_on_build_plate_only", "tree_support_branch_diameter",
                                "tree_support_branch_diameter_angle"}
     for keys in diff[1:-1]:

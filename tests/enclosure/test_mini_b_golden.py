@@ -8,11 +8,12 @@ import pytest
 
 import encbuild
 
-# sha256 of each script at b7ee56f (B revision 2), before the mini A revision
+# sha256 of each script at 22e6e6d (B revision 2 after its fix rounds, merged into the mini A revision); the merged
+# tree builds B identically to that base
 GOLDEN = {
-    "airq-mini-b": "71832a5626a4c075ae1b1c77727da7604835b2b1a22e3fca2af9d0c64a05be8c",
+    "airq-mini-b": "900ba6b0b853b52c15d0c27756ba5fa0b92ecac770994555bd409402434a1856",
     "airq-mini-b-joint": "f2129d7c1fa85783398b8ac5eb9608ed5200e157c18a56b6c5f66d3fad41ad68",
-    "airq-mini-b-holders": "b0764a89c472e2fd0cc3d92942b6c432d524d5755919afdb62afeab2648e2082",
+    "airq-mini-b-holders": "466e169f225a30197b78a5796b20fb13db5aec1b2af376d1f4e248479f5e9925",
 }
 
 
