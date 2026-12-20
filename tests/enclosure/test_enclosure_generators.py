@@ -114,7 +114,7 @@ def test_every_body_is_named(name):
         "coupons": ["coupon_clr_pegs", "coupon_clr_holes", "coupon_grille", "coupon_insert",
                     "coupon_flexure", "coupon_lg_body", "coupon_lg_bar_lit", "coupon_lg_bar_dark",
                     "coupon_lg_bar_dark_2"],
-        "airq": ["shell", "base", "zone_wall", "light_guide", "led_mask", "gap_stop", "dot"],      # the 2026-12-20 rework
+        "airq": ["shell", "base", "zone_wall", "light_guide", "led_mask", "gap_stop", "adapter_keeper", "dot"],      # the 2026-12-20 rework (Task 7: the keeper)
     }
     expected["airq-mini-a"] = ["shell", "base", "window_co2", "window_pm"]       # the shape study's model A
     expected["airq-mini-b"] = ["shell", "base", "window_co2", "window_pm", "label_co2", "label_pm"]   # model B, revision 1

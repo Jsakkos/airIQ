@@ -20,6 +20,7 @@ import yaml
 import airq
 import airq_check
 import airq_face as F
+import airq_hold as H
 import board_sources as B
 import encbuild
 import layout_study as L
@@ -58,7 +59,7 @@ def test_one_build():
 
 
 def test_bodies():
-    assert set(S.bodies) == {"shell", "dot", "base", "zone_wall", "light_guide", "led_mask", "gap_stop"}
+    assert set(S.bodies) == {"shell", "dot", "base", "zone_wall", "light_guide", "led_mask", "gap_stop", "adapter_keeper"}
 
 
 def test_no_fastener_seal_or_sfa40_feature():
@@ -352,9 +353,12 @@ def test_ffc_jog_takes_one_custom_length():
 
 
 def test_adapter_holder_flanks_the_board():
+    """Task 7: the holder is `adapter_keeper`, a black block stuck on the panel's back by the guide's adhesive pad
+    over the adapter board's upper edge, along its whole length."""
     assert V("hold_s0") - (V("adapter_s") + V("ad_w") / 2) == pytest.approx(V("clr_remove"))      # clr_remove over the upper edge
-    assert V("hold_t0") < V("adapter_t") - V("ad_pcb_t") and V("hold_t1") < V("zw_tf")             # beside the board, short of the zone wall
-    assert V("hold_x0") <= -V("inner_x") and V("hold_x1") == pytest.approx(V("adapter_x") + V("ad_l") / 2)
+    assert V("hold_t0") == pytest.approx(V("gd_t0")) and V("hold_t1") > V("adapter_t") - V("ad_pcb_t")  # pad to past the board's front
+    assert V("hold_t1") < V("zw_tf")                                                               # short of the zone wall's depth
+    assert V("hold_x0") == pytest.approx(V("adapter_x") - V("ad_l") / 2) and V("hold_x1") == pytest.approx(V("adapter_x") + V("ad_l") / 2)
     # it must not sit in the cables' strip (airq cable_params): the arm is above its top end
     assert V("hold_s0") * V("cos_t") + V("lip") - V("hold_t1") * V("sin_t") > V("zw_z1") + 2.6      # z above the strip's top
 
@@ -606,7 +610,7 @@ def test_ffc_keepout_is_the_route_and_the_holder_flanks_the_adapter(check):
     assert lo[0] == pytest.approx(V("ffc_x_m"), abs=0.01) and hi[0] == pytest.approx(V("ffc_xc") + V("ffc_w") / 2, abs=0.01)
     assert check["interference"]["count"] == 0
     vol = airq_check.face_volumes(check["face"])
-    assert vol[("fp_hold", "shell")] == pytest.approx(0.05 * V("ad_l") * (V("hold_t1") - V("hold_t0")), rel=0.02)
+    assert vol[("fp_hold", "adapter_keeper")] == pytest.approx(0.05 * V("ad_l") * (V("hold_t1") - V("hold_t0")), rel=0.02)
 
 
 def test_light_guide_on_the_geometry(check):
@@ -762,3 +766,47 @@ def test_shell_openings_are_above_the_10_mm_line():
     z = lambda sv, t=0.0: V("lip") + V(sv) * V("cos_t") - t * V("sin_t")   # noqa: E731
     for name, zz in (("screen window", z("win_s0")), ("LED slot", z("led_s0", V("wall"))), ("flexure U-slot", z("flex_s0", V("wall")))):
         assert zz >= V("grille_min_z"), (name, zz)
+
+
+# --- Task 7: the face parts print without support -------------------------------------------------------------------
+
+def test_light_stops_are_printed_black():
+    """led_mask and gap_stop are black PETG prints of the foam's profiles, on the panel's back by the guide's pad
+    (LIGHT_STOP_MODE "pad"): they ride with the shell, which the FFC's layer C needs (it comes down and goes up with
+    the hood through gap_stop's place); no squeeze sets their size."""
+    assert airq.LIGHT_STOP_MODE == "pad" and set(airq.LIGHT_STOPS) == {"led_mask", "gap_stop"}
+    riders = {b for b, _ in airq_check.SHELL_RIDERS}
+    for body in airq.LIGHT_STOPS:
+        assert airq.COLOURS[body] == "black" and body in airq.PRINT_PARTS and body in riders
+        pts, x0, x1 = F.foam_stops()[body]
+        exprs = " ".join([x0, x1] + [e for p in pts for e in p])
+        assert not any(q in exprs for q in airq_check.SQUEEZES), body
+        axis = H.turned((1.0, 0.0, 0.0), airq.PRINT_PARTS[body]["turns"])             # a prism along x, on its end
+        assert abs(abs(axis[2]) - 1) < 1e-9
+
+
+def test_adapter_keeper_prints():
+    """The holder's arm hung free in the hood's face-down print; the keeper is its own black part, printed on its
+    pad face (its front, -t), so it has nothing to hang: the shell keeps no arm."""
+    assert "Holder arm" not in S.features and "Adapter keeper" in S.features
+    assert airq.COLOURS["adapter_keeper"] == "black" and "adapter_keeper" in {b for b, _ in airq_check.SHELL_RIDERS}
+    front = (0.0, -V("cos_t"), V("sin_t"))                                              # -t: the face toward the panel
+    assert H.turned(front, airq.PRINT_PARTS["adapter_keeper"]["turns"]) == pytest.approx((0.0, 0.0, -1.0))
+
+
+def test_light_guide_prints_standing_on_its_tongue():
+    """The guide stands on its low end (s up: the legs are columns, every x face a wall): the tongue's lower face
+    is square to the slope (the bed) with a 45 deg corner to the bar's bottom facet, and each foot's back ends in a
+    45 deg facet instead of the ledge that would hang."""
+    up = (0.0, V("sin_t"), V("cos_t"))
+    assert H.turned(up, airq.PRINT_PARTS["light_guide"]["turns"]) == pytest.approx((0.0, 0.0, 1.0))
+    pc = {k: [(V(a), V(b)) for a, b in pts] for k, pts in airq.guide_profile_pts().items()}
+    tongue, leg = pc["tongue"], pc["leg"]
+    s_min = min(p[0] for poly in pc.values() for p in poly)
+    assert [p for p in tongue if abs(p[0] - s_min) < 1e-9] == [tongue[0], tongue[-1]]   # one flat bed face
+    (sa, ta), (sb, tb) = tongue[-2], tongue[-1]
+    assert sa - sb == pytest.approx(ta - tb) and sa == pytest.approx(V("gd_sg"))        # the 45 deg corner
+    (s3, t3), (s4, t4) = leg[3], leg[4]
+    assert s3 - s4 == pytest.approx(t3 - t4) and t4 == pytest.approx(V("gd_t1"))        # the foot's back facet
+    lowest = min(V("lip") + sv * V("cos_t") - tv * V("sin_t") for sv, tv in tongue)
+    assert lowest - V("ledge_z1") >= V("clr_remove")                                    # over the zone wall's ledge

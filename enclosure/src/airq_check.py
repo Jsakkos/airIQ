@@ -44,7 +44,7 @@ CHECK_SC = encbuild.BUILD_DIR / "airq-check.sc"
 REFS = ("ref_sen66", "ref_epd", "ref_fpc_adapter", "ref_tongue", "ref_main")
 SHELL_BORNE = ("ref_epd", "ref_fpc_adapter")     # the panel and the adapter are in the shell and come down with it
 SWEEP_DZ = (1, 2, 4, 8, 16, 32)                  # the shell's raised copies (mm along +z)
-SHELL_RIDERS = (("light_guide", "guide"), ("led_mask", "mask"), ("gap_stop", "stop"))   # bodies that come down with the shell: copies <tag>_up_<dz>
+SHELL_RIDERS = (("light_guide", "guide"), ("led_mask", "mask"), ("gap_stop", "stop"), ("adapter_keeper", "keeper"))   # bodies that come down with the shell: copies <tag>_up_<dz>
 # every squeeze and preload still in the design: 0 in the check (R9: faces touch)
 SQUEEZES = ("seal_squeeze", "crease_squeeze", "crush_i")   # crush ribs touch at 0 (airq_hold.CRUSH)
 
@@ -375,7 +375,7 @@ def nudges(s) -> list[dict]:
 
 
 # --- the shell face (Task 3b-1): probes in the face frame (x, s up the slope, t into the case) ----------
-FACE_PARTS = ("shell", "dot")          # parts the face probes are checked against (3b-1 adds the others as they appear)
+FACE_PARTS = ("shell", "dot", "adapter_keeper")          # parts the face probes are checked against (3b-1 adds the others as they appear)
 
 
 def sbox(s, name: str, x0: str, x1: str, s0: str, s1: str, t0: str, t1: str, join_to: str | None = None) -> list[dict]:
@@ -585,11 +585,13 @@ def section_polys(s) -> dict:
 
 def guide_outline(s) -> list[tuple[float, float]]:
     """The guide's cross-section as one simple polygon in (s, t): tongue, bar and leg joined
-    (the build's `guide_profile_pts` pieces, as they overlap)."""
+    (the build's `airq.guide_profile_pts` pieces, as they overlap: the bar's bottom facet meets the tongue's back
+    0.1 above the bar's front)."""
     v = s.v
     return [(v("led_s0") + v("gd_tg"), v("gd_rec")), (v("led_s1") - v("gd_tg"), v("gd_rec")),
             (v("led_s1") - v("gd_tg"), v("gd_t0")), (v("gd_sf"), v("gd_t0")), (v("gd_sb"), v("gd_tb")),
-            (v("gd_sc"), v("gd_tc")), (v("gd_sc"), v("gd_t1")), (v("gd_s0"), v("gd_t1")), (v("gd_sg"), v("gd_t0"))]
+            (v("gd_sc"), v("gd_tc")), (v("gd_sk"), v("gd_t1")), (v("gd_s0"), v("gd_t1")), (v("gd_sg") + 0.1, v("gd_t0") + 0.1),
+            (v("gd_sg"), v("gd_t0") + 0.1), (v("led_s0") + v("gd_tg"), v("gd_tk"))]
 
 
 def guide_surface_points(s, n: int = 12) -> list[tuple[float, float]]:
@@ -614,15 +616,15 @@ N_PAD = 1.47                     # the acrylic adhesive pad on the bar's front (
 
 
 def guide_prisms(s) -> list[dict]:
-    """The guide's pieces as built (`airq_face.guide_pieces`): {name, poly: (s, t) profile, x: (x0, x1),
+    """The guide's pieces as built (`airq.GUIDE_PIECES`): {name, poly: (s, t) profile, x: (x0, x1),
     kinds: {edge index: face name}, sign: the profile's winding}. The profile's edge i runs from point i to
     point i + 1."""
     v = s.v
-    pc = F.guide_profile_pts()
+    pc = airq.guide_profile_pts()
     kinds = {"tongue": {0: "exit"}, "low": {0: "bar_front", 3: "bottom_facet"}, "leg": {1: "foot_facet", 2: "entry"}}
     names = {"Guide tongue": "tongue", "Guide low": "bar", "Guide leg 1": "D1 foot", "Guide leg 2": "D2 foot"}
     out = []
-    for n, k, x0, x1 in F.guide_pieces():
+    for n, k, x0, x1 in airq.GUIDE_PIECES:
         poly = [(v(a), v(b)) for a, b in pc[k]]
         area2 = sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
         out.append({"name": names[n], "poly": poly, "x": (v(x0), v(x1)), "kinds": kinds[k], "sign": 1 if area2 > 0 else -1})

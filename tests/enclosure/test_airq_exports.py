@@ -17,7 +17,7 @@ from sclib import ENCLOSURE
 EXPORT = ENCLOSURE / "export"
 PRINTED = list(airq.PRINT_PARTS)
 # Bodies of airq.sc that are bought (cut or stuck on), not printed
-BOUGHT = ["led_mask", "gap_stop"]        # Task 7 prints them black
+BOUGHT: list[str] = []                    # Task 7 prints the light stops black
 LIMIT = 5 * 1024 * 1024
 TOL = 0.05
 
@@ -34,8 +34,7 @@ def mesh_box(path):
 def test_exports_are_registered_per_part():
     assert encbuild.exports_of("airq") == [f"export/airq-{p}.{e}" for p in PRINTED for e in ("3mf", "step")]
     assert not set(PRINTED) & set(BOUGHT)
-    assert not any("led_mask" in e or "gap_stop" in e or "seal" in e or "foam" in e or "pad" in e
-                   for e in encbuild.exports_of("airq"))
+    assert not any("seal" in e or "foam" in e or "pad" in e for e in encbuild.exports_of("airq"))
 
 
 def mesh_areas(path, tol=0.05, steep=-0.72):
@@ -71,7 +70,10 @@ BED_CONTACT = {   # provisional after the 2026-12-20 rework (Task 2); Task 9 rep
     "dot": (10, 1),
     "base": (4500, 700),
     "zone_wall": (80, 25),
-    "light_guide": (9, 75),          # on its +x end (R54): 67.5 mm2 over the bed, all on the two feet's +x end faces
+    "light_guide": (50, 1),          # Task 7: on its tongue's lower face, s up: nothing hangs
+    "led_mask": (5, 0.5),            # on its +x end: its profile
+    "gap_stop": (10, 0.5),
+    "adapter_keeper": (30, 0.5),     # on its pad face
 }
 
 
@@ -99,13 +101,8 @@ def down_faces(path, tol=0.05, steep=-0.72):
     return groups
 
 
-# R54: the guide stands on its +x end face; its only down-facing faces over the bed are the two feet's +x
-# end faces (33.7 mm2 each, one TIR face each, about 35-38 % of the delivered rays). Normals and z are
-# the world's after the print turn; z is the face's lowest point.
-GUIDE_SUPPORTED = {
-    "D1 foot +x end face": ((0.0, 0.0, -1.0, 16.9), 33.7),
-    "D2 foot +x end face": ((0.0, 0.0, -1.0, 11.8), 33.7),
-}
+# Task 7: the guide stands on its tongue (s up) and hangs nothing (R54's two supported foot end faces are gone).
+GUIDE_SUPPORTED: dict = {}
 
 
 def test_light_guide_hangs_only_the_named_faces():
@@ -116,7 +113,7 @@ def test_light_guide_hangs_only_the_named_faces():
         match = [k for k in named if all(abs(x - y) < 0.1 for x, y in zip(key[:3], k[:3])) and abs(key[3] - k[3]) < 0.15]
         assert match, f"light_guide hangs {area:.1f} mm2 over the bed on an unnamed face {key}"
         assert area <= named[match[0]] * 1.1
-    assert sum(got.values()) <= 75
+    assert sum(got.values()) <= 0
 
 
 def test_every_printed_part_has_a_bed_contact_budget():

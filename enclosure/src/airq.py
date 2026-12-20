@@ -44,7 +44,10 @@ PRINT_PARTS = {
     "dot": {"turns": [("x", 120)], "ref": "shell"},        # same job as the shell: the black inlay
     "base": {"turns": []},                                 # floor down, as designed
     "zone_wall": {"turns": [("y", 90)]},                   # standing on its right end
-    "light_guide": {"turns": [("y", 90)]},                 # standing on its +x end face (Task 7 settles it)
+    "light_guide": {"turns": [("x", 30)]},                 # standing on its tongue, s up: the legs are columns (Task 7)
+    "led_mask": {"turns": [("y", 90)]},                    # black, on its +x end: its profile on the plate
+    "gap_stop": {"turns": [("y", 90)]},
+    "adapter_keeper": {"turns": [("x", 120)]},             # black, on its pad face (the shell's turn: -t down)
 }
 EXPORTS = [f"export/airq-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf", "step")]
 
@@ -57,7 +60,14 @@ SPRINGS: dict[str, dict] = {}
 PRINT_BRIDGES = {"outlet bore roof": "bore_bridge", "hood snap ledge": "ledge_span", "hood snap underside": "snap_bridge", "hood snap slot roof": "snap_bridge"}
 # Filaments (Global Constraints): avocado PETG Matte, matte black PETG, clear PETG; no white.
 COLOURS = {"shell": "avocado", "dot": "black", "base": "avocado", "zone_wall": "black", "light_guide": "clear",
-           "led_mask": "black", "gap_stop": "black"}
+           "led_mask": "black", "gap_stop": "black", "adapter_keeper": "black"}
+# Task 7: the light stops are black PETG prints of the foam's profiles (airq_face.foam_stops), stuck on the panel's
+# back by the light guide's 0.2 adhesive pad as the foam was ("pad"), not grown from the zone wall: the FFC's layer C
+# (x -16.7..14, behind the guide) comes down with the hood and goes up with it on the service lift through gap_stop's
+# place, so gap_stop rides with the shell; led_mask goes the same way (on the zone wall it would need a post and
+# would hang its +x end in the zone wall's print).
+LIGHT_STOP_MODE = "pad"
+LIGHT_STOPS = ("led_mask", "gap_stop")
 # Chamfers on the shell or the base that are not visible edges, and why.
 HIDDEN_CHAMFERS = {
     "Face plate bevel": "the 45 deg plate facet under the face's side rounds ('Face rim fillet'), at the plate (lesson 3)",
@@ -178,8 +188,9 @@ def build() -> Script:
     F.window_params(s)
     F.ffc_params(s)
     F.ffc_derived_params(s)
-    F.adapter_holder_params(s)
+    adapter_keeper_params(s)
     F.guide_params(s)
+    guide_print_params(s)
     F.flex_params(s)
     cable_params(s)
     drawer_params(s)
@@ -187,7 +198,6 @@ def build() -> Script:
     A.hood(s)
     C.panel_pocket(s)
     A.window(s)
-    F.adapter_holder(s)
     F.led_slot(s)
     F.flexure(s)
     base(s)
@@ -209,9 +219,9 @@ def build() -> Script:
     H.board_hold(s)
     zone_drawer(s)
     plug_room(s)
-    F.light_guide(s)
-    F.led_mask(s)
-    F.gap_stop(s)
+    light_guide(s)
+    light_stops(s)
+    adapter_keeper(s)
     A.dot(s)
     # outlet grille in the lower rear wall (M6, R18, R26): 1.2 slots at a 2.4 pitch from the left
     p("out_pitch", 2.4, "outlet grille slot pitch (1.2 slots, 1.2 bars: R26 higher open fraction)")
@@ -336,6 +346,82 @@ def zone_wall(s: Script) -> None:
                    targets=["zone_wall"])
         s.cylinder(f"Zone wall spigot seat {name}", [x, y, "zw_z0 - 1"], "spigot_d + 2 * clr_align", "spigot_h + clr_align + 1",
                    operation="cut", targets=["zone_wall"])
+
+
+def adapter_keeper_params(s: Script) -> None:
+    """The adapter keeper's place (airq_face.adapter_holder_params' names, so the checks read the same):
+    a block over the adapter board's upper edge, along its whole length, from the panel's back to past the board's
+    front."""
+    ad = ref_fpc_adapter.build().v
+    p = s.param
+    p("ad_w", ad("pcb_w"), "FPC adapter board across the slope (ref_fpc_adapter pcb_w; placeholder)")
+    p("hold_w", 3.0, "adapter keeper: its height up the slope")
+    p("hold_t0", "bezel + panel_t + gd_pad", "adapter keeper: its front face, on the panel's back by the light guide's adhesive pad (gd_pad)")
+    p("hold_t1", "adapter_t - 0.4", "adapter keeper: its back face, past the board's front face (the board stops on it), 0.65 in front of the zone wall's depth")
+    p("hold_s0", "adapter_s + ad_w / 2 + clr_remove", "adapter keeper: its lower face, clr_remove over the board's upper edge")
+    p("hold_s1", "hold_s0 + hold_w", "adapter keeper: its upper face")
+    p("hold_x0", "adapter_x - ad_l / 2", "adapter keeper: its left end, at the board's left end")
+    p("hold_x1", "adapter_x + ad_l / 2", "adapter keeper: its right end, at the board's right end")
+
+
+def adapter_keeper(s: Script) -> None:
+    """`adapter_keeper` (black PETG, Task 7): the block that stops the FPC adapter sliding up the slope and turning,
+    stuck on the panel's back by the guide's adhesive pad over the board's upper edge (clr_remove), along its whole
+    length (the ZIF and the tail locate the board in x and hold it down the slope). It replaces the shell's holder
+    arm, which hung free over the panel's pocket in the hood's face-down print: nothing printed can reach that place
+    from the face (the pocket runs from the left side wall to x 38.3) or from the zone wall (the board comes down
+    with the hood past it). It prints on its pad face."""
+    with s.sketch("Adapter keeper outline", F.slope_plane(s), offset=F.toff("hold_t0")) as sk:
+        sk.rect("hold_x0", F.ys("hold_s0"), "hold_x1", F.ys("hold_s1"))
+    s.extrude("Adapter keeper", "Adapter keeper outline", "hold_t1 - hold_t0", body="adapter_keeper", direction="negative")
+
+
+def light_stops(s: Script) -> None:
+    """`led_mask` (R45, over D3 and D4) and `gap_stop` (R50, between the D1 and D2 feet): black PETG prints of the
+    retired foam's profiles (airq_face.foam_stops, unchanged: the light checks keep their geometry), stuck on the
+    panel's back by the guide's adhesive pad, gd_clr from the LED faces and the feet (LIGHT_STOP_MODE). Each is a
+    prism along x and prints on its end."""
+    for body, feature in (("led_mask", "LED mask"), ("gap_stop", "Gap stop")):
+        pts, x0, x1 = F.foam_stops()[body]
+        with s.sketch(f"{feature} profile", "YZ", offset=x0) as sk:
+            sk.polyline([F.yz(sv, tv) for sv, tv in pts])
+        s.extrude(feature, f"{feature} profile", f"({x1}) - ({x0})", body=body)
+
+
+def guide_print_params(s: Script) -> None:
+    p = s.param
+    p("gd_sk", "gd_sc - (gd_tc - gd_t1)", "light guide foot: its back ends in a 45 deg facet down to the leg's back face here (s up in the print: no ledge to hang)")
+    p("gd_tk", "gd_t0 + 0.1 - (gd_sg - led_s0 - gd_tg)", "light guide tongue: its square lower face (the print's bed) ends here, a 45 deg corner up to the bar's bottom facet")
+
+
+GUIDE_PIECES = [("Guide tongue", "tongue", "led_x0 + gd_tg", "led_x1 - gd_tg"), ("Guide low", "low", "led_x0 + gd_tg", "led_x1 - gd_tg"),
+                ("Guide leg 1", "leg", "gd_l1x0", "gd_la_x1"), ("Guide leg 2", "leg", "gd_lb_x0", "gd_l1x1")]
+
+
+def guide_profile_pts() -> dict:
+    """airq_face.guide_profile_pts for the guide printed standing on its tongue (Task 7): the tongue's lower face
+    square to the slope (the print's bed) with a 45 deg corner to the bar's bottom facet, and each foot's back ended
+    in a 45 deg facet, not a ledge; otherwise the same (the edges' order and so the trace's face kinds too)."""
+    tr, tl = "led_s1 - gd_tg", "led_s0 + gd_tg"
+    return {
+        "tongue": [(tl, "gd_rec"), (tr, "gd_rec"), (tr, "gd_t0 + 0.1"), ("gd_sg", "gd_t0 + 0.1"), (tl, "gd_tk")],
+        "low": [("gd_sg", "gd_t0"), ("gd_s_up", "gd_t0"), ("gd_s_up", "gd_t1"), ("gd_s0", "gd_t1")],
+        "leg": [("gd_s_up - 0.1", "gd_t0"), ("gd_sf", "gd_t0"), ("gd_sb", "gd_tb"), ("gd_sc", "gd_tc"), ("gd_sk", "gd_t1"),
+                ("gd_s_up - 0.1", "gd_t1")],
+    }
+
+
+def light_guide(s: Script) -> None:
+    """`light_guide` (clear PETG): airq_face.light_guide's optics, printed with no support standing on its tongue
+    (PRINT_PARTS): see guide_profile_pts."""
+    pc = guide_profile_pts()
+    for i, (name, key, x0, x1) in enumerate(GUIDE_PIECES):
+        with s.sketch(f"{name} profile", "YZ", offset=x0) as sk:
+            sk.polyline([F.yz(sv, tv) for sv, tv in pc[key]])
+        if i == 0:
+            s.extrude(name, f"{name} profile", f"({x1}) - ({x0})", body="light_guide")
+        else:
+            s.extrude(name, f"{name} profile", f"({x1}) - ({x0})", operation="join", targets=["light_guide"])
 
 
 def cable_params(s: Script) -> None:
