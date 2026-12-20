@@ -1,6 +1,6 @@
 """Sliced Bambu Studio projects for the shape-study models on a P1S (0.4 nozzle, AMS), on the textured PEI plate.
 
-Three projects, two plates each:
+Four projects, two plates each but the holder test's one:
   airq-mini-a.p1s.gcode.3mf        the study's model A (first build; only resliced with --model a)
            plate 1  the shell, front face down, with window_co2 and window_pm as parts of the same object
                     (shell = filament 1, avocado PETG Matte; windows = filament 2, clear PETG), tree supports
@@ -12,6 +12,9 @@ Three projects, two plates each:
   airq-mini-b-joint.p1s.gcode.3mf  B revision 1's joint test, filament 1 only, no support
            plate 1  the hood piece alone, cut face down, with a brim (about 30 mm tall on a 1.8 mm wall)
            plate 2  the base piece and the grip coupon, floor down
+  airq-mini-b-holders.p1s.gcode.3mf  B revision 2's holder test, filament 1 only, no support
+           plate 1  the tongue piece and the roof piece (front face down as the hood; the roof piece, cut face
+                    down, with a brim) and the cradle piece (floor down)
 
 The script writes the process and filament presets (flattened from Bambu Studio's system presets,
 with the few keys this print changes and the owner's calibrated values, CALIBRATION), builds each project 3MF from
@@ -20,8 +23,8 @@ the CLI leaves it empty, and Bambu Studio then reopens the file at the parent pr
 every change the presets make (found on the light-guide slice, on the unmerged branch claude/light-guide-tuning-459fda).
 Written for Bambu Studio STUDIO_VERSION: the two stages and the patch work round that version's CLI.
 
-    python enclosure/print/slice_shape_study.py                      # B revision 1 and its joint test
-    python enclosure/print/slice_shape_study.py --model b-joint      # one (a, b or b-joint; repeatable)
+    python enclosure/print/slice_shape_study.py                      # B, its joint test and its holder test
+    python enclosure/print/slice_shape_study.py --model b-joint      # one (a, b, b-joint or b-holders; repeatable)
     python enclosure/print/slice_shape_study.py --calibrated         # first read the owner's calibrated presets
 
 Needs Bambu Studio (BAMBU_STUDIO, or its default install path) and its system presets
@@ -42,8 +45,8 @@ HERE = Path(__file__).resolve().parent
 ENC = HERE.parent
 EXPORT = ENC / "export"
 BUILD = ENC / ".build" / "print"
-JOBS = ("a", "b", "b-joint")
-DEFAULT_JOBS = ("b", "b-joint")          # A's committed project is the study's first build: resliced only on request
+JOBS = ("a", "b", "b-joint", "b-holders")
+DEFAULT_JOBS = ("b", "b-joint", "b-holders")          # A's committed project is the study's first build: resliced only on request
 
 DEFAULT_STUDIO = Path(r"C:\Program Files\Bambu Studio\bambu-studio.exe")
 STUDIO_VERSION = "02.09.02.65"           # the Bambu Studio (exe file version) B's projects were sliced with (A's: 02.06.00.51)
@@ -112,8 +115,9 @@ FILAMENTS = {
     "black": (BLACK_NAME, BLACK_PARENT, BLACK_COLOUR, BLACK_JSON),
 }
 # per job: its process, and its filaments in AMS order (filament 1, 2, 3)
-JOB_PROCESS = {"a": "a", "b": "b1", "b-joint": "b1"}
-JOB_FILAMENTS = {"a": ("avocado", "clear"), "b": ("avocado", "clear", "black"), "b-joint": ("avocado",)}
+JOB_PROCESS = {"a": "a", "b": "b1", "b-joint": "b1", "b-holders": "b1"}
+JOB_FILAMENTS = {"a": ("avocado", "clear"), "b": ("avocado", "clear", "black"), "b-joint": ("avocado",),
+                 "b-holders": ("avocado",)}
 
 # Identity keys: they name the preset; they are not settings it changes.
 _IDENTITY = {"name", "inherits", "from", "instantiation", "setting_id", "print_settings_id",
@@ -364,19 +368,30 @@ def joint_name(piece: str) -> str:
     return f"airq-mini-b-joint {piece}"
 
 
+def holders_name(piece: str) -> str:
+    return f"airq-mini-b-holders {piece}"
+
+
 # The joint test's hood piece: about 30 mm tall on its 1.8 mm walls, so a brim holds it down (per object).
 JOINT_HOOD_SETTINGS = {"brim_type": "outer_only", "brim_width": "5"}
+# The holder test's roof piece: about 24 mm tall on its 1.8 mm roof and right wall (its cut face on the plate): a brim
+HOLDERS_ROOF_SETTINGS = JOINT_HOOD_SETTINGS
 
 
 def job_objects(job: str) -> list:
     """A job's objects, (name, export stem, parts, modifier volumes, per-object settings): A's shell with both windows
     as parts and its support blockers, and its base; B revision 1's hood with the windows and the labels as parts, and
-    its L-base; the joint test's three pieces."""
+    its L-base; the joint test's three pieces; the holder test's three pieces."""
     if job == "b-joint":
         stem = "airq-mini-b-joint"
         return [(joint_name("hood"), stem, ["hood"], [], JOINT_HOOD_SETTINGS),
                 (joint_name("base"), stem, ["base"], [], {}),
                 (joint_name("grip"), stem, ["grip"], [], {})]
+    if job == "b-holders":
+        stem = "airq-mini-b-holders"
+        return [(holders_name("tongue"), stem, ["tongue"], [], {}),
+                (holders_name("roof"), stem, ["roof"], [], HOLDERS_ROOF_SETTINGS),
+                (holders_name("cradle"), stem, ["cradle"], [], {})]
     stem = f"airq-mini-{job}"
     if job == "b":                                   # no support, so no blockers
         return [(shell_name(job), stem, ["shell", *WINDOWS, *LABELS], [], {}),
@@ -490,6 +505,21 @@ def joint_plates(bbox: dict) -> list:
     return [("hood piece", {joint_name("hood"): (BED / 2, BED / 2)}),
             ("base piece + grip coupon", {base: (x0 + bbox[base]["width"] / 2, BED / 2),
                                           grip: (x0 + span - bbox[grip]["width"] / 2, BED / 2)})]
+
+
+HOLDERS_GAP = 15.0      # the holder test's three pieces, side by side on its one plate
+
+
+def holders_plates(bbox: dict) -> list:
+    """The holder test: one plate, the tongue piece, the roof piece and the cradle piece side by side (x), HOLDERS_GAP
+    apart, the row centred."""
+    names = [holders_name(p) for p in ("tongue", "roof", "cradle")]
+    span = sum(bbox[n]["width"] for n in names) + HOLDERS_GAP * (len(names) - 1)
+    x, centres = BED / 2 - span / 2, {}
+    for n in names:
+        centres[n] = (x + bbox[n]["width"] / 2, BED / 2)
+        x += bbox[n]["width"] + HOLDERS_GAP
+    return [("holders", centres)]
 
 
 def _apply(t: list[float], p) -> tuple:
@@ -777,8 +807,8 @@ def project_name(job: str) -> str:
 
 
 def slice_model(job: str, studio: Path, presets: dict, out_dir: Path = HERE, build: Path = BUILD) -> dict:
-    """One job's two-plate project on the textured plate (a, b or b-joint), from write_presets' `presets`."""
-    plates = joint_plates if job == "b-joint" else model_plates(job)
+    """One job's project on the textured plate (a, b, b-joint or b-holders), from write_presets' `presets`."""
+    plates = {"b-joint": joint_plates, "b-holders": holders_plates}.get(job) or model_plates(job)
     return slice_job(f"airq-mini-{job}", project_name(job), job_objects(job), plates, studio,
                      job_presets(presets, job), out_dir, build)
 
@@ -908,7 +938,7 @@ def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--model", action="append", choices=JOBS,
-                    help="the project to slice (repeatable); default b and b-joint. a reslices A's committed project")
+                    help="the project to slice (repeatable); default b, b-joint and b-holders. a reslices A's committed project")
     ap.add_argument("--calibrated", nargs="*", metavar="KEY=PRESET",
                     help="first fold the owner's calibrated presets (Bambu Studio user folder) into CALIBRATION; "
                          "KEY=PRESET (avocado, clear, black) names a preset other than CALIBRATED_PRESETS'")

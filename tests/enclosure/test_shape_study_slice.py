@@ -7,8 +7,10 @@ The committed projects (no Bambu Studio needed), every one on the textured PEI p
   filaments 1, 2 and 3, plate 2 (the L-base) on 1, no support anywhere.
 - `airq-mini-b-joint.p1s.gcode.3mf` (B revision 1's joint test): plate 1 the hood piece alone, with a brim; plate 2 the
   base piece and the grip coupon; filament 1 only, no support.
+- `airq-mini-b-holders.p1s.gcode.3mf` (B revision 2's holder test): one plate, the tongue piece and the roof piece
+  (front face down, the roof piece with a brim) and the cradle piece (floor down); filament 1 only, no support.
 In all, the changed settings listed (calibrated values included) and the flush volumes.
-Then all three sliced afresh into a temporary folder (skipped without Bambu Studio, or with a version other than
+Then all four sliced afresh into a temporary folder (skipped without Bambu Studio, or with a version other than
 slice_shape_study.STUDIO_VERSION), with the same checks on each.
 """
 import json
@@ -71,16 +73,17 @@ def _part_extruders(ms: str) -> list[tuple[str, str]]:
     return out
 
 
-PROCESS = {"a": S.PROCESS_NAME, "b": S.PROCESS_B1_NAME, "b-joint": S.PROCESS_B1_NAME}
+PROCESS = {"a": S.PROCESS_NAME, "b": S.PROCESS_B1_NAME, "b-joint": S.PROCESS_B1_NAME, "b-holders": S.PROCESS_B1_NAME}
 FILAMENTS = {"a": [S.AVOCADO_NAME, S.CLEAR_NAME],
              "b": [S.AVOCADO_NAME, S.CLEAR_NAME, S.BLACK_NAME],
-             "b-joint": [S.AVOCADO_NAME]}
+             "b-joint": [S.AVOCADO_NAME], "b-holders": [S.AVOCADO_NAME]}
 PARENTS = {"a": [S.AVOCADO_PARENT, S.CLEAR_PARENT],          # a fresh A takes today's presets
            "b": [S.AVOCADO_PARENT, S.CLEAR_PARENT, S.BLACK_PARENT],
-           "b-joint": [S.AVOCADO_PARENT]}
-PLATE_FILAMENTS = {"a": [{1, 2}, {1}], "b": [{1, 2, 3}, {1}], "b-joint": [{1}, {1}]}
+           "b-joint": [S.AVOCADO_PARENT], "b-holders": [S.AVOCADO_PARENT]}
+PLATE_FILAMENTS = {"a": [{1, 2}, {1}], "b": [{1, 2, 3}, {1}], "b-joint": [{1}, {1}], "b-holders": [{1}]}
 PART_EXTRUDER = {"window_co2": "2", "window_pm": "2", "label_co2": "3", "label_pm": "3"}
 JOINT_PLATES = [{S.joint_name("hood")}, {S.joint_name("base"), S.joint_name("grip")}]
+HOLDERS_PLATES = [{S.holders_name("tongue"), S.holders_name("roof"), S.holders_name("cradle")}]
 
 
 def _check_project(path: Path, job: str, committed: bool = False) -> None:
@@ -92,7 +95,8 @@ def _check_project(path: Path, job: str, committed: bool = False) -> None:
         ms = z.read("Metadata/model_settings.config").decode()
         plates = _plates(z)
         gcode = [z.read(f"Metadata/plate_{n}.gcode").decode() for n in range(1, len(plates) + 1)]
-    assert len(plates) == 2 and "Metadata/plate_3.gcode" not in names
+    n_plates = len(PLATE_FILAMENTS[job])
+    assert len(plates) == n_plates and f"Metadata/plate_{n_plates + 1}.gcode" not in names
     for n, g in enumerate(gcode, 1):
         assert len(g) > 10_000 and f"Metadata/plate_{n}.png" in names
     assert [_filaments(p) for p in plates] == PLATE_FILAMENTS[job]
@@ -128,8 +132,11 @@ def _check_project(path: Path, job: str, committed: bool = False) -> None:
             assert '<metadata key="support_used" value="false"/>' in p
         # no pressure advance in the presets (unused on the P1S: it takes the K stored for the AMS slot)
         assert not any("pressure_advance" in keys.split(";") for keys in cfg["different_settings_to_system"])
-        # every floating vertical shell is one FLOATING_ACCOUNTED names
-        assert S.floating_shells(path) and S.unaccounted_floating(job, path) == []
+        # every floating vertical shell is one FLOATING_ACCOUNTED names (the holder test's pieces have none)
+        if job == "b-holders":
+            assert S.floating_shells(path) == [] and "b-holders" not in S.FLOATING_ACCOUNTED
+        else:
+            assert S.floating_shells(path) and S.unaccounted_floating(job, path) == []
     if job == "b":
         assert sorted(e for nm, e in parts if nm in S.WINDOWS) == ["2", "2"]
         assert sorted(e for nm, e in parts if nm in S.LABELS) == ["3", "3"]
@@ -141,6 +148,12 @@ def _check_project(path: Path, job: str, committed: bool = False) -> None:
         hood = re.search(rf'<object id="\d+">\s*<metadata key="name" value="{re.escape(S.joint_name("hood"))}"/>'
                          r'(.*?)</object>', ms, re.S).group(1)
         assert '<metadata key="brim_type" value="outer_only"/>' in hood
+        assert re.search(r"^; FEATURE: Brim", gcode[0], re.M)
+    if job == "b-holders":
+        assert [_objects(p) for p in plates] == HOLDERS_PLATES
+        roof = re.search(rf'<object id="\d+">\s*<metadata key="name" value="{re.escape(S.holders_name("roof"))}"/>'
+                         r'(.*?)</object>', ms, re.S).group(1)
+        assert '<metadata key="brim_type" value="outer_only"/>' in roof
         assert re.search(r"^; FEATURE: Brim", gcode[0], re.M)
 
 
@@ -165,7 +178,7 @@ def _check_listed(path: Path, job: str) -> None:
 @pytest.mark.parametrize("job", S.JOBS)
 def test_fresh_project(projects, job):
     path, info = projects[job]
-    assert [p["id"] for p in info["sliced_plates"]] == [1, 2]
+    assert [p["id"] for p in info["sliced_plates"]] == list(range(1, len(PLATE_FILAMENTS[job]) + 1))
     _check_project(path, job)
 
 
@@ -229,10 +242,26 @@ def test_joint_project():
     assert re.search(r"^; FEATURE: Brim", gcode[0], re.M)       # the hood piece's brim
 
 
+HOLDERS_MINUTES = (25, 50)     # revision 2 goal 5: the holder test about 30-45 minutes (Bambu Studio's estimate)
+
+
+def test_holders_project():
+    """Revision 2 goal 5: one plate, the three pieces, filament 1, no support, a brim on the roof piece; its estimate
+    about 30 to 45 minutes."""
+    with zipfile.ZipFile(COMMITTED["b-holders"]) as z:
+        plates = _plates(z)
+        g = z.read("Metadata/plate_1.gcode").decode()
+    assert [_objects(p) for p in plates] == HOLDERS_PLATES
+    assert not re.search(r"^; FEATURE: Support", g, re.M)
+    pred = float(re.search(r'<metadata key="prediction" value="([\d.]+)"/>', plates[0]).group(1))
+    assert HOLDERS_MINUTES[0] * 60 <= pred <= HOLDERS_MINUTES[1] * 60
+
+
 def test_smooth_project_removed():
     assert not (S.HERE / "airq-mini-ab.p1s-smooth.gcode.3mf").exists()
     assert not (S.HERE / "shape_study_smooth.process.json").exists()
-    assert S.JOBS == ("a", "b", "b-joint")
+    assert S.JOBS == ("a", "b", "b-joint", "b-holders")
+    assert S.DEFAULT_JOBS == ("b", "b-joint", "b-holders")
 
 
 # ---------------------------------------------------------------- presets and calibration (system presets only)
