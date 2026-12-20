@@ -31,6 +31,7 @@ from pathlib import Path
 
 import airq
 import airq_face as F
+import airq_form as A
 import airq_hold as H
 import board_sources as B
 import enclosure_common as C
@@ -171,16 +172,18 @@ AIR = {   # probe -> (path, R25 minimum, the probe's face that is the section: "
     "air_intake_gap": ("intake: the gap behind the port face to the inlets", 77.3, "x"),
     "air_intake_front": ("intake: the sensor zone in front of the SEN66", 77.3, "x"),
     "air_outlet_ring": ("outlet: the bore through the plenum plate", 330.1, "y"),
-    "air_outlet_right": ("outlet: the plenum right of H1", None, "x"),
+    "air_outlet_under_well": ("outlet: the plenum past the USB-C well's tower, under its floor", None, "x"),
+    "air_outlet_by_well": ("outlet: the plenum past the USB-C well's tower, in front of it", None, "x"),
     "air_outlet_mid": ("outlet: the plenum between the ring and H1", None, "x"),
     "air_outlet_mid_top": ("outlet: the plenum between the ring and H1, in front of the rib", None, "x"),
-    "air_tongue_left": ("intake (M4): the slots in front of the tongue, out to the left", None, "x"),
-    "air_tongue_right": ("intake (M4): the slots in front of the tongue, out to the right", None, "x"),
+    "air_tongue_left": ("intake (M4): the band's holes in front of the tongue, out to the left", None, "x"),
+    "air_tongue_right": ("intake (M4): the band's holes in front of the tongue, out to the right", None, "x"),
     # 3b-2: the air in front of every opening is free (interference 0 against every reference)
-    "air_slots_front": ("intake rows: the free air behind every slot, to the tongue's front edge", None, "y"),
+    "air_intake_band": ("intake band (front): the free air behind its row, to the tongue's front edge", None, "y"),
     "air_lsw": ("light-sensor window: the free line to the VEML7700's front edge", None, "y"),
-    "air_outlet_grille": ("outlet grille: the free air behind its slots, in the plenum", None, "y"),
-    "air_exhaust": ("electronics exhaust: the free air behind its slots", None, "y"),
+    "air_outlet_band_l": ("outlet band, left half: the free air behind its holes, in the plenum", None, "y"),
+    "air_outlet_band_r": ("outlet band, right half: the free air behind its holes, in the plenum", None, "y"),
+    "air_exhaust_band": ("exhaust band: the free air behind its holes", None, "y"),
     "air_usb_axis": ("USB-C: the plug's shell, from inside the rear wall out along J1's axis", None, "y"),
 }
 
@@ -194,18 +197,19 @@ def air_probes(s) -> list[dict]:
         _box("air_intake_front", "plug_x1 + 1.5", "wall + 0.1", "floor_t + 3.8", "plug_x1 + 2.0",
              "sen_y0 - sen_d_tol - clr_align - iwall", "ledge_z0"),
         _cyl("air_outlet_ring", ["outlet_x", "plate_y0", "outlet_z"], "outlet_bore_d", "iwall", axis="Y"),
-        _box("air_outlet_right", "h1_x + standoff_d / 2 + 0.3", "plate_y1", "floor_t", "h1_x + standoff_d / 2 + 0.7",
-             "D - wall", "zw_z0 - rib_d"),
+        _box("air_outlet_under_well", "usb_x - 0.2", "plate_y1", "floor_t", "usb_x + 0.2", "chan_y0 - iwall", "well_z0 - iwall"),
+        _box("air_outlet_by_well", "usb_x - 0.2", "plate_y1", "well_z0 - iwall", "usb_x + 0.2", "tower_y0", "zw_z0"),
         _box("air_outlet_mid", "outlet_x + outlet_bore_d / 2 + 0.5", "plate_y1", "floor_t", "outlet_x + outlet_bore_d / 2 + 0.9",
              "D - wall", "zw_z0 - rib_d"),
         _box("air_outlet_mid_top", "outlet_x + outlet_bore_d / 2 + 0.5", "plate_y1", "zw_z0 - rib_d", "outlet_x + outlet_bore_d / 2 + 0.9",
              "D - wall - rib_d", "zw_z0"),
         _box("air_tongue_left", f"{tl} - 0.5", "wall", "tongue_z0 + tongue_t", tl, "tongue_y0", "ledge_z0"),
         _box("air_tongue_right", "tongue_x1", "wall", "tongue_z0 + tongue_t", "tongue_x1 + 0.5", "tongue_y0", "ledge_z0"),
-        _box("air_slots_front", "row_x0", "wall", "slot_row1_z", "row_x1", "tongue_y0", "slot_row2_z + slot_w"),
+        _box("air_intake_band", "in_f_x0 + band_web", "wall", "in_z0", "in_f_x1 - band_web", "tongue_y0", "in_z1 - rail_cap"),
         _cyl("air_lsw", ["lsw_x", "wall", "lsw_z"], "lsw_d", "tongue_y0 - wall", axis="Y"),
-        _box("air_outlet_grille", "out_gx0", "D - wall - 3.0", "out_gz0", "out_gx1", "D - wall", "out_gz1"),
-        _box("air_exhaust", "exh_x0", "D - wall - 3.0", "exh_z0", "exh_x0 + exh_n * out_pitch - (out_pitch - slot_w)", "D - wall", "exh_z1"),
+        _box("air_outlet_band_l", "out_x0", "D - wall - 3.0", "out_z0", "out_xm0", "D - wall", "out_z1"),
+        _box("air_outlet_band_r", "out_xm1", "D - wall - 3.0", "out_z0", "out_x1", "D - wall", "out_z1"),
+        _box("air_exhaust_band", "exh_x0", "D - wall - 3.0", "exh_z0", "exh_x1", "D - wall", "exh_z1"),
         _box("air_usb_axis", "usb_x - usb_sw / 2", "D - wall - 1.0", "usb_z - usb_sh / 2", "usb_x + usb_sw / 2", "D + 5.0", "usb_z + usb_sh / 2"),
     ]
 
@@ -222,50 +226,54 @@ def _volume(c, s) -> float:
     return math.pi / 4 * v(q["diameter"]) ** 2 * v(q["height"])
 
 
-def opening_probes(s) -> list[tuple[dict, str, str, str]]:
-    """(probe, part, thickness expression, expected open area expression) per opening. A probe is
-    a box (or a cylinder) over the opening and a little of the bars round it, through the wall's
-    thickness: the open area is (its volume - its overlap with the part) / the thickness. Every
-    one overlaps its part by design, so they run apart from the main interference check."""
-    sp = "slot_w"
+def opening_probes(s) -> list[tuple[dict, str, str, float]]:
+    """(probe, part, band, the overlap expected (mm3)) per band hole, and the light-sensor window's. An open hole's
+    probe (0.05 inside its edge, from outside its wall through it, and through the right rail's hole behind a side
+    hole) meets nothing; a blind hole's (over its skin's depth, 0.05 in from each face) meets its whole volume. They
+    overlap their parts by design, so they run apart from the main interference check."""
+    v = s.v
     out = []
-    for side, x0, x1, n, ln in (("l", "row_x0", "lsw_gap_x0", "in_n_l", "in_len_l"), ("r", "lsw_gap_x1", "row_x1", "in_n_r", "in_len_r")):
-        out.append((_box(f"op_intake_{side}", x0, "0", "slot_row1_z", x1, "wall", f"slot_row2_z + {sp}"), "base", "wall",
-                    f"2 * {n} * {ln} * {sp}"))
-    out.append((_cyl("op_lsw", ["lsw_x", "0", "lsw_z"], "lsw_d + 1.0", "wall", axis="Y"), "base", "wall", "3.141592653589793 * lsw_d * lsw_d / 4"))
-    out.append((_box("op_outlet", "out_gx0", "D - wall", "out_gz0", "out_gx1", "D", "out_gz1"), "base", "wall",
-                 f"out_n * {sp} * (out_gz1 - out_gz0)"))
-    out.append((_box("op_exhaust", "exh_x0", "D - wall", "exh_z0", "exh_x0 + exh_n * out_pitch - (out_pitch - slot_w)", "D", "exh_z1"),
-                "base", "wall", f"exh_n * {sp} * (exh_z1 - exh_z0)"))
+    d = "band_d - 0.1"
+    vol = lambda h: math.pi * (v("band_d") / 2 - 0.05) ** 2 * h       # noqa: E731
+    for band, piece in A.band_layout(v).items():
+        ou, oz = A.BAND_ORIGIN[band]
+        tag = "op_" + band.replace(" ", "_")
+        for i, (u, z, state) in enumerate(piece["holes"]):
+            uu, zz = A._at(v, ou, u), A._at(v, oz, z)
+            n = f"{tag}_{i + 1}"
+            if piece["face"] == "front":
+                part = "base"
+                c = (_cyl(n, [uu, "-0.05", zz], d, "wall + 0.1", axis="Y") if state == "open" else
+                     _cyl(n, [uu, "wall - blind_skin + 0.05", zz], d, "blind_skin - 0.1", axis="Y"))
+            elif piece["face"] == "rear":
+                part = "base"
+                c = _cyl(n, [uu, "D - wall - 0.05", zz], d, "wall + 0.1", axis="Y")
+            else:
+                part = "shell"
+                c = (_cyl(n, ["tub_x - 0.05", uu, zz], d, "W / 2 - tub_x + 0.1", axis="X") if state == "open" else
+                     _cyl(n, ["inner_x + 0.05", uu, zz], d, "blind_skin - 0.1", axis="X"))
+            out.append((c, part, band, 0.0 if state == "open" else vol(v("blind_skin") - 0.1)))
+    out.append((_cyl("op_lsw", ["lsw_x", "-0.05", "lsw_z"], "lsw_d - 0.1", "wall + 0.1", axis="Y"), "base", "window", 0.0))
     return out
 
 
 def usb_probes(s) -> list[dict]:
-    """The USB-C opening's fit: `usb_in` (0.05 smaller all round, through the straight part)
-    must meet nothing, `usb_out` (0.05 larger) meets the wall's ring, and `usb_cham` over the
-    chamfer's depth meets what the chamfer leaves of its box. Together they place the opening
-    within 0.05 of J1's axis and size it."""
-    e = 0.05
-    hw, hh = "usb_open_w / 2", "usb_open_h / 2"
-    x, z = "usb_x", "usb_z"
-    y1 = "D - usb_chamfer - 0.05"
-    c = "usb_chamfer"
+    """The USB-C route's fit, each meeting nothing: `usb_in` the straight plug's overmold (usb_plug_w x usb_plug_h, on
+    J1's axis) out through the rear wall, `well_in` the angled plug's envelope (plug_w, plug_out from J1's mouth,
+    plug_up and plug_down) through the tower and the zone wall's notch, `chan_in` the cable (cable_d) down its channel
+    from the well's floor to the bed, behind the lips."""
     return [
-        _box("usb_in", f"{x} - {hw} + {e}", "D - wall", f"{z} - {hh} + {e}", f"{x} + {hw} - {e}", y1, f"{z} + {hh} - {e}"),
-        _box("usb_out", f"{x} - {hw} - {e}", "D - wall", f"{z} - {hh} - {e}", f"{x} + {hw} + {e}", y1, f"{z} + {hh} + {e}"),
-        _box("usb_cham", f"{x} - {hw} - {c}", f"D - {c}", f"{z} - {hh} - {c}", f"{x} + {hw} + {c}", "D", f"{z} + {hh} + {c}"),
+        _box("usb_in", "usb_x - usb_plug_w / 2", "D - wall - 0.05", "usb_z - usb_plug_h / 2", "usb_x + usb_plug_w / 2", "D + 0.05",
+             "usb_z + usb_plug_h / 2"),
+        _box("well_in", "usb_x - plug_w / 2", "board_y0 + board_d", "usb_z - plug_down", "usb_x + plug_w / 2",
+             "board_y0 + board_d + plug_out", "usb_z + plug_up"),
+        _cyl("chan_in", ["usb_x", "chan_y0 + chan_w / 2", "0.05"], "cable_d", "well_z0 - 0.1", axis="Z"),
     ]
 
 
 def usb_expect(s) -> dict:
-    """The material each USB probe should meet (mm3): none in `usb_in`, the wall's ring round the
-    straight part in `usb_out`, and the box less the chamfer's frustum in `usb_cham`."""
-    v = s.v
-    w, h, e, c, wall = v("usb_open_w"), v("usb_open_h"), 0.05, v("usb_chamfer"), v("wall")
-    a1, a2 = w * h, (w + 2 * c) * (h + 2 * c)
-    frustum = c / 3 * (a1 + a2 + math.sqrt(a1 * a2))
-    return {"usb_in": 0.0, "usb_out": ((w + 2 * e) * (h + 2 * e) - w * h) * (wall - c - 0.05),
-            "usb_cham": a2 * c - frustum}
+    """The material each USB probe should meet (mm3): none."""
+    return {"usb_in": 0.0, "well_in": 0.0, "chan_in": 0.0}
 
 
 def low_probes(s) -> list[dict]:
@@ -276,7 +284,12 @@ def low_probes(s) -> list[dict]:
     lip, and the wraps themselves past their rounds (the seams between them are parting lines, clr_remove wide)."""
     z = "grille_min_z"
     return [_box("low_lip", "-W / 2 + r_plan", "0", "reveal", "W / 2 - r_plan", "wall", z),
-            _box("low_rear", "-W / 2 + r_plan", "D - wall", "reveal", "W / 2 - r_plan", "D", z),
+            _box("low_rear_l", "-W / 2 + r_plan", "D - wall", "reveal", "chan_x0 - iwall", "D", z),
+            _box("low_rear_r", "chan_x1 + iwall", "D - wall", "reveal", "W / 2 - r_plan", "D", z),
+            # the cable's channel is outside air: the channel tower's walls close it from the inside
+            _box("low_chan_f", "chan_x0 - iwall", "chan_y0 - iwall", "floor_t", "chan_x1 + iwall", "chan_y0", z),
+            _box("low_chan_l", "chan_x0 - iwall", "chan_y0", "reveal", "chan_x0", "D", z),
+            _box("low_chan_r", "chan_x1", "chan_y0", "reveal", "chan_x1 + iwall", "D", z),
             _box("low_rail", "tub_x", "wall", "0", "tub_x + rail_skin", "D - wall", z),
             _box("low_side", "inner_x", "hood_wall_y0", "floor_t", "inner_x + hood_foot_t", "hood_wall_y1", z),
             _box("low_side_up", "inner_x", "hood_wall_y0", "floor_t + side_lip_h + clr_remove", "W / 2", "hood_wall_y1", z),
@@ -285,7 +298,8 @@ def low_probes(s) -> list[dict]:
             _box("low_wrap_r", "inner_x", "D - wrap_d", "reveal", "W / 2", "D - r_plan", z)]
 
 
-LOW_PARTS = {"low_lip": "base", "low_rear": "base", "low_rail": "base", "low_side": "shell", "low_side_up": "shell",
+LOW_PARTS = {"low_lip": "base", "low_rear_l": "base", "low_rear_r": "base", "low_chan_f": "base", "low_chan_l": "base",
+             "low_chan_r": "base", "low_rail": "base", "low_side": "shell", "low_side_up": "shell",
              "low_side_lip": "base",
              "low_wrap_f": "base", "low_wrap_r": "base"}
 
@@ -322,7 +336,6 @@ CLEAR_PAIRS = {   # distance label -> (the probes, the bodies they are measured 
     "antenna_to_usb_plug": (("cl_antenna",), ("cl_usb_plug",)),
     "tongue_to_u3": (("cl_tongue",), ("cl_u3",)),
     "tongue_to_u2": (("cl_tongue",), ("cl_u2",)),
-    "intake_to_outlet": (("op_intake_l", "op_intake_r"), ("op_outlet",)),     # the openings' inner faces (the probes)
 }
 
 
@@ -996,7 +1009,7 @@ def mask_leak(s, n_rays: int = 100000, seed: int = 3) -> dict:
     return out
 
 
-OPENING_AIR = ("air_slots_front", "air_lsw", "air_outlet_grille", "air_exhaust", "air_usb_axis")
+OPENING_AIR = ("air_intake_band", "air_lsw", "air_outlet_band_l", "air_outlet_band_r", "air_exhaust_band", "air_usb_axis")
 
 
 def check_bodies(s) -> list[str]:
@@ -1025,6 +1038,15 @@ def exclusions(names: list[str], refs: tuple = REFS, riders: tuple = SHELL_RIDER
     op = [n for n in names if n in opening_air]
     out += [[a, b] for a in op for b in names if b.startswith("air_") and a != b]
     return out
+
+
+def opening_pairs(names: list[str]) -> list[list[str]]:
+    """The openings run's probe pairs that may share volume: the 10 mm line's slabs (they meet at their edges and the
+    corners), and the straight plug's overmold with the angled plug's envelope (both in the well). The band holes'
+    probes are band_web apart and meet nothing of each other, so they need no pairs (SolidCraft takes 10000 at most)."""
+    low = [n for n in names if n.startswith("low_")]
+    out = [[a, b] for i, a in enumerate(low) for b in low[i + 1:]]
+    return out + [["usb_in", "well_in"]]
 
 
 def check_script(save: Path = CHECK_SC, budget_s: float = 900) -> dict:
@@ -1071,8 +1093,8 @@ def check_script(save: Path = CHECK_SC, budget_s: float = 900) -> dict:
     names_o = opening_run_bodies(s)
     mark["openings"] = len(steps)
     steps.append({"command": "inspect.interference", "params": {
-        "budget_s": 120, "bodies": [*names_o, "base", "shell"],
-        "exclude_pairs": [[a, b] for i, a in enumerate(names_o) for b in names_o[i + 1:]] + [["base", "shell"]]}})
+        "budget_s": 300, "bodies": [*names_o, "base", "shell", "zone_wall"],
+        "exclude_pairs": opening_pairs(names_o) + [["base", "shell"], ["base", "zone_wall"], ["shell", "zone_wall"]]}})
     # 3b-2: R12, the tongue's distances and the grilles' separation as exact distances between solids
     steps += clear_probes(s)
     mark["clearance"] = len(steps)
@@ -1114,16 +1136,26 @@ def _near(res: dict) -> float:
 
 
 def opening_areas(s, res: dict) -> dict:
-    """{probe: (open area measured, expected)} for every opening, from the openings run:
-    (probe volume - its overlap with the part) / the thickness."""
+    """{band: {"open": holes whose probe met nothing, "blind": holes whose probe met its skin, "faults": [probe]},
+    "window": ...} from the openings run, with "area" (the open holes' area)."""
     got = {}
     for p in res["interferences"]:
-        a, b = (p["a"], p["b"]) if p["a"].startswith(("op_", "usb_", "low_")) else (p["b"], p["a"])
+        a, b = (p["a"], p["b"]) if p["a"].startswith(("op_", "usb_", "well_", "chan_", "low_")) else (p["b"], p["a"])
         got[(a, b)] = got.get((a, b), 0.0) + p["volume_mm3"]
     out = {}
-    for c, part, th, exp in opening_probes(s):
+    for c, part, band, want in opening_probes(s):
         n = c["params"]["body_name"]
-        out[n] = ((_volume(c, s) - got.get((n, part), 0.0)) / s.v(th), s.v(exp))
+        q = out.setdefault(band, {"open": 0, "blind": 0, "faults": []})
+        met = sum(x for (a, _), x in got.items() if a == n)
+        if want == 0.0 and met < 1e-6:
+            q["open"] += 1
+        elif want > 0.0 and abs(got.get((n, part), 0.0) - want) <= 0.01 * want and abs(met - want) <= 0.01 * want:
+            q["blind"] += 1
+        else:
+            q["faults"].append((n, met, want))
+    hole = math.pi * s.v("band_d") ** 2 / 4
+    for q in out.values():
+        q["area"] = q["open"] * hole
     return out
 
 
@@ -1166,22 +1198,36 @@ def sections(measure: dict, air: dict = None) -> dict:
 
 BRANCHES = {   # plenum branch -> (its probes, the x it is cut at)
     "between the bore and H1": (("air_outlet_mid", "air_outlet_mid_top"), "outlet_x + outlet_bore_d / 2 + 0.5"),
-    "right of H1": (("air_outlet_right",), "h1_x + standoff_d / 2 + 0.3"),
+    "past the USB-C well": (("air_outlet_under_well", "air_outlet_by_well"), "usb_x"),
 }
+# the branch past the USB-C well's tower (owner decision 5: the plug's well stands in the plenum) carries less than its
+# share of the outlet band: it is reported, as the band's shortfall is (decision 4), and the band's effective area (the
+# rest of the band, plus this branch's section where it is smaller than its holes) must stay over the mini's 296
+REPORTED_BRANCHES = ("past the USB-C well",)
 
 
 def branch_need(s, x_expr: str, port: float = 330.1, side: str = "right") -> float:
-    """The outlet port area a plenum branch serves: the port's area times the share of the outlet
-    grille's open area to the right of x (the airQ: its ring is at the left; `side` "left" for the
-    mini, its ring at the right). The grille's slots are alike, so the share is their count."""
+    """The outlet port area a plenum branch serves: the port's area times the share of the outlet band's holes to the
+    right of x (the airQ: its port is at the left). The holes are alike, so the share is their count."""
     v = s.v
     x = v(x_expr)
-    x0, pitch, n, w = v("out_gx0"), v("out_pitch"), int(v("out_n")), v("slot_w")
-    if side == "right":
-        k = sum(1 for i in range(n) if x0 + i * pitch >= x)
-    else:
-        k = sum(1 for i in range(n) if x0 + i * pitch + w <= x)
-    return port * k / n
+    hs = A.band_layout(v)["outlet"]["holes"]
+    k = sum(1 for u, _, _ in hs if (u >= x if side == "right" else u <= x))
+    return port * k / len(hs)
+
+
+def effective_outlet(s, measured: dict) -> float:
+    """The outlet band's open area as the air reaches it: the holes the reported branches do not feed, plus each
+    reported branch's section or its holes' area, whichever is smaller."""
+    v = s.v
+    hole = math.pi * v("band_d") ** 2 / 4
+    hs = A.band_layout(v)["outlet"]["holes"]
+    total = len(hs) * hole
+    for name in REPORTED_BRANCHES:
+        probes, x = BRANCHES[name]
+        fed = sum(1 for u, _, _ in hs if u >= v(x)) * hole
+        total -= fed - min(fed, sum(measured[p] for p in probes))
+    return total
 
 
 def branches(s, measured: dict) -> dict:
@@ -1234,20 +1280,26 @@ def distances(s=None) -> dict:
         "h1_to_usb_c_centre": math.hypot(h1[0] - usb_x, h1[1] - dev(0, usb_len / 2)[1]),
         "h1_free_above_plenum": v("board_z0") - v("zw_z0"),
         "antenna_end_to_rear_wall": (v("D") - v("wall")) - dev(0, mod[0][1])[1],
-        "outlet_grille_open_mm2": v("out_n") * v("slot_w") * (v("out_gz1") - v("out_gz0")),
-        "outlet_grille_lower_edge_z": v("out_gz0"),
+        "outlet_open_mm2": A.band_counts(v)["outlet"]["area"],
+        "outlet_lower_edge_z": min(z for _, z, _ in A.band_layout(v)["outlet"]["holes"]) - v("band_d") / 2,
         "intake_open_mm2": intake_open(s),
-        # the intake slots open in the lip's outer face (y 0), the outlet slots in the rear wall's outer
-        # face (y D), over overlapping x and z ranges: the openings are D apart, outer face to outer face (N7)
-        "intake_to_outlet_grille": v("D"),
+        "intake_to_outlet": bands_apart(s),
     }
 
 
 def intake_open(s) -> float:
-    """Open area of the two intake rows as cut: in_n_l slots in the left span and in_n_r in the
-    right span, in two rows, each slot in_len_* long and slot_w high."""
+    """Open area of the intake band as cut: its open holes (the blind ones keep their skin)."""
+    return A.band_counts(s.v)["intake"]["area"]
+
+
+def bands_apart(s) -> float:
+    """The least distance, edge to edge, from an intake hole (the lip's at y 0, the right side's at x W / 2) to an
+    outlet hole (the rear wall's at y D)."""
     v = s.v
-    return 2 * v("slot_w") * (v("in_n_l") * v("in_len_l") + v("in_n_r") * v("in_len_r"))
+    lay = A.band_layout(v)
+    intake = [(u, 0.0, z) for u, z, _ in lay["intake front"]["holes"]] + [(v("W / 2"), y, z) for y, z, _ in lay["intake side"]["holes"]]
+    outlet = [(u, v("D"), z) for u, z, _ in lay["outlet"]["holes"]]
+    return min(math.dist(a, b) for a in intake for b in outlet) - v("band_d")
 
 
 if __name__ == "__main__":
@@ -1271,11 +1323,13 @@ if __name__ == "__main__":
               "checked", r["plugs"]["checked"])
         s = airq.build()
         o = r["openings"]
-        print("openings (open area measured / expected):", {k: (round(a, 2), round(e, 2)) for k, (a, e) in opening_areas(s, o).items()})
+        print("effective outlet (mm2):", round(effective_outlet(s, sections(r["measure"])), 1))
+        print("openings (open / blind / area / faults):", {k: (q["open"], q["blind"], round(q["area"], 1), q["faults"][:3])
+                                                           for k, q in opening_areas(s, o).items()})
         vols = {}
         for p in o["interferences"]:
-            n = p["a"] if p["a"].startswith(("usb_", "low_")) else p["b"]
-            if n.startswith(("usb_", "low_")):
+            n = p["a"] if p["a"].startswith(("usb_", "well_", "chan_", "low_")) else p["b"]
+            if n.startswith(("usb_", "well_", "chan_", "low_")):
                 vols[(n, p["b"] if n == p["a"] else p["a"])] = round(p["volume_mm3"], 3)
         print("usb / low probes (material met):", vols, "expected usb:", {k: round(x, 3) for k, x in usb_expect(s).items()})
         print("clearance (exact distances):", {k: round(x, 2) for k, x in r["clearance"].items()})

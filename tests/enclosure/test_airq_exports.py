@@ -68,8 +68,8 @@ def mesh_areas(path, tol=0.05, steep=-0.72):
 BED_CONTACT = {   # provisional after the 2026-12-20 rework (Task 2); Task 9 replaces this with print_rules
     "shell": (1500, 400),
     "dot": (10, 1),
-    "base": (4500, 700),
-    "zone_wall": (80, 25),
+    "base": (4500, 950),             # Task 8: the hex bands' top arcs (Task 9 names them, print_rules)
+    "zone_wall": (80, 32),           # Task 8: the USB-C well's notch (Task 9 slopes it)
     "light_guide": (50, 1),          # Task 7: on its tongue's lower face, s up: nothing hangs
     "led_mask": (5, 0.5),            # on its +x end: its profile
     "gap_stop": (10, 0.5),

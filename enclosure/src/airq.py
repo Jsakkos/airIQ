@@ -56,8 +56,15 @@ EXPORTS = [f"export/airq-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf"
 # 3b-1: the LED slot is 0.9 high and 0.3 higher (its lower edge): the wall under it must be >= 1.2 of opaque path to the crease
 # Springs (Global Constraints: {part, axis (design frame), t, delta, L}); the hood's snaps join them (Task 6).
 SPRINGS: dict[str, dict] = {}
+# the hex bands as cut (airq_form.hole_bands, filled by build()): {kind: {"open", "blind", "area", "holes", ...}}
+BANDS: dict[str, dict] = {}
+# no slack bay inside: the USB-C cable stays outside the case, in the rear wall's channel; the cables inside are bought
+# to their routes' lengths (README), so no spare length needs a place (spec 'USB-C and its cable')
+SLACK_BAY = None
+SLACK_BAY_REASON = ("none: the USB-C cable runs outside the case, down the rear wall's channel to the shelf, and the cables "
+                    "inside are bought to their drawn routes' lengths, so no spare cable needs a place inside")
 # Every bridge in a part's print, and its span (an expression, <= 10 mm), as mini B's.
-PRINT_BRIDGES = {"outlet bore roof": "bore_bridge", "hood snap ledge": "ledge_span", "hood snap underside": "snap_bridge", "hood snap slot roof": "snap_bridge"}
+PRINT_BRIDGES = {"outlet bore roof": "bore_bridge", "USB-C well roof": "well_bridge", "USB-C well floor": "D - wall - tower_y0", "hood snap ledge": "ledge_span", "hood snap underside": "snap_bridge", "hood snap slot roof": "snap_bridge"}
 # Filaments (Global Constraints): avocado PETG Matte, matte black PETG, clear PETG; no white.
 COLOURS = {"shell": "avocado", "dot": "black", "base": "avocado", "zone_wall": "black", "light_guide": "clear",
            "led_mask": "black", "gap_stop": "black", "adapter_keeper": "black"}
@@ -73,7 +80,6 @@ HIDDEN_CHAMFERS = {
     "Face plate bevel": "the 45 deg plate facet under the face's side rounds ('Face rim fillet'), at the plate (lesson 3)",
     "Window bevel": "the 45 deg plate facet under the window's round ('Window round'), at the plate (lesson 3)",
     "Base bed bevel": "the base's bottom perimeter on the plate (mini B's reveal), under the case",
-    "USB-C chamfer": "the USB-C opening: Task 8 replaces the opening with the plug's well and channel, filleted",
 }
 MODEL = replace(L.AIRQ, lip=15.0, H=51.0, D=55.0, led_slot_h=0.9)
 
@@ -100,9 +106,6 @@ def build() -> Script:
     p("va_w", r["va_w"], "view area length (ref_epd va_w)")
     p("guide_t", m.guide_t, f"light guide thickness between the LED faces and the panel ({C.LS}, R20)")
     p("gd_pad", m.guide_pad, "light guide: the adhesive pad's gap between the panel's back and the guide's front (the pad that holds the guide, led_mask and gap_stop fills it): a bought thickness, not a fit, so it does not follow clr_remove (R57)")
-    p("slot_bar", 1.2, "bar between the two intake slot rows on the lip, and between slots in a row")
-    p("slot_row1_z", "grille_min_z", "intake slots, lower row bottom: the 10 mm line (on the lip)")
-    p("slot_row2_z", "slot_row1_z + slot_w + slot_bar", "intake slots, upper row bottom (its top under the zone wall's ledge)")
     p("led_f0", 16.5, "LED slot lower edge, along the front (f): its inner edge above the ledge; 16.5 (3a: 16.2) leaves 1.2 of face wall between the slot and the crease (3b-1, light_paths)")
     p("led_h_slot", m.led_slot_h, "LED slot height on the face")
     p("led_len", 30.0, "LED line length (plan)")
@@ -167,7 +170,6 @@ def build() -> Script:
     p("usb_x", "board_x0 + usb_cx", "USB-C centre x")
     p("usb_z", "board_z0 + board_t + usb_sh / 2", "USB-C centre z")
     p("usb_well", "D - wall - (board_y0 + board_d)", "USB-C mouth inside the rear wall's inner face: the plug's well depth")
-    p("usb_chamfer", 0.5, "USB-C opening chamfer (plan)")
     p("tail_off", epd("tail_offset"), "panel tail centre off the short end's centre (ref_epd)")
     p("fold_end", epd("fold_low") - epd("fold_out"), "folded tail's stiffened end from the panel's tail end (ref_epd fold_low - fold_out)")
     p("tail_fold_d", epd("tail_t") + epd("contact_t") - epd("fold_z"), "folded tail's depth behind the panel (ref_epd)")
@@ -179,12 +181,7 @@ def build() -> Script:
     p("ffc_len", 73.0, "FFC length bought: 24-pin 0.5 mm FFC, 73 mm nominal, a custom length (the jog takes 70.8 ... 75.1 at 3.5 inserted, so no common stock length (50, 60, 70, 80, 100) fits; to confirm with the vendor). The fold jig takes it at both ends of its +-1 mm tolerance and of the insertion's +-0.5 (R49): the seated route (centre line) + 2 x 3.5 inserted fills it (airq_face.ffc_params, 3b-1)")
     p("lsw_x", "tongue_x1 - veml_x", "light-sensor window x: the tongue's VEML7700 window (tongue turned 180 deg)")
     p("lsw_z", "tongue_z0 + tongue_t + veml_z", "light-sensor window z: the VEML7700 window centre")
-    p("lsw_d", 2.5, "light-sensor window diameter (on the lip, in a gap in the slot rows)")
-    # intake rows (M6): both rows run between the boss pockets, with the window's gap
-    p("row_x0", "-tub_x + slot_bar", "intake slot rows' left end (inside the left rail; Task 8 replaces the rows by a band)")
-    p("row_x1", "tub_x - slot_bar", "intake slot rows' right end")
-    p("lsw_gap_x0", "lsw_x - lsw_d / 2 - slot_bar", "gap in the slot rows for the light-sensor window: left")
-    p("lsw_gap_x1", "lsw_x + lsw_d / 2 + slot_bar", "gap in the slot rows for the light-sensor window: right")
+    p("lsw_d", 2.5, "light-sensor window diameter (on the lip, in the intake band in place of the holes round it)")
     F.window_params(s)
     F.ffc_params(s)
     F.ffc_derived_params(s)
@@ -223,63 +220,14 @@ def build() -> Script:
     light_stops(s)
     adapter_keeper(s)
     A.dot(s)
-    # outlet grille in the lower rear wall (M6, R18, R26): 1.2 slots at a 2.4 pitch from the left
-    p("out_pitch", 2.4, "outlet grille slot pitch (1.2 slots, 1.2 bars: R26 higher open fraction)")
-    p("out_n", 32, "outlet grille slot count: 32 x 1.2 x 17.3 = 664 mm2 >= 660.1 (R18). Whole number", unit="")
-    p("out_gx0", "-tub_x + 2.0", "outlet grille's left end, 2 mm inside the plenum")
-    p("out_gx1", "out_gx0 + out_n * out_pitch - (out_pitch - slot_w)", "derived: outlet grille's right end")
-    p("out_gz0", "grille_min_z", "outlet grille's lower edge (10 mm rule)")
-    p("out_gz1", "zw_z0 - rib_d", "outlet grille's upper edge: under the zone wall's rib seat")
-    # upper-rear exhaust for the electronics zone (M6), kept apart from the outlet grille (R26)
-    p("exh_x0", "usb_x + 8.0", "electronics exhaust left end: right of the USB-C opening")
-    p("exh_x1", "tub_x - 2.0", "electronics exhaust right end")
-    p("exh_z0", "H - wall - clr_remove - 12.0", "electronics exhaust lower edge, high on the rear wall")
-    p("exh_z1", "H - wall - clr_remove - 2.0", "electronics exhaust upper edge")
-    openings(s)
+    # the hex bands, the light window and the angled USB-C plug's well and cable channel (Task 8)
+    A.usb_params(s)
+    A.band_params(s)
+    A.usb_route(s)
+    BANDS.clear()
+    BANDS.update(A.hole_bands(s))
+    A.light_window(s)
     return s
-
-
-def openings(s: Script) -> None:
-    """Task 3b-2: the openings in `base_plate`, cut last (every join is done). Positions are the
-    parameters above; each opening's lower edge is at least grille_min_z.
-    - intake slot rows in the lower front lip (two rows, slot_w high, slots end to end with
-      slot_bar bars, two spans either side of the light-sensor window's gap);
-    - the light-sensor window (a round hole in the lip, in front of the tongue's VEML7700);
-    - the outlet grille in the lower rear wall, behind the plenum plate;
-    - the electronics exhaust in the upper rear wall;
-    - the USB-C opening in the rear wall on J1's plug axis, passing the plug's overmold, with a
-      0.5 chamfer on its outer edge.
-    The HCHO grille is cut in `base_cuts` (3a), behind the window in the shell's side wall."""
-    p = s.param
-    p("in_n_l", 4, "intake slots per row in the left span (left of the light-sensor window); whole number. 4, not 5 (R57): one bar fewer a row gives 2.9 mm2, so R18's 154.5 holds to clr_remove 0.30 (the rows run between the boss pockets, which move with it)", unit="")
-    p("in_n_r", 2, "intake slots per row in the right span; whole number", unit="")
-    p("in_len_l", "(lsw_gap_x0 - row_x0 - (in_n_l - 1) * slot_bar) / in_n_l", "derived: intake slot length, left span")
-    p("in_len_r", "(row_x1 - lsw_gap_x1 - (in_n_r - 1) * slot_bar) / in_n_r", "derived: intake slot length, right span")
-    for row, zr in ((1, "slot_row1_z"), (2, "slot_row2_z")):
-        for side, n, x0, ln in (("L", "in_n_l", "row_x0", "in_len_l"), ("R", "in_n_r", "lsw_gap_x1", "in_len_r")):
-            for i in range(int(s.v(n))):
-                s.box(f"Intake slot {row}{side}{i + 1}", [f"{x0} + {i} * ({ln} + slot_bar)", "-wall", zr], [ln, "3 * wall", "slot_w"],
-                      operation="cut", targets=[BASE])
-    s.cylinder("Light-sensor window", ["lsw_x", "-wall", "lsw_z"], "lsw_d", "3 * wall", axis="Y", operation="cut", targets=[BASE])
-    for i in range(int(s.v("out_n"))):
-        s.box(f"Outlet slot {i + 1}", [f"out_gx0 + {i} * out_pitch", "D - 2 * wall", "out_gz0"], ["slot_w", "3 * wall", "out_gz1 - out_gz0"],
-              operation="cut", targets=[BASE])
-    p("exh_n", 14, "electronics exhaust slot count: 14 x 2.4 - 1.2 = 32.4 fits exh_x0 ... exh_x1; whole number", unit="")
-    for i in range(int(s.v("exh_n"))):
-        s.box(f"Exhaust slot {i + 1}", [f"exh_x0 + {i} * out_pitch", "D - 2 * wall", "exh_z0"], ["slot_w", "3 * wall", "exh_z1 - exh_z0"],
-              operation="cut", targets=[BASE])
-    p("usb_plug_w", 12.5, "USB-C plug overmold width (typical, to confirm; README Layout studies row 9)")
-    p("usb_plug_h", 7.0, "USB-C plug overmold height (typical, to confirm)")
-    p("usb_open_w", "usb_plug_w + 2 * clr_remove", "USB-C opening width: the overmold passes (its tip is in the wall's thickness, usb_well)")
-    p("usb_open_h", "usb_plug_h + 2 * clr_remove", "USB-C opening height")
-    s.box("USB-C opening", ["usb_x - usb_open_w / 2", "D - 2 * wall", "usb_z - usb_open_h / 2"], ["usb_open_w", "3 * wall", "usb_open_h"],
-          operation="cut", targets=[BASE])
-    v = s.v
-    d, cx, cz = v("D"), v("usb_x"), v("usb_z")
-    hw, hh = v("usb_open_w") / 2, v("usb_open_h") / 2
-    s.chamfer("USB-C chamfer", [[cx, d, cz - hh], [cx, d, cz + hh], [cx - hw, d, cz], [cx + hw, d, cz]], "usb_chamfer", body=BASE)
-
-
 
 
 # --- the base, built here (enclosure_common's base functions emit `base_plate` and the retired mini's boss pockets) ---

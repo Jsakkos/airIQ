@@ -16,7 +16,11 @@ lap; the button's dot a flush black inlay.
   no straight line through the parting line.
 - `window`: the screen window's plate-side edge, a facet and a round as the face's perimeter.
 - `dot`: the button's dot (airq_face.orange_dot, renamed), matte black, flush with the face."""
+import math
+
 import airq_face as F
+import airq_hold as H
+import enclosure_common as C
 import shape_study as SS
 from sclib import Script
 
@@ -152,3 +156,269 @@ def dot(s: Script) -> None:
     """`dot`: the button's disc, flush with the face (its sketch on the face plane), `dot_depth` deep, matte black."""
     F.orange_dot(s)
     s.rename_body("orange_dot", "dot")
+
+
+# --- the hex bands, the light window and the USB-C route (Task 8) -----------------------------------------------------
+# Round holes on hex pitches, whole rows centred on their flat (spec "Holes"). The intake band runs along the lip (one
+# row fits between the 10 mm line and the zone wall's ledge) and wraps onto the right side's flat at the same row
+# heights, with more rows above. Behind the right side wall stands the base's right rail: it is drilled behind each
+# side hole that opens into the sensor zone; a side hole with the zone wall's ledge or slant behind it (or the
+# electronics zone in front of the slant) is cut blind, `blind_skin` left, so the pattern stays whole. Holes keep
+# `band_web` off the light window, off the hood snaps' slots and off the face's side round. The outlet band is on the
+# rear wall behind the plenum at `out_hole_pitch`, split either side of the USB-C plug's well and cable channel; the
+# exhaust band is high on the rear wall right of the well.
+
+SIDE_SNAPS = ("R1", "R2")      # the right side's hood snaps (airq_hold.SNAPS): the side band keeps band_web off their slots
+
+
+def band_params(s: Script) -> None:
+    p = s.param
+    p("band_d", 2.2, "hex bands: hole diameter (mini B's)")
+    p("band_pitch", 3.5, "hex bands: hole pitch, the intake and the exhaust (mini B's)")
+    p("out_hole_pitch", 3.0, "outlet band: hole pitch (owner decision 4: about 49 % open against 36 % at 3.5)")
+    p("band_web", 1.2, "hex bands: the face kept round a window, a hole, a snap's slot or a round (shape_layout.WEB)")
+    p("blind_skin", 0.6, "a blind band hole's skin on the wall's inner face (three 0.2 layers): where the zone wall or a part faces it")
+    p("clr_holes", "clr_remove + 0.5", "gap next to a wall with holes (mini B's)")
+    p("band_apart", 20.0, "every intake hole this far (edge to edge) from every outlet hole (spec 'Holes')")
+    p("rail_hole_d", "band_d + 2 * clr_remove", "the right rail's holes behind the side band's open holes (the shell's place, clr_remove round)")
+    p("rail_cap", 0.4, "rail left over each rail hole, under the zone wall's profile (the zone wall rests on the rail)")
+    p("in_z0", "grille_min_z", "intake band's field: its lowest hole edge, the 10 mm line")
+    p("in_z1", "ledge_z0", "intake band's front field top: the zone wall's ledge behind the lip (one row fits)")
+    p("in_f_x0", "-W / 2 + r_plan", "intake band's front field: the lip's flat between the corner rounds (left)")
+    p("in_f_x1", "W / 2 - r_plan", "intake band's front field: right")
+    p("in_s_y0", "hood_wall_y0 + band_web", "intake band's side field: band_web behind the parting line to the base's front wrap")
+    p("in_s_y1", "D - band_apart - band_d / 2", "intake band's side field: its rear end, band_apart (edge to edge) in front of the rear wall's holes")
+    p("in_s_z1", "zw_z0 - rail_cap", "intake band's side field top: under the zone wall's flat")
+    p("flat_e", "face_bevel + r_plan * (sqrt(2) - 1)", "derived: the right side's flat ends this far from the face's sharp side edge (its bevel, then its round over 45 deg: r tan 22.5)")
+    p("out_z0", "grille_min_z", "outlet band's field: the 10 mm line")
+    p("out_z1", "zw_z0 - rib_d", "outlet band's field top: under the zone wall's rib seat on the rear wall")
+    p("out_x0", "-tub_x", "outlet band's left half: from the left rail (the plenum's end)")
+    p("out_xm0", "tower_x0 - band_web", "outlet band's left half: to band_web short of the USB-C well's tower")
+    p("out_xm1", "tower_x1 + band_web", "outlet band's right half: from band_web past the tower")
+    p("out_x1", "tub_x", "outlet band's right half: to the right rail")
+    p("exh_x0", "well_x1 + band_web", "exhaust band's field: band_web right of the USB-C well's opening")
+    p("exh_x1", "W / 2 - r_plan - band_web", "exhaust band's field: band_web inside the rear wall's flat")
+    p("exh_z0", "H - wall - clr_remove - 12.0", "exhaust band's field: lower edge, high on the rear wall")
+    p("exh_z1", "H - wall - clr_remove - 2.0", "exhaust band's field: upper edge")
+
+
+def usb_params(s: Script) -> None:
+    """The up/down-angle plug's envelope (pointing down, owner decision 5), its well and the cable's channel."""
+    p = s.param
+    p("usb_plug_w", 12.5, "a straight USB-C plug's overmold width (typical, to confirm): it still plugs in through the well")
+    p("usb_plug_h", 7.0, "a straight USB-C plug's overmold height (typical, to confirm)")
+    p("plug_w", 12.5, "the up/down-angle plug's body: its width (x) on J1's axis, at most (buying limit, README)")
+    p("plug_out", 8.0, "the angled plug's body: its depth out of J1's mouth (y); a deeper one stands proud of the back face")
+    p("plug_up", 4.0, "the angled plug's body: its reach over J1's axis (z), at most")
+    p("plug_down", 17.0, "the angled plug's body: its reach under J1's axis (z) to the cable's exit, at most")
+    p("cable_d", 4.5, "the USB-C cable's diameter at most (the channel's lips hold a cable over chan_mouth)")
+    p("well_x0", "usb_x - plug_w / 2 - clr_remove", "derived: the plug well's left side, clr_remove off the plug")
+    p("well_x1", "usb_x + plug_w / 2 + clr_remove", "derived: the plug well's right side")
+    p("well_y0", "board_y0 + board_d - clr_remove", "derived: the plug well's front: clr_remove in front of J1's mouth (the board's rear edge)")
+    p("well_z0", "usb_z - plug_down - clr_remove", "derived: the plug well's floor (the cable's channel starts here)")
+    p("well_z1", "usb_z + plug_up + clr_remove", "derived: the plug well's top in the rear wall (its roof springs from here)")
+    p("well_bridge", 8.0, "the well's roof in the rear wall: a bridge this wide between 45 deg shoulders")
+    p("well_rise", "(well_x1 - well_x0 - well_bridge) / 2", "derived: the roof's 45 deg shoulders rise this far")
+    p("tower_x0", "well_x0 - iwall", "derived: the well's tower (its walls through the plenum to the zone wall): left face")
+    p("tower_x1", "well_x1 + iwall", "derived: the tower's right face")
+    p("tower_y0", "well_y0 - iwall", "derived: the tower's front face")
+    p("chan_w", "cable_d + 2 * clr_remove", "derived: the cable channel's width and depth (flush with the back face)")
+    p("chan_x0", "usb_x - chan_w / 2", "derived: the cable channel's left side, on J1's axis")
+    p("chan_x1", "usb_x + chan_w / 2", "derived: the cable channel's right side")
+    p("chan_y0", "D - chan_w", "derived: the cable channel's front")
+    p("chan_mouth", "cable_d - 0.4", "the channel's lips leave its mouth this wide (each lip one 0.4 line, mini B's): the cable presses in past them")
+    p("chan_lip_t", 1.0, "the channel's lips: their thickness along y, at the back face")
+    p("usb_round", 0.5, "the well's opening: the round on its outer edge (a visible edge: lesson 4)")
+
+
+def _seg_dist(p, a, b) -> float:
+    (px, py), (ax, ay), (bx, by) = p, a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def _poly_dist(p, poly) -> float:
+    """Distance from p to a convex polygon (0 inside)."""
+    n = len(poly)
+    cross = [(poly[(i + 1) % n][0] - poly[i][0]) * (p[1] - poly[i][1]) - (poly[(i + 1) % n][1] - poly[i][1]) * (p[0] - poly[i][0])
+             for i in range(n)]
+    if all(c >= 0 for c in cross) or all(c <= 0 for c in cross):
+        return 0.0
+    return min(_seg_dist(p, poly[i], poly[(i + 1) % n]) for i in range(n))
+
+
+def _rows(u0: float, u1: float, zs: list[float], pitch: float, d: float, parity0: int = 0) -> list[list[float]]:
+    """Each row's u positions at `pitch`, odd rows (counted from parity0) offset pitch / 2, every hole inside [u0, u1],
+    the whole pattern centred on [u0, u1]."""
+    r = d / 2
+    rows = []
+    for k, _ in enumerate(zs):
+        u, row = u0 + r + (pitch / 2 if (k + parity0) % 2 else 0.0), []
+        while u <= u1 - r + 1e-9:
+            row.append(u)
+            u += pitch
+        rows.append(row)
+    flat = [u for row in rows for u in row]
+    shift = (u0 + u1) / 2 - (min(flat) + max(flat)) / 2 if flat else 0.0
+    return [[u + shift for u in row] for row in rows]
+
+
+def _row_zs(z0: float, z1: float, pitch: float, d: float) -> list[float]:
+    """Row heights at pitch * sqrt(3) / 2 from z0 + d / 2, as many whole rows as fit under z1, centred on [z0, z1]."""
+    rp, r = pitch * SS.ROW_K, d / 2
+    n = int((z1 - z0 - d) / rp + 1e-9) + 1
+    lo = z0 + r + ((z1 - z0) - ((n - 1) * rp + d)) / 2
+    return [lo + k * rp for k in range(n)]
+
+
+def snap_slot_polys(v) -> dict:
+    """{snap: the (y, z) quad round its slots and beam} for the right side's snaps."""
+    hw, L, g = v("snap_w") / 2, v("snap_arm"), v("slot_g")
+    st, ct, z0 = v("sin_t"), v("cos_t"), v("snap_z0")
+    out = {}
+    for q in H.SNAPS:
+        tag = f"{q['side']}{q['n']}"
+        if tag in SIDE_SNAPS:
+            y = v(q["y"])
+            pt = lambda s_, u: (y + s_ * st + u * ct, z0 + s_ * ct - u * st)        # noqa: E731  airq_hold._snap_pt
+            out[tag] = [pt(-g, -hw - g), pt(L, -hw - g), pt(L, hw), pt(-g, hw)]
+    return out
+
+
+def rail_top(v) -> list[tuple[float, float]]:
+    """The right rail's top (y, z): the zone wall's underside profile (airq.rails)."""
+    return [(v("wall") - 0.5, v("ledge_z0")), (v(C.yb("ledge_z0")), v("ledge_z0")), (v(C.yb("zw_z0")), v("zw_z0")),
+            (v("D - wall") + 0.5, v("zw_z0"))]
+
+
+def _under_rail_top(v, y: float, z: float, top) -> float:
+    """How far (y, z) lies under the rail's top profile (negative over it)."""
+    zt = next((a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]) for a, b in zip(top, top[1:]) if a[0] <= y <= b[0]), None)
+    if zt is None or z >= zt:
+        return -1.0
+    return min(_seg_dist((y, z), a, b) for a, b in zip(top, top[1:]))
+
+
+def band_layout(v) -> dict:
+    """Every band's holes as numbers: {band: {"face", "holes": [(u, z, state)]}} with state "open" or "blind", u along
+    x on the front and the rear, along y on the right side; the omitted holes are left out."""
+    d, r, web = v("band_d"), v("band_d") / 2, v("band_web")
+    pitch, rp = v("band_pitch"), v("band_pitch") * SS.ROW_K
+    # the front: one centred row under the ledge; the light window replaces the holes round it
+    zf = _row_zs(v("in_z0"), v("in_z1"), pitch, d)
+    lsw = (v("lsw_x"), v("lsw_z"), v("lsw_d") / 2)
+    front = [(u, z, "open") for z, row in zip(zf, _rows(v("in_f_x0"), v("in_f_x1"), zf, pitch, d)) for u in row
+             if math.hypot(u - lsw[0], z - lsw[1]) >= lsw[2] + web + r - 1e-9]
+    # the right side: the front's rows and on up the same lattice, centred on the side's flat
+    zs = [zf[0] + k * rp for k in range(int((v("in_s_z1") - zf[0] - r) / rp + 1e-9) + 1)]
+    polys = list(snap_slot_polys(v).values())
+    top, rr, cap = rail_top(v), v("rail_hole_d") / 2, v("rail_cap")
+    st, ct, lip = v("sin_t"), v("cos_t"), v("lip")
+    side = []
+    for z, row in zip(zs, _rows(v("in_s_y0"), v("in_s_y1"), zs, pitch, d)):
+        for y in row:
+            if any(_poly_dist((y, z), q) < web + r - 1e-9 for q in polys):
+                continue
+            if y * ct - (z - lip) * st < v("flat_e") + web + r - 1e-9:      # off the flat: the face's side round
+                continue
+            side.append((y, z, "open" if _under_rail_top(v, y, z, top) >= rr + cap - 1e-9 else "blind"))
+    # the rear: the outlet band either side of the well's tower, the exhaust band high, right of the well
+    po = v("out_hole_pitch")
+    zo = _row_zs(v("out_z0"), v("out_z1"), po, d)
+    outlet = [(u, z, "open") for x0, x1 in ((v("out_x0"), v("out_xm0")), (v("out_xm1"), v("out_x1")))
+              for z, row in zip(zo, _rows(x0, x1, zo, po, d)) for u in row]
+    ze = _row_zs(v("exh_z0"), v("exh_z1"), pitch, d)
+    exhaust = [(u, z, "open") for z, row in zip(ze, _rows(v("exh_x0"), v("exh_x1"), ze, pitch, d)) for u in row]
+    return {"intake front": {"face": "front", "holes": front}, "intake side": {"face": "right", "holes": side},
+            "outlet": {"face": "rear", "holes": outlet}, "exhaust": {"face": "rear", "holes": exhaust}}
+
+
+def band_counts(v, layout: dict | None = None) -> dict:
+    """{"intake" | "outlet" | "exhaust": {"open", "blind", "area" (the open holes'), ...}}; the outlet's with its
+    shortfall against R18's 660.1."""
+    lay = layout or band_layout(v)
+    hole = SS.field_area(1, v("band_d"))
+    out = {}
+    for kind, pieces in (("intake", ("intake front", "intake side")), ("outlet", ("outlet",)), ("exhaust", ("exhaust",))):
+        hs = [h for p in pieces for h in lay[p]["holes"]]
+        n_open = sum(1 for h in hs if h[2] == "open")
+        out[kind] = {"open": n_open, "blind": len(hs) - n_open, "area": n_open * hole}
+    out["outlet"]["target"] = 660.1
+    out["outlet"]["shortfall"] = max(0.0, 660.1 - out["outlet"]["area"])
+    return out
+
+
+def _at(v, origin: str, x: float) -> str:
+    """x written from a parameter expression, so the hole follows the field it belongs to."""
+    return f"({origin}) + {x - v(origin):.4f}"
+
+
+BAND_ORIGIN = {"intake front": ("in_f_x0", "in_z0"), "intake side": ("in_s_y0", "in_z0"), "outlet": ("out_x0", "out_z0"),
+               "exhaust": ("exh_x0", "exh_z0")}
+
+
+def hole_bands(s: Script, base: str = "base", shell: str = "shell") -> dict:
+    """Cut every band (`band_layout`): the front's and the rear's through the base's lip and rear wall, the side's
+    through the shell's right wall, blind ones from the outside to `blind_skin` of the inner face; the right rail
+    drilled behind each open side hole. Returns `band_counts` with each band's holes (as `airq.BANDS`)."""
+    v = s.v
+    lay = band_layout(v)
+    for band, piece in lay.items():
+        ou, oz = BAND_ORIGIN[band]
+        tag = band.capitalize()
+        for i, (u, z, state) in enumerate(piece["holes"]):
+            uu, zz = _at(v, ou, u), _at(v, oz, z)
+            name = f"{tag} hole {i + 1}"
+            if piece["face"] == "front":
+                y0, h = ("-wall / 2", "wall + wall / 2 - blind_skin") if state == "blind" else ("-wall / 2", "2 * wall")
+                s.cylinder(name, [uu, y0, zz], "band_d", h, axis="Y", operation="cut", targets=[base])
+            elif piece["face"] == "rear":
+                s.cylinder(name, [uu, "D - wall - wall / 2", zz], "band_d", "2 * wall", axis="Y", operation="cut", targets=[base])
+            else:
+                x0, h = ("inner_x + blind_skin", "wall - blind_skin + wall / 2") if state == "blind" else ("inner_x - wall / 2", "2 * wall")
+                s.cylinder(name, [x0, uu, zz], "band_d", h, axis="X", operation="cut", targets=[shell])
+                if state == "open":
+                    s.cylinder(f"Rail hole {i + 1}", ["tub_x - iwall / 2", uu, zz], "rail_hole_d", "2 * iwall", axis="X",
+                               operation="cut", targets=[base])
+    counts = band_counts(v, lay)
+    for kind, pieces in (("intake", ("intake front", "intake side")), ("outlet", ("outlet",)), ("exhaust", ("exhaust",))):
+        counts[kind]["holes"] = {p: lay[p]["holes"] for p in pieces}
+    return counts
+
+
+def light_window(s: Script, base: str = "base") -> None:
+    """The light-sensor window: a round hole through the lip in front of the tongue's VEML7700, in the intake band in
+    place of the holes round it (band_layout keeps band_web off it)."""
+    s.cylinder("Light-sensor window", ["lsw_x", "-wall / 2", "lsw_z"], "lsw_d", "2 * wall", axis="Y", operation="cut", targets=[base])
+
+
+def usb_route(s: Script, base: str = "base", zone_wall: str = "zone_wall") -> None:
+    """The angled plug's well: a tower from the plenum's floor to the zone wall (its walls `iwall`) round the plug's
+    envelope, open through the rear wall (the opening's top a `well_bridge` bridge between 45 deg shoulders), the zone
+    wall notched over it; under the well's floor the cable's channel, flush with the back face, down to the base's
+    lower edge and through the floor's edge (the notch through the reveal), its lips at the back face leaving
+    `chan_mouth`. A straight plug passes the same well out of the back. The opening's outer edge is rounded."""
+    s.box("USB-C well tower", ["tower_x0", "tower_y0", "well_z0 - iwall"], ["tower_x1 - tower_x0", "D - wall - tower_y0 + wall / 2",
+          "zw_z0 - well_z0 + iwall"], operation="join", targets=[base])
+    s.box("USB-C channel tower", ["chan_x0 - iwall", "chan_y0 - iwall", "floor_t - wall / 2"],
+          ["chan_w + 2 * iwall", "chan_w + iwall - wall / 2", "well_z0 - iwall - floor_t + wall"], operation="join", targets=[base])
+    s.box("USB-C well", ["well_x0", "well_y0", "well_z0"], ["well_x1 - well_x0", "D - well_y0 + wall", "well_z1 - well_z0"],
+          operation="cut", targets=[base])
+    H._xz(s, "USB-C well roof", "D - wall - wall / 2", "2 * wall",
+          [("well_x0", "well_z1 - wall / 2"), ("well_x0", "well_z1"), ("well_x0 + well_rise", "well_z1 + well_rise"),
+           ("well_x1 - well_rise", "well_z1 + well_rise"), ("well_x1", "well_z1"), ("well_x1", "well_z1 - wall / 2")],
+          operation="cut", targets=(base,))
+    s.box("USB-C channel", ["chan_x0", "chan_y0", "-wall"], ["chan_w", "chan_w + wall", "well_z0 + wall + wall / 2"],
+          operation="cut", targets=[base])
+    lip = "(chan_w - chan_mouth) / 2"
+    for side, x0 in (("left", "chan_x0"), ("right", f"chan_x1 - {lip}")):
+        s.box(f"USB-C channel lip {side}", [x0, "D - chan_lip_t", "reveal"], [lip, "chan_lip_t", "well_z0 - reveal"],
+              operation="join", targets=[base])
+    s.box("USB-C well notch", ["well_x0", "well_y0", "zw_z0 - wall"], ["well_x1 - well_x0", "D - well_y0", "zw_z1 - zw_z0 + 2 * wall"],
+          operation="cut", targets=[zone_wall])
+    v = s.v
+    D, x0, x1, z0, z1, rise = v("D"), v("well_x0"), v("well_x1"), v("well_z0"), v("well_z1"), v("well_rise")
+    picks = [[x0, D, (z0 + z1) / 2], [x1, D, (z0 + z1) / 2], [x0 + rise / 2, D, z1 + rise / 2], [x1 - rise / 2, D, z1 + rise / 2],
+             [(x0 + x1) / 2, D, z1 + rise], [(x0 + v("chan_x0")) / 2, D, z0], [(x1 + v("chan_x1")) / 2, D, z0]]
+    s.fillet("USB-C well round", picks, "usb_round", body=base)

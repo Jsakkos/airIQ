@@ -33,9 +33,9 @@ V = S.v
 # positions Task 3b needs (task-3-scope, M6), fixed here as parameters
 FACE = ["panel_x0", "panel_s0", "bezel", "window_xc", "pocket_x0", "pocket_x1", "led_f0", "led_h_slot", "led_len", "led_z",
         "guide_t", "adapter_x", "adapter_s", "adapter_t", "ffc_len", "j7_x0", "j7_x1", "sw_x", "sw_z", "dot_f", "dot_d",
-        "lsw_x", "lsw_z", "lsw_d", "slot_row1_z", "slot_row2_z", "row_x0", "row_x1", "lsw_gap_x0", "lsw_gap_x1",
-        "out_gx0", "out_gx1", "out_gz0", "out_gz1", "out_pitch", "out_n", "exh_x0", "exh_x1", "exh_z0", "exh_z1",
-        "usb_x", "usb_z", "usb_well", "usb_chamfer",
+        "lsw_x", "lsw_z", "lsw_d", "in_z0", "in_z1", "in_f_x0", "in_f_x1", "in_s_y0", "in_s_y1",
+        "out_z0", "out_z1", "out_x0", "out_xm0", "out_xm1", "out_x1", "exh_x0", "exh_x1", "exh_z0", "exh_z1",
+        "usb_x", "usb_z", "usb_well", "usb_round", "well_x0", "well_x1", "well_z0", "well_z1", "chan_x0", "chan_x1",
         "win_x0", "win_x1", "win_s0", "win_s1", "win_bevel", "win_r", "win_open_t",
         "ffc_w", "ffc_t", "ffc_r", "ffc_s_c3", "ffc_s_b0", "ffc_t_a", "ffc_x_m", "ffc_xc", "ffc_x_c1", "ffc_insert", "ffc_service_dz",
         "hold_s0", "hold_s1", "hold_t0", "hold_t1", "hold_x0", "hold_x1",
@@ -192,12 +192,13 @@ def test_air_paths_by_their_parameters():
 
 
 def test_tongue_leaves_the_intake_rows_open():
-    """M4: the tongue is set back from the lip; the slots in front of it feed a channel whose
-    side exits pass at least their open area."""
+    """M4: the tongue is set back from the lip; the band's holes in front of it (and the light window) feed a channel
+    whose side exits pass at least their open area."""
     exits = 2 * V("tongue_gap") * (V("ledge_z0") - V("tongue_z0") - V("tongue_t"))
-    span = V("tongue_x1") - max(V("tongue_x1") - V("tongue_w"), V("lsw_gap_x1"))
-    in_front = 2 * V("slot_w") * (span - V("slot_bar"))
-    assert exits >= in_front
+    x0, x1 = V("tongue_x1 - tongue_w"), V("tongue_x1")
+    n = sum(1 for u, _, _ in airq.BANDS["intake"]["holes"]["intake front"] if x0 <= u <= x1)
+    in_front = n * math.pi * V("band_d") ** 2 / 4 + math.pi * V("lsw_d") ** 2 / 4
+    assert n > 0 and exits >= in_front
     assert V("tongue_z0") + V("tongue_t") + V("tongue_parts_h") <= V("ledge_z0")     # under the ledge
 
 
@@ -255,14 +256,14 @@ def test_plug_room_at_the_deepest_module():
 def test_face_positions_follow_their_parts():
     assert V("dot_f") == pytest.approx(V("lip") + (V("sw_z") - V("lip")) / V("cos_t"))   # on SW1's push axis
     assert V("sw_x") - V("dot_d") / 2 > V("panel_x0") + V("panel_l") + V("clr_remove") + 1.2   # right of the pocket
-    assert V("slot_row1_z") >= V("grille_min_z")
-    assert V("slot_row2_z") + V("slot_w") <= V("ledge_z0")                           # slots under the ledge
+    zf = airq.BANDS["intake"]["holes"]["intake front"][0][1]
+    assert zf - V("band_d") / 2 >= V("grille_min_z") and zf + V("band_d") / 2 <= V("ledge_z0")   # the band's row under the ledge
     led_inner_z = V("lip") + (V("led_f0") - V("lip")) * V("cos_t") - V("wall") * V("sin_t")
     assert led_inner_z >= V("ledge_z1")                                             # LED slot above the ledge
     s_top = V("panel_s0") + V("panel_w")
     assert V("lip") + s_top * V("cos_t") - (V("bezel") + V("panel_t")) * V("sin_t") <= V("H") - V("wall")
     assert V("adapter_t") <= V("zw_tf")                                             # adapter in front of the zone wall
-    assert V("row_x0") < V("lsw_gap_x0") < V("lsw_x") < V("lsw_gap_x1") < V("row_x1")
+    assert V("in_f_x0") < V("lsw_x") < V("in_f_x1")                                   # the light window in the band
 
 
 def test_window_and_pocket_follow_the_panel():
@@ -522,7 +523,11 @@ def test_air_paths_are_free_sections(check):
         if need:
             assert sec[name] >= need, (name, sec[name])
     for name, (got, need) in airq_check.branches(S, sec).items():
-        assert got >= need, (name, got, need)
+        if name in airq_check.REPORTED_BRANCHES:       # past the USB-C well: reported, as the band's shortfall (decision 4)
+            assert got > 0, name
+        else:
+            assert got >= need, (name, got, need)
+    assert airq_check.effective_outlet(S, sec) >= 296                                   # well over the mini's 296
 
 
 def test_plugs_pass_their_openings(check):
@@ -660,56 +665,47 @@ def _lower_edge(q):
 
 
 def test_openings_are_cut_where_the_parameters_say():
-    """3b-2: each opening is a cut in the base at its parameters, with its lower edge on or
-    above the 10 mm line; the slots' count and sizes follow their parameters."""
-    cuts = {k: _cuts(k) for k in ("Intake slot", "Outlet slot", "Exhaust slot", "Light-sensor window", "USB-C opening")}
-    assert [len(cuts[k]) for k in ("Intake slot", "Outlet slot", "Exhaust slot")] == \
-        [2 * int(V("in_n_l") + V("in_n_r")), int(V("out_n")), int(V("exh_n"))]
-    for k, qs in cuts.items():
-        assert qs, k
-        for q in qs:
-            assert q["operation"] == "cut" and q["targets"] == ["base"], (k, q)
-            assert _lower_edge(q) >= V("grille_min_z") - 1e-9, (k, q)
-    # intake: both rows end to end with slot_bar bars, between row_x0 and row_x1 round the window's gap
-    for q in cuts["Intake slot"]:
-        x0, x1 = V(q["corner"][0]), V(q["corner"][0]) + V(q["length"])
-        assert (V("row_x0") - 1e-9 <= x0 and x1 <= V("lsw_gap_x0") + 1e-9) or (V("lsw_gap_x1") - 1e-9 <= x0 and x1 <= V("row_x1") + 1e-9)
-        assert V(q["corner"][2]) in (pytest.approx(V("slot_row1_z")), pytest.approx(V("slot_row2_z")))
-        assert V(q["height"]) == V("slot_w") and V(q["corner"][1]) < 0 < V("wall") < V(q["corner"][1]) + V(q["width"])   # through the lip
-    assert V("slot_row2_z") + V("slot_w") <= V("ledge_z0")                              # under the zone wall's ledge
-    assert V("in_len_l") > 5 and V("in_len_r") > 5
-    # light-sensor window: on the tongue's VEML7700 (R27), through the lip, in the rows' gap
-    q = cuts["Light-sensor window"][0]
+    """Task 8: every band hole is a cut at its layout's place (the front's and the rear's in the base, the side's in
+    the shell, the right rail drilled behind each open side hole); each opening's lower edge is on or over the 10 mm
+    line; the well and the exhaust band keep band_web apart; the intake opens to the front and the right, the outlet
+    and the exhaust to the rear."""
+    bands = airq.BANDS
+    for tag, piece, part in (("Intake front hole", "intake front", "base"), ("Intake side hole", "intake side", "shell"),
+                             ("Outlet hole", "outlet", "base"), ("Exhaust hole", "exhaust", "base")):
+        holes = next(k["holes"][piece] for k in bands.values() if piece in k["holes"])
+        cuts = _cuts(tag)
+        assert len(cuts) == len(holes) and all(q["targets"] == [part] and q["operation"] == "cut" for q in cuts), tag
+        assert min(_lower_edge(q) for q in cuts) >= V("grille_min_z") - 1e-9, tag
+    side = bands["intake"]["holes"]["intake side"]
+    assert len(_cuts("Rail hole")) == sum(1 for *_, st in side if st == "open")
+    assert all(q["targets"] == ["base"] for q in _cuts("Rail hole"))
+    q = _cuts("Light-sensor window")[0]
+    assert _lower_edge(q) >= V("grille_min_z")
     assert (V(q["base"][0]), V(q["base"][2]), V(q["diameter"])) == pytest.approx((V("lsw_x"), V("lsw_z"), V("lsw_d")))
-    assert V("lsw_gap_x0") < V("lsw_x") - V("lsw_d") / 2 and V("lsw_x") + V("lsw_d") / 2 < V("lsw_gap_x1")
-    # outlet and exhaust: whole slots in their ranges, through the rear wall, apart (R26)
-    last = cuts["Outlet slot"][-1]
-    assert V(last["corner"][0]) + V("slot_w") == pytest.approx(V("out_gx1"))
-    assert V("exh_x0") + (V("exh_n") - 1) * V("out_pitch") + V("slot_w") <= V("exh_x1")
-    assert V("out_gz1") < V("exh_z0") - 5                                              # the grilles are 9.7 apart in z, though they overlap in x
-    assert V("exh_z0") >= V("zw_z1") + 2 and V("exh_z1") <= V("H") - V("wall")
-    # USB-C: on J1's plug axis, the plug's overmold passes, 0.5 chamfer on the outer face
-    q = cuts["USB-C opening"][0]
-    assert V(q["corner"][0]) + V(q["length"]) / 2 == pytest.approx(V("usb_x"))
-    assert V(q["corner"][2]) + V(q["height"]) / 2 == pytest.approx(V("usb_z"))
-    assert V("usb_open_w") >= V("usb_plug_w") and V("usb_open_h") >= V("usb_plug_h") and V("usb_open_w") > V("usb_sw")
-    assert V(q["corner"][2]) >= V("zw_z1") - 2 * V("clr_remove")                          # at most the zone wall's slit lower
-    ch = _feature("USB-C chamfer")
-    assert V(ch["distance"]) == 0.5 and len(ch["edges"]) == 4 and all(abs(e[1] - V("D")) < 1e-6 for e in ch["edges"])
-    # the openings in the rear wall keep apart, and the intake and outlet face opposite ways
-    assert V("exh_x0") - (V("usb_x") + V("usb_open_w") / 2) >= 1.2
-    assert max(V(q["corner"][1]) for q in cuts["Intake slot"]) < V("D") / 2 < min(V(q["corner"][1]) for q in cuts["Outlet slot"] + cuts["Exhaust slot"])
+    # the rear wall: the well's opening, the exhaust band right of it, the outlet band either side of its tower
+    assert V("well_z0") >= V("grille_min_z")
+    assert V("exh_x0") - V("well_x1") >= V("band_web") and V("exh_z0") >= V("zw_z1") + 2 and V("exh_z1") <= V("H") - V("wall")
+    assert V("out_z1") < V("exh_z0") - 5
+    assert V(_feature("USB-C well")["corner"][1]) > V("D") / 2
+    assert max(V(q["base"][1]) for q in _cuts("Intake front hole")) < V("D") / 2 < min(V(q["base"][1]) for q in _cuts("Outlet hole"))
+    assert min(V(q["base"][0]) for q in _cuts("Intake side hole")) > V("tub_x")
 
 
 def test_openings_measured_open_areas(check):
-    """R18 on the geometry: each opening's open area is its probe's volume less the base's
-    overlap, over the wall's thickness; it equals the parameters' area and meets 2 x its port."""
+    """R18 on the geometry: every open band hole's probe meets nothing and every blind one's meets its skin, so the
+    open counts are the layout's; the intake's open area meets 2 x its port (154.5), the outlet's stays over the mini's
+    296 (its shortfall against 660.1 reported, owner decision 4)."""
     areas = airq_check.opening_areas(S, check["openings"])
-    for name, (got, want) in areas.items():
-        assert got == pytest.approx(want, rel=2e-3), name
-    intake = areas["op_intake_l"][0] + areas["op_intake_r"][0]
-    assert intake >= 154.5 and areas["op_outlet"][0] >= 660.1                                    # 2 x 77.3, 2 x 330.1
-    assert areas["op_exhaust"][0] > 100 and areas["op_lsw"][0] == pytest.approx(math.pi / 4 * V("lsw_d") ** 2, rel=2e-3)
+    for band, q in areas.items():
+        assert not q["faults"], (band, q["faults"][:5])
+    b = airq.BANDS
+    intake = areas["intake front"]["area"] + areas["intake side"]["area"]
+    assert areas["intake front"]["open"] + areas["intake side"]["open"] == b["intake"]["open"]
+    assert areas["intake side"]["blind"] == b["intake"]["blind"]
+    assert intake == pytest.approx(b["intake"]["area"]) and intake >= 154.5
+    assert areas["outlet"]["area"] == pytest.approx(b["outlet"]["area"]) and areas["outlet"]["area"] >= 296
+    assert areas["exhaust"]["area"] == pytest.approx(b["exhaust"]["area"]) and areas["exhaust"]["area"] > 100
+    assert areas["window"]["open"] == 1
 
 
 def test_nothing_opens_below_the_10_mm_line(check):
@@ -725,19 +721,17 @@ def test_nothing_opens_below_the_10_mm_line(check):
         assert got[(n, airq_check.LOW_PARTS[n])] == pytest.approx(airq_check._volume(c, S), rel=1e-6), n
 
 
-def test_usb_opening_fit_and_chamfer(check):
-    """The USB-C opening within 0.05 of J1's axis and the overmold's size, with the 0.5 chamfer:
-    the probe 0.05 under the opening meets nothing, the one 0.05 over meets the wall's ring, and
-    over the chamfer's depth the wall keeps the box less the chamfer's frustum."""
-    got = {}
+def test_usb_route_fit(check):
+    """The USB-C route on the geometry: a straight plug's overmold passes the well out of the rear wall, the angled
+    plug's envelope fits the well through the tower and the zone wall's notch, and the cable fits its channel behind
+    the lips: each probe meets nothing."""
+    names = {c["params"]["body_name"] for c in airq_check.usb_probes(S)}
+    met = {}
     for p in check["openings"]["interferences"]:
-        n = p["a"] if p["a"].startswith("usb_") else p["b"]
-        if n.startswith("usb_"):
-            got[n] = got.get(n, 0.0) + p["volume_mm3"]
-    want = airq_check.usb_expect(S)
-    assert got.get("usb_in", 0.0) == 0.0
-    assert got["usb_out"] == pytest.approx(want["usb_out"], rel=0.01)
-    assert got["usb_cham"] == pytest.approx(want["usb_cham"], rel=0.01)
+        for n in (p["a"], p["b"]):
+            if n in names:
+                met[n] = met.get(n, 0.0) + p["volume_mm3"]
+    assert names == set(airq_check.usb_expect(S)) and not met, met
 
 
 def test_the_air_in_front_of_every_opening_is_free(check):
@@ -757,7 +751,7 @@ def test_distances_on_the_geometry(check):
     assert c["antenna_to_usb_plug"] == pytest.approx(d["antenna_to_usb_plug"], abs=0.01) and c["antenna_to_usb_plug"] >= 15
     assert c["tongue_to_u3"] == pytest.approx(d["tongue_to_u3"], abs=0.01) and c["tongue_to_u3"] >= 20
     assert c["tongue_to_u2"] == pytest.approx(d["tongue_to_u2"], abs=0.01) and c["tongue_to_u2"] >= 20
-    assert c["intake_to_outlet"] == pytest.approx(V("D") - 2 * V("wall"), abs=1e-3) and c["intake_to_outlet"] >= 20   # inner face to inner face
+    assert "intake_to_outlet" not in c and d["intake_to_outlet"] >= V("band_apart") - 1e-9       # the bands' holes, edge to edge
 
 
 def test_shell_openings_are_above_the_10_mm_line():
