@@ -6,7 +6,12 @@ Meshes: the CLI exports each body of the committed .sc designs as STL (the shelf
 reference parts (board, SEN66, tongue) as STL, into enclosure/.build/render/ (gitignored). The references are
 placed with each model's LAYOUT (shape_layout), so the board shows through the clear windows. Writes
 docs/user-guide/img/study_b1.png, study_b1_exploded.png and study_b1_back.png (model B revision 1: six bodies, hood
-raised 40 mm in the exploded view, labels black). The older study_a/study_b/study_ab images are not remade here. Needs solidcraft-cli (on its default path or in SOLIDCRAFT_CLI); the STLs are
+raised 40 mm in the exploded view, labels black) and study_a1.png, study_a1_exploded.png and study_a1_back.png (model A
+revision 1, placed with shape_layout_a1.layout_a1, the same six bodies); name a1 or b1 to make one model's three only:
+
+    uv run --with pyvista --with pyyaml python docs/user-guide/tools/shape_study_render.py a1
+
+The older study_a/study_b/study_ab images are not remade here. Needs solidcraft-cli (on its default path or in SOLIDCRAFT_CLI); the STLs are
 re-exported whenever a .sc is newer than them.
 """
 import json
@@ -66,9 +71,9 @@ def _fresh(outputs, src: Path) -> bool:
 
 
 def meshes(design: str) -> dict:
-    """STL paths for a design's bodies (A four, B six with the labels) and the three references (made once, reused)."""
+    """STL paths for a design's six bodies (with the labels) and the three references (made once, reused)."""
     d = MESH / design
-    names = ("shell", "base", "window_co2", "window_pm") + (LABELS if design == "airq-mini-b" else ())
+    names = ("shell", "base", "window_co2", "window_pm") + LABELS
     parts = {p: d / f"{p}.stl" for p in names}
     if not _fresh(parts.values(), ENC / f"{design}.sc"):
         _export(ENC / f"{design}.sc", [([k], v) for k, v in parts.items()])
@@ -128,11 +133,12 @@ def cam(centre, az, el, dist=420.0):
 
 def render(design: str, out: Path, cam_angles=(-32.0, 22.0), size=(1400, 1000), zoom=1.0, exploded=False) -> Path:
     """One model on a white ground: azimuth/elevation in degrees, front face to the camera's left-front.
-    "airq-mini-b" (and the alias "airq-mini-b1") is model B revision 1, placed with shape_layout_b1.layout_b1."""
-    import shape_layout as SL
+    "airq-mini-b" (and the alias "airq-mini-b1") is model B revision 1, placed with shape_layout_b1.layout_b1;
+    "airq-mini-a" (and "airq-mini-a1") is model A revision 1, placed with shape_layout_a1.layout_a1."""
+    import shape_layout_a1 as SLA1
     import shape_layout_b1 as SLB1
-    design = "airq-mini-b" if design == "airq-mini-b1" else design   # airq-mini-b.sc is revision 1 now
-    layout = {"airq-mini-a": SL.layout_a, "airq-mini-b": SLB1.layout_b1}[design]()
+    design = {"airq-mini-b1": "airq-mini-b", "airq-mini-a1": "airq-mini-a"}.get(design, design)  # the .sc are revisions now
+    layout = {"airq-mini-a": SLA1.layout_a1, "airq-mini-b": SLB1.layout_b1}[design]()
     pl = pv.Plotter(off_screen=True, window_size=size)
     pl.set_background("white")
     pl.enable_anti_aliasing("ssaa")
@@ -147,9 +153,9 @@ def render(design: str, out: Path, cam_angles=(-32.0, 22.0), size=(1400, 1000), 
 
 def render_pair(out: Path, cam_angles=(-32.0, 22.0), size=(1800, 1000), gap=22.0) -> Path:
     """A and B revision 1 side by side (A left), one scale, standing on one shelf line."""
-    import shape_layout as SL
+    import shape_layout_a1 as SLA1
     import shape_layout_b1 as SLB1
-    la, lb = SL.layout_a(), SLB1.layout_b1()
+    la, lb = SLA1.layout_a1(), SLB1.layout_b1()
     pl = pv.Plotter(off_screen=True, window_size=size)
     pl.set_background("white")
     pl.enable_anti_aliasing("ssaa")
@@ -167,8 +173,10 @@ def render_pair(out: Path, cam_angles=(-32.0, 22.0), size=(1800, 1000), gap=22.0
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    # The committed study_a*.png, study_b*.png and study_ab.png show the shape study as first built. airq-mini-b.sc is
-    # now revision 1, so those old B images cannot be re-made from it; this run makes model B revision 1's three.
-    print(render("airq-mini-b1", OUT / "study_b1.png"))
-    print(render("airq-mini-b1", OUT / "study_b1_exploded.png", cam_angles=(-32.0, 22.0), exploded=True, size=(1400, 1300)))
-    print(render("airq-mini-b1", OUT / "study_b1_back.png", cam_angles=(148.0, 22.0)))
+    # The committed study_a*.png, study_b*.png and study_ab.png show the shape study as first built. airq-mini-a.sc and
+    # airq-mini-b.sc are revision 1 now, so those old images cannot be re-made from them; this run makes the revisions'.
+    for m in sys.argv[1:] or ("b1", "a1"):
+        print(render(f"airq-mini-{m}", OUT / f"study_{m}.png"))
+        print(render(f"airq-mini-{m}", OUT / f"study_{m}_exploded.png", cam_angles=(-32.0, 22.0), exploded=True,
+                     size=(1400, 1300)))
+        print(render(f"airq-mini-{m}", OUT / f"study_{m}_back.png", cam_angles=(148.0, 22.0)))
