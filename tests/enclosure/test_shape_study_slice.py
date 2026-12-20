@@ -3,7 +3,7 @@
 The committed projects (no Bambu Studio needed), every one on the textured PEI plate:
 - `airq-mini-a.p1s.gcode.3mf` (the first build of the study, not resliced): the windows on extruder 2, plate 1 (shell)
   on filaments 1 and 2, plate 2 (base) on 1, tree supports.
-- `airq-mini-b.p1s.gcode.3mf` (B revision 1): the hood with its windows on extruder 2 and its labels on 3, plate 1 on
+- `airq-mini-b.p1s.gcode.3mf` (B revision 2): the hood with its windows on extruder 2 and its labels on 3, plate 1 on
   filaments 1, 2 and 3, plate 2 (the L-base) on 1, no support anywhere.
 - `airq-mini-b-joint.p1s.gcode.3mf` (B revision 1's joint test): plate 1 the hood piece alone, with a brim; plate 2 the
   base piece and the grip coupon; filament 1 only, no support.
@@ -166,7 +166,7 @@ def _check_listed(path: Path, job: str) -> None:
     assert {"wall_loops", "bottom_shell_layers", "curr_bed_type"} <= process_keys
     if job == "a":
         assert {"enable_support", "support_on_build_plate_only"} <= process_keys
-    else:                                                   # B revision 1: the parent's no support, and no tree keys
+    else:                                                   # B (its revision 1 preset): no support, no tree keys
         assert not process_keys & {"enable_support", "support_on_build_plate_only", "tree_support_branch_diameter",
                                    "tree_support_branch_diameter_angle"}
     for keys in diff[1:-1]:

@@ -5,7 +5,7 @@ Four projects, two plates each but the holder test's one:
            plate 1  the shell, front face down, with window_co2 and window_pm as parts of the same object
                     (shell = filament 1, avocado PETG Matte; windows = filament 2, clear PETG), tree supports
            plate 2  the base, floor down (filament 1)
-  airq-mini-b.p1s.gcode.3mf        model B revision 1, no support anywhere
+  airq-mini-b.p1s.gcode.3mf        model B revision 2, no support anywhere
            plate 1  the hood, front face down, with the windows (filament 2) and the label inlays label_co2 and
                     label_pm (filament 3, matte black PETG) as parts of the same object
            plate 2  the L-base, floor down (filament 1)
@@ -91,8 +91,8 @@ PROCESS_CHANGES = {
     "support_filament": "1",              # supports in avocado: never the clear (the default picks
     "support_interface_filament": "1",    # whichever is loaded, and so put clear under the shell)
 }
-# B revision 1's (and its joint test's): the same, but no support anywhere (airq_mini_b.PRINT_UNSLOPED is empty, every
-# bridge is in PRINT_BRIDGES), so the tree-support keys go and support is off (the parent's own "0").
+# B's (its revision 1 preset, kept for revision 2 and the joint and holder tests): the same, but no support anywhere
+# (airq_mini_b.PRINT_UNSLOPED is empty, every bridge is in PRINT_BRIDGES), so the tree-support keys go and support is off (the parent's own "0").
 _TREE_KEYS = ("support_type", "support_on_build_plate_only", "tree_support_branch_diameter",
               "tree_support_branch_diameter_angle")
 PROCESS_B1_CHANGES = {**{k: v for k, v in PROCESS_CHANGES.items() if k not in _TREE_KEYS}, "enable_support": "0"}
@@ -228,7 +228,7 @@ def calibration_changes(key: str) -> dict:
 
 
 def write_presets(out_dir: Path = HERE, jobs=JOBS) -> dict:
-    """The presets: the two processes (A's and B revision 1's) and the three filaments, with the owner's calibrated
+    """The presets: the two processes (A's and B's, named for revision 1) and the three filaments, with the owner's calibrated
     values (CALIBRATION); those the `jobs` use are written to out_dir (by default the committed ones next to this
     script, so slicing B leaves A's process preset as A's project was sliced with). Returns {"process": {name:
     preset}, "filament": {key: preset}, "pinned": {key: calibrated keys}, "path": {name or key: path}}; job_presets
@@ -380,7 +380,7 @@ HOLDERS_ROOF_SETTINGS = JOINT_HOOD_SETTINGS
 
 def job_objects(job: str) -> list:
     """A job's objects, (name, export stem, parts, modifier volumes, per-object settings): A's shell with both windows
-    as parts and its support blockers, and its base; B revision 1's hood with the windows and the labels as parts, and
+    as parts and its support blockers, and its base; B's hood (revision 2) with the windows and the labels as parts, and
     its L-base; the joint test's three pieces; the holder test's three pieces."""
     if job == "b-joint":
         stem = "airq-mini-b-joint"
@@ -655,7 +655,7 @@ def build_stage2(stage1: Path, dest: Path, plates, keys) -> Path:
 
 # ---------------------------------------------------------------- support blockers (model A only)
 #
-# B revision 1 needs no support, so it has no blockers. A's shell prints face down with tree supports from the bed
+# B (revision 1 and 2) needs no support, so it has no blockers. A's shell prints face down with tree supports from the bed
 # only (`support_on_build_plate_only`): every tree reaches the plate through the shell's open bottom, so none stands on
 # the face, a window or a wall.
 # Two kinds of blocker volume keep the trees out of the face itself:
