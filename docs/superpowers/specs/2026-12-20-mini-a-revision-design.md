@@ -1,6 +1,6 @@
 # airQ mini A, revision 1: hood and L-base, built to the print lessons (design)
 
-Date: 2026-12-20. Status: draft for the owner's approval.
+Date: 2026-12-20. Status: approved by the owner on 2026-12-20 ("Approve, 72.5 wide").
 
 Follows the shape study (`2026-12-17-mini-shape-study-design.md`). Everything there still holds unless this document
 changes it. The rules in `2026-12-20-enclosure-lessons.md` bind this work; the one place the owner overrode them for A
@@ -343,7 +343,7 @@ As the shape study's and B revision 1's, through `shape_study_check` (A's `run` 
 
 - **The seam's step round the well**: a raised tab of the base's back wall in a notch of the hood's top return
   (owner: "step the seam"); its exact shape is the builder's.
-- **About 72.5 wide, not 70.5** (asked 2026-12-20, not yet answered; this document goes ahead with 72.5): with corner radius 6, the button's flexure (SW1 is 3 mm in from the board's right
+- **About 72.5 wide, not 70.5** (owner: approved, 2026-12-20): with corner radius 6, the button's flexure (SW1 is 3 mm in from the board's right
   edge) needs about 4 mm more room on the right to stay on the front's flat. A smaller corner radius (4.5) would need
   about 2.5 mm.
 - The down-angle plug envelope (12.5 wide, 12 out, 4 up, 24 down, a 7.5 drop, cable ⌀4.5) is a guess until a cable is
