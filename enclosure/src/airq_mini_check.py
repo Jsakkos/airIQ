@@ -78,7 +78,7 @@ def nudge_faults(nudge: dict, s=None) -> list[str]:
         if not (f0 - 1e-3 <= lo[k] and hi[k] <= f1 + 1e-3):
             out.append(f"{a} meets {b} off its datum: {datum[1]} {lo[k]:.3f}..{hi[k]:.3f}")
     return out
-EXTREME_PARTS = A.EXTREME_PARTS
+EXTREME_PARTS = ("base_plate", "zone_wall", "sen66_pad", "gasket_out", "gasket_in")   # the retired airQ check's (2026-12-20)
 
 
 def placements(s=None) -> list[dict]:
@@ -1004,7 +1004,7 @@ def light_paths(s, dx: float = 1.0, n_edge: int = 6, n_side: int = 6) -> dict:
     return out
 
 
-FOAM_KPA = A.FOAM_KPA       # closed-cell foam at 25 % compression, kPa (soft ... firm; to confirm)
+FOAM_KPA = (30.0, 100.0)       # closed-cell foam at 25 % compression, kPa (soft ... firm; to confirm)
 TOP_SEAL_KPA = (30.0, 100.0)   # the top seal's foam spec: soft (30) is the design value, firm (100) the bound
 ZW_E = 1800.0               # the zone wall's plastic (PETG, the softer of PETG/ASA), MPa
 STRIP_W = 20.0              # the zone wall's width taken as carrying the top seal's push to its holds (a strip: the plate is wider, the board ignored)

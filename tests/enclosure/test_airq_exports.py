@@ -17,7 +17,7 @@ from sclib import ENCLOSURE
 EXPORT = ENCLOSURE / "export"
 PRINTED = list(airq.PRINT_PARTS)
 # Bodies of airq.sc that are bought (cut or stuck on), not printed
-BOUGHT = ["sen66_foam", "sen66_pad", "zone_seal", "sen66_top_seal", "crease_seal", "led_mask", "gap_stop"]
+BOUGHT = ["led_mask", "gap_stop"]        # Task 7 prints them black
 LIMIT = 5 * 1024 * 1024
 TOL = 0.05
 
@@ -66,21 +66,12 @@ def mesh_areas(path, tol=0.05, steep=-0.72):
 # Per part: the least flat area (mm2) that must rest on the bed, and the most down-facing area above
 # it steeper than 45 deg (what the slicer must bridge or support). Measured on the committed meshes;
 # the second number carries the documented exceptions (README "Print and assembly guide", section 2).
-BED_CONTACT = {
-    "shell": (1500, 400),            # one support (the adapter arm, 62); chamfer, top-wall strip, wall strips accepted
-    "orange_dot": (10, 1),
-    "base_plate": (4500, 700),       # bridges: slots, grilles, the USB-C ceiling (12.9 mm)
-    "zone_wall": (80, 25),           # one small support at the boss notch's ledge
-    "hcho_lid": (600, 300),          # the tongue pocket's 13.3 mm bridge
+BED_CONTACT = {   # provisional after the 2026-12-20 rework (Task 2); Task 9 replaces this with print_rules
+    "shell": (1500, 400),
+    "dot": (10, 1),
+    "base": (4500, 700),
+    "zone_wall": (80, 25),
     "light_guide": (9, 75),          # on its +x end (R54): 67.5 mm2 over the bed, all on the two feet's +x end faces
-    "gasket_out": (90, 1),
-    "gasket_in": (6, 1),             # 7.1 mm2 of contact on a 27.9 tall post: brim
-    "grommet_zone_a": (28, 40),
-    "grommet_zone_b": (28, 48),
-    "grommet_j4_a": (7, 8),
-    "grommet_j4_b": (7, 8),
-    "grommet_tongue_a": (3, 8),      # 3.3 mm2: brim
-    "grommet_tongue_b": (3, 8),
 }
 
 
