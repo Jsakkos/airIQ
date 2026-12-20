@@ -2156,18 +2156,23 @@ outside, the snaps, the labels, the windows, the hole bands and the cable route 
 
 - **The tongue slides in; nothing flexes.** The clip, its hook and its top fin are gone. Both of the tongue's ends run
   in rigid grooves grown from the front wall and tied to the roof (`_tongue_holding`). They are open at the back, with
-  0.5 mm lead-ins round their mouths. The tongue goes in from the hood's open back and stops at the front wall.
+  0.5 mm lead-ins round their mouths. The tongue goes in from the hood's open back and stops on two small stops on
+  the front wall, 0.2 mm proud of it, one in each groove.
   - The left groove has a back wall, a ceiling, and a 1.4 mm ledge under the tongue's part-free left strip. The right
     groove has a ceiling over the tongue's bare top and a back wall. It has no ledge: the VEML7700 sits on the
     tongue's front edge, so a ledge there would stop it on the way in. A 1.0 mm ledge under the front edge runs in front
     of every part, as far as the VEML7700.
-  - A crush rib in each groove, 0.5 mm along the tongue from its front edge, then a 15° ramp. The left rib presses
-    the tongue's left end down onto its ledge, the right one presses its right end toward the left back wall. Both
-    squeeze in the layer plane.
-  - Interference 0.10 mm into the seated tongue. `tongue_hold_specs`: each rib carries about 5.5 N. The tongue holds
-    about 6.7 N against a pull out of the back when new, and about 2.5 N at worst once PETG has relaxed (a soft print,
-    half the force lost). It pushes in with about 10 N, up to 14 N with a hard print. The walls round the ribs give
-    under 0.01 mm, so the ribs crush the tongue, not their walls.
+  - One crush rib, in the right groove by the front wall. It presses the tongue's right end toward the left back wall,
+    squeezing in the layer plane. Its section is a trapezoid with a flat 0.4 mm land, not a point: a printed point
+    rounds off by about 0.09 mm, which would eat most of the bite. The land is 0.35 mm long from the tongue's front
+    edge, then a 45° ramp.
+  - Interference 0.20 mm into the seated tongue, so a tongue 0.1 mm narrower than nominal still takes 0.1 mm.
+    `tongue_hold_specs` takes the land as PETG crushed at its yield (30, 40 or 55 MPa: soft, nominal or hard print).
+    The rib carries about 18 N. The tongue holds about 11 N against a pull out of the back when new, and about 2.5 N
+    at worst (soft print, half the force relaxed away, thin tongue). It pushes in with about 16 N, 21 N with a hard
+    print. The wall under the rib gives about 0.04 mm.
+  - One rib, not two: under the same model, two ribs at a bite that survives a thin tongue need more than a hand push
+    (about 25 N at most).
   - The Qwiic plug on the tongue's rear edge stays outside the grooves (they hold the ends only), and its cable leaves
     the open back as before.
 - **The board's top rear corner is located too.** A fin hangs from the roof just right of J2's plug room (2 mm thick,
@@ -2188,8 +2193,8 @@ outside, the snaps, the labels, the windows, the hole bands and the cable route 
 37 minutes and 8.1 g, filament 1, no support. Three pieces cut from a full B built with B's own parameters and feature
 functions:
 
-- `tongue`: the hood's front-left top corner, with both grooves, the ribs and the front ledge. It prints front face
-  down, like the hood.
+- `tongue`: the hood's front-left top corner, with both grooves, the stops, the rib and the front ledge. It prints
+  front face down, like the hood.
 - `roof`: the hood's top right, with the rear locator's fin and arm and the right wall. It prints cut face down, with
   a 5 mm brim.
 - `cradle`: the base's floor round the SEN66 cradle. It prints floor down.
@@ -2197,28 +2202,37 @@ functions:
 Check:
 
 1. Slide the real tongue (Qwiic plugged in) into the tongue piece from the open back, front edge first. It slides
-   freely for about 12 mm, then needs a firm push for the last 2 mm, and stops at the front wall. Turn the piece over
+   freely for about 13 mm, then needs a firm push for the last 1 mm, and stops on the stops. Turn the piece over
    and shake it: the tongue must stay put. Pull gently on the Qwiic cable (about 100 g): it must not move. Pull it out
-   by hand: it comes.
-2. Look at the tongue's underside: no part touched the ledges or the ribs.
-3. Set the real board's top rear corner against the roof piece's arm: its parts face on the arm's face, its top end
-   under the arm's top. Slide it in from below past the lead-in. It goes in without force and is held without play.
+   by hand: it comes, with a firm pull.
+2. Look at the tongue: no part touched the ledges, the stops or the rib, and the rib's land left a flat mark on the
+   right end.
+3. Hold the real board upright, parts face toward the arm, and lower the roof piece over its top rear corner as the
+   hood goes down. The arm's lead-in finds the parts face, and the arm slides down beside it, 0.15 mm off. The
+   board's top end stops 0.15 mm above the arm's top. Check that no part, J2, J4 or a plug, touches the arm or the
+   fin. The piece holds only the parts face: the base's back-wall guide holds the bare face, and it isn't in the test
+   print, so the board can still move away from the arm here.
 4. Drop the real SEN66 into the cradle piece from above, its port side under the low ribs. It goes in by hand and
    doesn't rock.
 
-If the tongue is loose or won't go in, report it before changing anything. `tg_rib_i` (0.10) sets the interference:
-0.05 more raises the push and the hold by about two thirds.
+If the tongue is loose or won't go in, report it before changing anything. `tg_rib_i` (0.20) sets the interference.
+Any value from 0.17 to 0.23 passes the tests: at 0.17 the hold is at least 2.1 N at worst and the push up to 18 N;
+at 0.23, 2.9 N and up to 25 N. Each 0.01 changes the push by about 1 N. A tongue 0.1 mm wider than nominal pushes
+harder, up to about 33 N at 0.20 with a hard print.
 
 **Assembly** (what differs from revision 1's steps above):
 
-5. Slide the tongue into the hood from the hood's open back, front edge first, its parts down, until it stops at the
-   front wall. It needs a firm push for the last 2 mm (the crush ribs). Then plug its Qwiic, if it isn't plugged yet.
+5. Slide the tongue into the hood from the hood's open back, front edge first, its parts down, until it stops on its
+   stops at the front wall. The back opening's frame covers the hood's left 6.75 mm, so the tongue can't go straight
+   in: put it in about 5 mm right of its place, push it in until its front edge is about 28 mm in from the back face
+   (just short of the grooves' mouths), slide it left against the left wall, then push it home. It needs a firm
+   push for the last 1 mm (the crush rib). Then plug its Qwiic, if it isn't plugged yet.
 7. Both of the board's top corners now find their locators as the hood goes down: the front one in the front
    locator's slot, the rear one against the rear locator's arm. Both have 0.5 mm lead-ins. If the hood stops short,
    lift it and straighten the board; don't force it.
 
 **Opening:** as revision 1. The tongue comes off with the hood and stays put in its grooves; unplug the Qwiic at J4.
-To take the tongue out of the hood, pull it straight back out of the grooves (about 7 N), holding the tongue, not
+To take the tongue out of the hood, pull it straight back out of the grooves (about 11 N), holding the tongue, not
 the cable.
 
 **Print files** (revision 2; the joint test is unchanged):
@@ -2238,8 +2252,8 @@ its pieces didn't change. Print the holder test first, then the joint test if yo
 ### Printing
 
 A sliced, ready-to-print Bambu Studio project for model A on the P1S (0.4 nozzle, AMS) is in `enclosure/print/`:
-`airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 1
-(see "airq-mini-b revision 1" above): the first build of B has no sliced project any more, nor does the one-plate
+`airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 2
+(see "airq-mini-b revision 1" and "airq-mini-b revision 2" above): the first build of B has no sliced project any more, nor does the one-plate
 smooth-PEI project that held both. A's project has two plates:
 
 - **Plate 1, the shell**, front face down, with `window_co2` and `window_pm` as parts of the same object,
