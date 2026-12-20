@@ -1964,8 +1964,8 @@ The owner's revision of B. The look is the same upright slab; the construction i
 | Back: the plug well, the cable channel and notch, the outlet band, the seam | ![B1 back](../docs/user-guide/img/study_b1_back.png) |
 
 The older `study_b*.png` and `study_ab.png` above show B as first built; the "Printing", "Assembly" and "Notes" parts below
-that follow also describe the first build. Revision 1 has no sliced Bambu project yet: slice it yourself from the exports. `enclosure/print/airq-mini-b.p1s.gcode.3mf`
-(and the one-plate `airq-mini-ab` project) is the first build, not revision 1: do not print it for this design.
+that follow also describe the first build. Revision 1's sliced projects are in `enclosure/print/` (see **Print files**
+below): `airq-mini-b.p1s.gcode.3mf` is now revision 1, and the first build's one-plate `airq-mini-ab` project is gone.
 
 **The parts** (`enclosure/export/airq-mini-b-*.{3mf,step}`):
 
@@ -1989,7 +1989,60 @@ J1's side, for the plug well; the depth grew 4.2 mm so that the USB-C plug ends 
 - The hood's front-top corners carry a bulge of up to 0.7 mm where three rounds meet; the CAD kernel can't blend it.
   It is cosmetic.
 
-**Joint test first.** `enclosure/export/airq-mini-b-joint-{hood,base,grip}.{3mf,step}`: about 30 minutes, no supports.
+**Print files** (`enclosure/print/`, Bambu Studio projects for the P1S with a 0.4 nozzle and the AMS, sliced with
+Bambu Studio 02.09.02.65). Print the joint test first.
+
+| Project | Plate | Layers | Time | Avocado (g) | Clear (g) | Black (g) |
+|---|---|---|---|---|---|---|
+| `airq-mini-b-joint.p1s.gcode.3mf` | 1, hood piece (with a brim) | 150 | 37 min | 2.22 | | |
+| | 2, base piece + grip coupon | 113 | 31 min | 2.71 | | |
+| | together | | 1 h 8 min | 4.93 | | |
+| `airq-mini-b.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 2 h 2 min | 32.20 | 4.95 | 0.72 |
+| | 2, L-base | 360 | 1 h 33 min | 14.37 | | |
+| | together | | 3 h 36 min | 46.57 | 4.95 | 0.72 |
+
+Times are Bambu Studio's estimates, each with its plate's start of about 6 min (levelling and purge line). The grams
+include the prime tower and the purge. Neither project has any support: the slicer reports none.
+
+To print:
+
+1. Open the project in Bambu Studio (File > Open Project). It opens sliced; don't reslice unless you change something.
+2. Use the **textured PEI plate**.
+3. Load the AMS and map its slots in the print dialog: **avocado PETG Matte to filament 1, clear PETG to filament 2,
+   matte black PETG to filament 3**. The joint test uses filament 1 only. The AMS reads both matte spools as the same
+   filament (GFG03), so pick the slots by colour.
+4. Print the joint test (plate 1, then plate 2) and check it (below) before the full print. Then print B's plate 1 (the
+   hood) and plate 2 (the L-base).
+
+- **Hood plate.** The hood prints front face down. The windows (filament 2) and the labels (filament 3) are parts of the
+  same object and print in place: the labels in the first 3 layers, the windows in the first 14. That is 18 filament
+  changes and a prime tower.
+- **Flush volumes** (mm³, set, not computed): avocado to clear 450, clear to avocado 200, avocado or clear to black
+  200, black to clear 600, black to avocado 300 (flush multiplier 1). Out of the black is the hardest change, most of
+  all into the clear. If the windows come out tinted, raise the flush into the clear under Flushing volumes and reslice.
+  After switching a filament profile or colour, Bambu Studio may recompute these: set them back first.
+- **Joint test.** The hood piece is about 30 mm tall on its 1.8 mm walls, so it has a 5 mm brim (outer only, set on
+  that object). Peel the brim off before you check the fit.
+- **Settings.** Bambu's `0.20mm Standard @BBL X1C` with 3 walls and 5 top and 5 bottom layers, support off (preset
+  `airQ mini B revision 1 @P1S`, `shape_study_b1.process.json`). The project lists what it changes from the system
+  presets, so Bambu Studio shows them as changes on top of the parent presets.
+- **Filament presets and calibration.** "Bambu PETG Matte (avocado)" and "Bambu PETG Matte (black)" are Bambu PETG
+  Basic's profile, renamed and given their colours; "Bambu PETG Translucent (clear)" is Bambu's own. Of the owner's
+  calibrated values, only one is in so far: the avocado's **pressure advance, 0.03** (the flow-dynamics result, with
+  pressure advance turned on in the preset). The avocado's temperature (255 °C), flow ratio (0.95) and retraction
+  (0.4 mm) are still Bambu's defaults, and the clear and the black still use Bambu's defaults for all four.
+  - **The pressure advance in the preset is a record, not a setting, on the P1S.** Bambu Studio describes both
+    pressure-advance settings as "Useless for Bambu Printer", and the sliced G-code has no pressure-advance command.
+    The printer uses the flow-dynamics (K) result it has for each AMS slot. Before printing, check that the avocado's
+    slot uses the owner's 0.030 result (the slot's flow-dynamics setting in Bambu Studio's Device tab or on the
+    printer), and that the print dialog's flow dynamics calibration doesn't replace it.
+  - When the owner's calibrated presets are saved in Bambu Studio,
+    `python enclosure/print/slice_shape_study.py --calibrated` reads their nozzle temperature, flow ratio, pressure
+    advance and retraction length into the three presets and reslices both projects
+    (`--calibrated avocado="<preset name>"` names a preset with a different name).
+
+**Joint test first.** `enclosure/print/airq-mini-b-joint.p1s.gcode.3mf` (exports
+`enclosure/export/airq-mini-b-joint-{hood,base,grip}.{3mf,step}`): about 30 minutes a plate, no supports.
 Print it on the filament you will use for the real parts. It has three bodies: a hood piece, a base piece and a `grip`
 coupon. Check:
 
@@ -2032,9 +2085,10 @@ cable works meanwhile: it sticks out of the back.
 
 ### Printing
 
-Sliced, ready-to-print Bambu Studio projects for the P1S (0.4 nozzle, AMS) are in `enclosure/print/`:
-`airq-mini-a.p1s.gcode.3mf` and `airq-mini-b.p1s.gcode.3mf`, on the textured PEI plate. Each has two plates
-(for all four parts on one smooth PEI plate, see "One plate, smooth PEI" below):
+A sliced, ready-to-print Bambu Studio project for model A on the P1S (0.4 nozzle, AMS) is in `enclosure/print/`:
+`airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 1
+(see "airq-mini-b revision 1" above): the first build of B has no sliced project any more, nor does the one-plate
+smooth-PEI project that held both. A's project has two plates:
 
 - **Plate 1, the shell**, front face down, with `window_co2` and `window_pm` as parts of the same object,
   printed in place in their openings: shell on filament 1 (avocado PETG Matte), windows on filament 2 (clear
@@ -2055,19 +2109,18 @@ To print:
 | A | 1, shell + windows | 205 | 2 h 3 min | 29.57 | 4.96 |
 | A | 2, base | 150 | 34 min | 8.00 | |
 | A | together | | 2 h 37 min | 37.57 | 4.96 |
-| B | 1, shell + windows | 205 | 2 h 18 min | 40.40 | 4.96 |
-| B | 2, base | 60 | 23 min | 5.79 | |
-| B | together | | 2 h 41 min | 46.19 | 4.96 |
 
 Times are Bambu Studio's estimates, each with its plate's 6 min start (levelling and purge line). The grams
-include the supports, the prime tower and the purge.
+include the supports, the prime tower and the purge. A's project was sliced with Bambu Studio 02.06.00.51 and is not
+resliced with B's (its own `--model a` reslices it).
 
 - **Settings.** Bambu's `0.20mm Standard @BBL X1C` with 3 walls and 5 top and 5 bottom layers, tree supports
   from the build plate only with thick branches (5 mm, widening 10°), supports in avocado. The project lists what it changes from the system presets,
   so Bambu Studio shows them as changes on top of the parent presets.
 - **Avocado preset.** "Bambu PETG Matte (avocado)" is Bambu PETG Basic's profile, renamed and given the
   avocado colour. If your Bambu Studio has an official PETG Matte profile, you can select it for filament 1
-  and reslice, but set the flushing volumes back first (next item).
+  and reslice, but set the flushing volumes back first (next item). The committed preset file now also carries
+  the owner's pressure advance (0.03, see B revision 1's print files); A's project was sliced before it and doesn't.
 - **Colour changes.** The windows are 2.8 mm deep, so the clear prints only in the first 14 layers: about
   15 filament changes per shell, about 4.1 g of clear and 1.9 g of avocado purged, and a prime tower of
   1.3 g. The flush volumes are set, not computed: 450 mm³ from avocado to clear and 200 mm³ back (flush
@@ -2078,88 +2131,29 @@ include the supports, the prime tower and the purge.
     volumes from the colours. Open Flushing volumes, set avocado to clear back to 450 and clear to avocado
     back to 200, then reslice.
   - If the windows still come out tinted green, raise avocado-to-clear under Flushing volumes and reslice.
-- **Bed temperature warning.** Bambu Studio warns that the textured plate's 70 °C (PETG Basic's own
+- **Bed temperature warning.** Bambu Studio 02.06 warns that the textured plate's 70 °C (PETG Basic's own
   setting) is above the filament's softening temperature. This is Bambu's usual PETG warning: print
   with the door open or the top glass off, as Bambu advises for PETG.
 - **Supports (plate 1 only).** These are tree supports. They stand on the bed beyond the shell's open
-  bottom, reach in through it, and hold up the rear wall (the ceiling when face down), A's H1 clamp rib
-  and B's rear top rib. They come out through the open bottom: A has 8.2 g, B has 8.1 g. Blockers keep
-  supports out of the first 2.2 mm of the front wall (the windows, labels and button) and out of the
-  space over B's intake holes, with one exception: blockers remove only branch tips, not trunks, so B's
-  rear-top-rib support still stands on B's intake field and passes through one of its holes (next items).
+  bottom, reach in through it, and hold up the rear wall (the ceiling when face down) and A's H1 clamp rib.
+  They come out through the open bottom: 8.2 g. Blockers keep supports out of the first 2.2 mm of the front
+  wall (the windows, labels and button).
 - **A's H2 clamp rib needs no support.** It stands over the button, where no tree reaches, so its front
   is a 45° chamfer from the roof down to its stop, which starts on H2's centre line and passes over SW1.
-- **B's rear top rib stands on the front wall (B).** The rib is 62 mm from the open bottom and 28 mm up,
-  so no tree from outside can reach it. It can't be sloped either: J4's plug room and the slack bay fill
-  the whole space under it in print (see `PRINT_UNSLOPED` in `airq_mini_b.py`). Its support is in two
-  separate pieces, both at the 6 × 3 intake field beside the CO₂ window. The hole they use is the
-  right-hand hole of the field's second row up (counting up the device, as it stands on the shelf).
-  - **The stub** is a single line standing on the bed inside that hole, from 0.2 to 2.0 mm up in the print.
-  - **The tube** carries the rib. It is hollow, about 4.6 mm across, and starts 2.2 mm up. Its foot rests
-    on the front wall's inner face in a ring round the stub's hole. At the foot, the ring overhangs the
-    edges of the five holes round that hole by up to about 0.2 mm: the two below it, the one to its left
-    and the two above it.
-  - The stub doesn't hold the tube up. If the tube's foot lets go of the wall during the print, the tube
-    tips and the rear top rib droops.
-  - After printing, snap the tube off inside, then push the stub out of its hole. Clear six holes: the
-    stub's hole and the five round it.
-  - At assembly, check that the rear top rib is straight and still clamps the board's top end at the
-    rear: with the shell on, the board must not lift in its rear slot.
-- **Left unsupported.** These were checked on the slice:
-  - B's snap tabs: the slicer doesn't ask for support under them.
-  - B's tongue rail: the closed end of its groove bridges the groove's 1.9 mm. The slicer prints the walls
-    just above it as a "floating vertical shell", so its first layers may sag a little. Check that the
-    tongue's left end still slides in to its stop.
-  - B's button pocket roof is bridged, because support inside the sealed shroud would be trapped.
 
 To slice again, for example after a geometry change, run `python enclosure/print/slice_shape_study.py`. It
-needs Bambu Studio, writes the process and filament presets next to the projects, and slices both models and
-the one-plate project in about 40 s (`python enclosure/print/slice_shape_study.py ab` slices only the one-plate
-project). The projects were sliced with Bambu Studio 02.06.00.51, and the script is written for that version:
-its two slicing stages and the patch that lists the changed settings work round that version's CLI. On another
-version the script prints a warning; check its result in Bambu Studio before printing.
-`tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on filament 2, the
-filaments per plate, the plate type, the listed changes and the flush, and on the one-plate project the
-clearances. It also slices all three into a temporary folder and checks the same things there; that part is
-skipped without Bambu Studio or with a version other than 02.06.00.51. The presets
-(`shape_study.process.json`, `shape_study_smooth.process.json`, `avocado_petg_matte.filament.json`,
-`clear_petg.filament.json`, `p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import >
-Import Configs. The smooth process preset is the textured one with the plate type changed.
-
-#### One plate, smooth PEI
-
-`enclosure/print/airq-mini-ab.p1s-smooth.gcode.3mf` prints all four parts in one job on the smooth PEI plate
-(Bambu Studio's "Smooth PEI Plate / High Temp Plate"). It uses the same objects, settings, support blockers,
-supports and flush as the two-plate projects, with one prime tower at the back left. The layout:
-
-- A's shell and base on the left, B's on the right.
-- The bases at the front, the shells behind them. The shells' open bottoms face the back, where their trees stand.
-- Every part's extrusions, supports included, are at least 25 mm from the next part's, 58 mm from the prime
-  tower and 44 mm from the bed's exclude area.
-
-The bed is at 70 °C for every layer, the PETG presets' own setting for this plate (`hot_plate_temp`). The
-project's plate type is saved as a change to the process preset, so it is still set when the project is reopened.
-
-| Time | Avocado (g) | Clear (g) | Of which supports (g) | Filament changes |
-|---|---|---|---|---|
-| 3 h 49 min | 80.74 | 5.30 | 16.3 | 15 |
-
-The two shells' windows print on the same 14 layers, so one set of changes serves both. The two two-plate
-projects need 30 changes between them, and 5 h 18 min and 93.7 g in all.
-
-To print: open the project, put in the smooth PEI plate with glue stick on it (next item), map the AMS slots
-as above (avocado to filament 1, clear to filament 2), and print the one plate.
-
-- **PETG on smooth PEI needs a release layer.** Bambu's guidance is to put glue stick on smooth PEI for PETG.
-  Without it, PETG can bond hard enough to tear the PEI when the part comes off. Bambu Studio itself doesn't
-  warn about this: the slice's only warning is the bed-temperature one above, the same as on the textured
-  plate. Let the plate cool before taking the parts off, and wash the glue off the windows.
-- **The plate side comes out glossy.** The faces that print on the plate are both shells' fronts and the
-  windows' outer faces. Here they come out smooth and glossy, not textured, which changes the matte look you're
-  comparing. Print with the two-plate projects (textured plate) to judge the finish of the fronts.
-- **One failed part stops the whole job.** If any part lets go or fails, the other three stop with it. The
-  project labels its objects, so if you catch a failure in time, the printer's skip-objects feature can drop
-  that one part. A loose part dragged by the nozzle can still knock the others off.
+needs Bambu Studio, writes the process and filament presets the projects use next to them, and slices B revision 1
+and its joint test (`--model b`, `--model b-joint`; `--model a` reslices A's project, which nothing else does).
+B's projects were sliced with Bambu Studio 02.09.02.65, and the script is written for that version: its two slicing
+stages and the patch that lists the changed settings work round the CLI. On another version the script prints a
+warning; check its result in Bambu Studio before printing.
+`tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on filament 2 and B's labels
+on filament 3, the filaments per plate, the textured plate, no support in B's projects, the joint test's plates and
+brim, the listed changes (the calibrated values among them) and the flush. It also slices all three into a temporary
+folder and checks the same things there; that part is skipped without Bambu Studio or with a version other than
+02.09.02.65. The presets (`shape_study.process.json` for A, `shape_study_b1.process.json` for B revision 1,
+`avocado_petg_matte.filament.json`, `clear_petg.filament.json`, `black_petg_matte.filament.json`,
+`p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import > Import Configs.
 
 ### Assembly and taking apart
 
