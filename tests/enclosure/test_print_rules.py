@@ -83,6 +83,14 @@ def test_45_degree_face_passes_44_fails():
     assert not P.bridge_ok(g[0])                                # sloped: not a flat bridge
 
 
+def test_a_45_degree_facet_off_by_its_tessellation_passes():
+    """An exported 45 deg plate facet comes out 44.9996 deg (float rounding in the mesh): it is a 45 deg face."""
+    v, t = wedge(44.999)
+    assert P.overhangs(v, t, max_deg=45.0) == []
+    v, t = wedge(44.9)
+    assert len(P.overhangs(v, t, max_deg=45.0)) == 1
+
+
 def test_unnamed_filters_named_bridges():
     v, t = merge(tee(), tee(30.0))
     g = P.overhangs(v, t)

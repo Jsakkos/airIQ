@@ -269,16 +269,20 @@ def usb_expect(s) -> dict:
 
 def low_probes(s) -> list[dict]:
     """Nothing opens below grille_min_z: a box under the line over each wall's face must be all
-    material. The lip and the rear wall are the base's; the right side is the rail (the base's) and the
-    shell's wall (past its seam clr_remove from the lip, over the floor lap)."""
+    material. The lip and the rear wall are the base's (between the corners' rounds, over the bed bevel); the
+    right side is the rail (the base's), the shell's wall between the base's corner wraps, and the wraps
+    themselves past their rounds (the seams between them are parting lines, clr_remove wide)."""
     z = "grille_min_z"
-    return [_box("low_lip", "-W / 2", "0", "0", "W / 2", "wall", z),
-            _box("low_rear", "-W / 2", "D - wall", "0", "W / 2", "D", z),
+    return [_box("low_lip", "-W / 2 + r_plan", "0", "reveal", "W / 2 - r_plan", "wall", z),
+            _box("low_rear", "-W / 2 + r_plan", "D - wall", "reveal", "W / 2 - r_plan", "D", z),
             _box("low_rail", "tub_x", "wall", "0", "tub_x + iwall", "D - wall", z),
-            _box("low_side", "inner_x", "wall + clr_remove", "floor_t", "W / 2", "D - wall", z)]
+            _box("low_side", "inner_x", "hood_wall_y0", "floor_t", "W / 2", "hood_wall_y1", z),
+            _box("low_wrap_f", "inner_x", "r_plan", "reveal", "W / 2", "wrap_d", z),
+            _box("low_wrap_r", "inner_x", "D - wrap_d", "reveal", "W / 2", "D - r_plan", z)]
 
 
-LOW_PARTS = {"low_lip": "base", "low_rear": "base", "low_rail": "base", "low_side": "shell"}
+LOW_PARTS = {"low_lip": "base", "low_rear": "base", "low_rail": "base", "low_side": "shell",
+             "low_wrap_f": "base", "low_wrap_r": "base"}
 
 
 def opening_run_bodies(s) -> list[str]:
@@ -459,8 +463,8 @@ def face_probes(s) -> list[dict]:
     # window: open over the active area; solid in a 1 mm ring round it (to the chamfer's depth);
     # the chamfer shows as the ring's missing volume
     b += sbox(s, "fp_win_open", "win_x0", "win_x1", "win_s0", "win_s1", "0", "bezel")
-    b += sbox(s, "fp_win_ring", "win_x0 - 1", "win_x1 + 1", "win_s0 - 1", "win_s1 + 1", "win_chamfer + 0.05", "bezel")
-    b += sbox(s, "fp_win_cham", "win_x0 - 1", "win_x1 + 1", "win_s0 - 1", "win_s1 + 1", "0", "win_chamfer")
+    b += sbox(s, "fp_win_ring", "win_x0 - 1", "win_x1 + 1", "win_s0 - 1", "win_s1 + 1", "win_open_t + 0.05", "bezel")
+    b += sbox(s, "fp_win_cham", "win_x0 - 1", "win_x1 + 1", "win_s0 - 1", "win_s1 + 1", "0", "win_open_t")
     # pocket: the panel's envelope with clr_remove all round, and the hatched block's room
     b += sbox(s, "fp_pocket", "panel_x0 - block_out - clr_remove", "panel_x0 + panel_l + clr_remove",
               "panel_s0 - clr_remove", "panel_s0 + panel_w + clr_remove", "bezel", "bezel + panel_t")
@@ -547,8 +551,10 @@ def section_polys(s) -> dict:
     low_out = yz(s_slot0, 0.0)
     t_cut = (low_out[1] - z_bot) / sn                                  # along the slot's lower face down to z_bot
     return {
-        "lip_low": box(0, w, 0, hz - dz), "lip_high": box(0, w, hz + dz, lip),
-        "crease_seal": box(v("crease_y0"), w, lip, z_bot),
+        "lip_low": box(0, w, 0, hz - dz),
+        "lip_high": [(0, hz + dz), (w, hz + dz), (w, lip - v("lap_h")), (v("lap_y0"), lip - v("lap_h")), (v("lap_y0"), lip), (0, lip)],
+        "crease_lap": [(v("lap_y0 + crease_gap"), z_bot), (w, z_bot), (w, v("lip - lap_h + crease_gap")),
+                       (v("lap_y0 + crease_gap + (lap_h - crease_gap) * tan(lap_tilt)"), v("lip - lap_h + crease_gap"))],
         "zone_wall": zw,
         "face_below_slot": [(y_out, z_bot), low_out, yz(s_slot0, t_cut)],
         "face_bar": [yz(s_slot1, 0.0), yz(v("panel_s0 - clr_remove"), 0.0), yz(v("panel_s0 - clr_remove"), w), yz(s_slot1, w)],
@@ -731,7 +737,7 @@ def guide_delivery(s, pad: bool = False, n_rays: int = 20000, seed: int = 1, max
 def light_paths(s) -> dict:
     """The least opaque length (mm) along any straight line from the guide's surfaces (not its exit
     face) to: the light sensor (the VEML7700's window, behind the lip), the lip's window hole
-    (outside) and the crease's open end (the parting line's front, plugged by the crease seal). In the section at the sensor's x; lines at other x are longer.
+    (outside) and the crease's open end (the parting line's front, behind which the hood's lap rib hangs into the lip's step). In the section at the sensor's x; lines at other x are longer.
     Returns {target: (length, (source, target point))}."""
     v = s.v
     polys = list(section_polys(s).values())

@@ -28,6 +28,9 @@ _TRANSFORM = re.compile(rb'transform="([^"]+)"')
 FLAT_NZ = -0.999                  # a down-facing triangle this close to straight down is flat (a bridge's ceiling)
 
 
+ANGLE_TOL = 0.01      # deg: an exported 45 deg facet comes out 44.9996 (the mesh's float rounding); a face this near max_deg is at it
+
+
 def read_3mf(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
     """Every mesh object in the 3MF's model, each moved by its build item's transform (3MF row-vector form:
     m00 m01 m02 m10 m11 m12 m20 m21 m22 m30 m31 m32), merged into one vertex and one triangle array."""
@@ -97,7 +100,7 @@ def overhangs(verts: np.ndarray, tris: np.ndarray, max_deg: float = 45.0, bed_to
     nz, area = _normals(v, t)
     zmin = v[:, 2].min()
     on_bed = v[t][:, :, 2].max(axis=1) <= zmin + bed_tol
-    sel = np.nonzero((nz < -math.cos(math.radians(max_deg)) - 1e-9) & ~on_bed & (area > 1e-12))[0]
+    sel = np.nonzero((nz < -math.cos(math.radians(max_deg - ANGLE_TOL))) & ~on_bed & (area > 1e-12))[0]
     out = []
     for g in _groups(v, t, sel):
         pts = v[t[g]].reshape(-1, 3)

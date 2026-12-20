@@ -35,7 +35,7 @@ FACE = ["panel_x0", "panel_s0", "bezel", "window_xc", "pocket_x0", "pocket_x1", 
         "lsw_x", "lsw_z", "lsw_d", "slot_row1_z", "slot_row2_z", "row_x0", "row_x1", "lsw_gap_x0", "lsw_gap_x1",
         "out_gx0", "out_gx1", "out_gz0", "out_gz1", "out_pitch", "out_n", "exh_x0", "exh_x1", "exh_z0", "exh_z1",
         "usb_x", "usb_z", "usb_well", "usb_chamfer",
-        "win_x0", "win_x1", "win_s0", "win_s1", "win_chamfer",
+        "win_x0", "win_x1", "win_s0", "win_s1", "win_bevel", "win_r", "win_open_t",
         "ffc_w", "ffc_t", "ffc_r", "ffc_s_c3", "ffc_s_b0", "ffc_t_a", "ffc_x_m", "ffc_xc", "ffc_x_c1", "ffc_insert", "ffc_service_dz",
         "hold_s0", "hold_s1", "hold_t0", "hold_t1", "hold_x0", "hold_x1",
         "led_x0", "led_x1", "led_s0", "led_s1", "gd_t0", "gd_t1", "gd_sg", "gd_s0", "gd_y_e", "gd_l1x0", "gd_l1x1", "gd_l2x0", "gd_l2x1", "crease_y0", "crease_squeeze",
@@ -272,7 +272,7 @@ def test_window_and_pocket_follow_the_panel():
     assert V("panel_x0") + V("panel_l") - V("win_x1") == pytest.approx(3.00)
     assert V("win_s0") - V("panel_s0") == pytest.approx(3.82) and V("panel_s0") + V("panel_w") - V("win_s1") == pytest.approx(3.82)
     assert V("win_x1") - V("win_x0") == pytest.approx(66.90) and V("win_s1") - V("win_s0") == pytest.approx(29.06)
-    assert V("win_chamfer") < V("bezel")                                    # a land is left at the panel
+    assert V("win_open_t") < V("bezel")                                     # a land is left at the panel
     assert V("pocket_x1") - (V("panel_x0") + V("panel_l")) == pytest.approx(V("clr_remove"))
     assert V("panel_x0") - V("block_out") - V("pocket_x0") == pytest.approx(V("clr_remove"))   # room for the hatched block
     assert V("pocket_x0") >= -V("inner_x") - 1e-9                           # inside the side walls
@@ -564,19 +564,33 @@ def test_rebuilds_over_wall_and_clearances(cli, tmp_path):
     assert all(math.isclose(v, vols[2], rel_tol=1e-9) for v in vols[2::3])   # each back to the default
 
 
-def test_window_over_the_active_area_with_a_chamfer(check):
+def _window_growth(t: float) -> float:
+    """How far the screen window's opening reaches past the active area at depth t behind the face: the 45 deg bevel
+    win_bevel, then the round win_r on its inner edge (tangent win_r * tan 22.5 along each face), then the wall."""
+    c, r = V("win_bevel"), V("win_r")
+    k = r * math.tan(math.radians(22.5))
+    if t <= c - k / math.sqrt(2):
+        return c - t
+    if t <= c + k:
+        return r - math.sqrt(max(r * r - (t - (c + k)) ** 2, 0.0))
+    return 0.0
+
+
+def test_window_over_the_active_area_with_a_facet_and_round(check):
     """3b-1 feature 1 on the geometry: the shell is open over the whole active area, solid round
-    it (the 1 mm ring's volume is exact, so the window is the active area and no larger), and the
-    chamfer takes the volume of a 45-degree bevel off the outer edge; the pocket takes the panel's
+    it (the ring's volume past the round is exact, so the window is the active area and no larger), and
+    the plate facet and round take their volume off the outer edge; the pocket takes the panel's
     envelope plus clr_remove and the hatched block's room without touching the shell."""
     vol = airq_check.face_volumes(check["face"])
     assert ("fp_win_open", "shell") not in vol
-    a, b, c, bz = V("aa_w"), V("aa_h"), V("win_chamfer"), V("bezel")
+    a, b, ot, bz = V("aa_w"), V("aa_h"), V("win_open_t"), V("bezel")
+    assert _window_growth(ot) == pytest.approx(0.0, abs=1e-9)
     probe = (a + 2) * (b + 2)
-    assert vol[("fp_win_ring", "shell")] == pytest.approx((probe - a * b) * (bz - c - 0.05), rel=0.005)
-    n = 2000                                                              # the bevel: the opening is aa + 2 (c - t) at depth t
-    bevel = sum(probe - (a + 2 * (c - (i + .5) * c / n)) * (b + 2 * (c - (i + .5) * c / n)) for i in range(n)) * c / n
-    assert vol[("fp_win_cham", "shell")] == pytest.approx(bevel, rel=0.005)
+    assert vol[("fp_win_ring", "shell")] == pytest.approx((probe - a * b) * (bz - ot - 0.05), rel=0.005)
+    n = 4000
+    edge = sum(probe - (a + 2 * _window_growth((i + .5) * ot / n)) * (b + 2 * _window_growth((i + .5) * ot / n))
+               for i in range(n)) * ot / n
+    assert vol[("fp_win_cham", "shell")] == pytest.approx(edge, rel=0.005)
     assert ("fp_pocket", "shell") not in vol and ("fp_block", "shell") not in vol
 
 

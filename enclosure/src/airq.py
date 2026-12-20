@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import airq_face as F
+import airq_form as A
 import airq_hold as H
 import board_sources as B
 import enclosure_common as C
@@ -54,6 +55,16 @@ EXPORTS = [f"export/airq-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf"
 SPRINGS: dict[str, dict] = {}
 # Every bridge in a part's print, and its span (an expression, <= 10 mm), as mini B's.
 PRINT_BRIDGES = {"outlet bore roof": "bore_bridge"}
+# Filaments (Global Constraints): avocado PETG Matte, matte black PETG, clear PETG; no white.
+COLOURS = {"shell": "avocado", "dot": "black", "base": "avocado", "zone_wall": "black", "light_guide": "clear",
+           "led_mask": "black", "gap_stop": "black"}
+# Chamfers on the shell or the base that are not visible edges, and why.
+HIDDEN_CHAMFERS = {
+    "Face plate bevel": "the 45 deg plate facet under the face's side rounds ('Face rim fillet'), at the plate (lesson 3)",
+    "Window bevel": "the 45 deg plate facet under the window's round ('Window round'), at the plate (lesson 3)",
+    "Base bed bevel": "the base's bottom perimeter on the plate (mini B's reveal), under the case",
+    "USB-C chamfer": "the USB-C opening: Task 8 replaces the opening with the plug's well and channel, filleted",
+}
 MODEL = replace(L.AIRQ, lip=15.0, H=51.0, D=55.0, led_slot_h=0.9)
 
 def build() -> Script:
@@ -62,6 +73,7 @@ def build() -> Script:
     s = Script(DESIGN)
     p = s.param
     C.add_envelope(s, m)
+    A.form_params(s)
     r = L._refs()
     sen = ref_sen66.build().v
     epd = ref_epd.build().v
@@ -172,9 +184,9 @@ def build() -> Script:
     cable_params(s)
     drawer_params(s)
     # --- bodies ------------------------------------------------------------------------------
-    C.shell(s, bosses=False)
+    A.hood(s)
     C.panel_pocket(s)
-    F.window(s)
+    A.window(s)
     F.adapter_holder(s)
     F.led_slot(s)
     F.flexure(s)
@@ -187,6 +199,8 @@ def build() -> Script:
     H.inlet_baffle(s)
     H.tongue_holder(s)
     side_clearance(s)
+    A.base_corners(s)
+    A.crease_lap(s)
     H.zone_wall_hold(s)
     zone_wall(s)
     H.board_hold(s)
@@ -195,8 +209,7 @@ def build() -> Script:
     F.light_guide(s)
     F.led_mask(s)
     F.gap_stop(s)
-    F.orange_dot(s)
-    s.rename_body("orange_dot", "dot")
+    A.dot(s)
     # outlet grille in the lower rear wall (M6, R18, R26): 1.2 slots at a 2.4 pitch from the left
     p("out_pitch", 2.4, "outlet grille slot pitch (1.2 slots, 1.2 bars: R26 higher open fraction)")
     p("out_n", 32, "outlet grille slot count: 32 x 1.2 x 17.3 = 664 mm2 >= 660.1 (R18). Whole number", unit="")
