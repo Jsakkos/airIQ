@@ -184,6 +184,18 @@ int main() {
   CHECK(sen6x_restart_ok(26000));
   CHECK(sen6x_restart_ok(kFrcMinMeasuringMs));
 
+  // Temperature offset: humidity follows the corrected temperature
+  CHECK(std::fabs(sat_vapour_hpa(20.0f) - 23.33f) < 0.05f);   // Magnus value at 20 C
+  CHECK(std::fabs(rh_at_offset(45.0f, 23.0f, 0.0f) - 45.0f) < 1e-4f);  // no offset, no change
+  // Reads 2.8 C warm at 45 %: the room (20.2 C) holds the same vapour, so ~53.4 %.
+  CHECK(std::fabs(rh_at_offset(45.0f, 23.0f, -2.8f) - 53.4f) < 0.2f);
+  CHECK(rh_at_offset(45.0f, 23.0f, 2.0f) < 45.0f);              // positive offset lowers RH
+  CHECK(rh_at_offset(95.0f, 23.0f, -5.0f) == 100.0f);          // clamped at saturation
+  CHECK(std::fabs(rh_at_offset(0.0f, 23.0f, -2.8f)) < 1e-6f);
+  CHECK(std::isnan(rh_at_offset(NAN, 23.0f, -1.0f)));
+  CHECK(std::isnan(rh_at_offset(45.0f, NAN, -1.0f)));
+  CHECK(std::isnan(rh_at_offset(45.0f, 23.0f, NAN)));
+
   if (g_failures != 0) {
     std::printf("%d of %d checks FAILED\n", g_failures, g_checks);
     return 1;
