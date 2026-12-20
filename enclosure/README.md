@@ -1952,6 +1952,76 @@ Files: `enclosure/airq-mini-a.sc`, `enclosure/airq-mini-b.sc` (built from `enclo
 uv run --with pyvista --with pyyaml python docs/user-guide/tools/shape_study_render.py
 ```
 
+### airq-mini-b revision 1 (hood and L-base)
+
+The owner's revision of B. The look is the same upright slab; the construction is new. Same boards, SEN66 and tongue.
+
+![B revision 1, front](../docs/user-guide/img/study_b1.png)
+
+| | |
+|---|---|
+| Exploded: the hood raised 40 mm off the base | ![B1 exploded](../docs/user-guide/img/study_b1_exploded.png) |
+| Back: the plug well, the cable channel and notch, the outlet band, the seam | ![B1 back](../docs/user-guide/img/study_b1_back.png) |
+
+The older `study_b*.png` and `study_ab.png` above show B as first built; the "Printing", "Assembly" and "Notes" parts below
+that follow also describe the first build. Revision 1 has no sliced Bambu project yet: slice it yourself from the exports.
+
+**The parts** (`enclosure/export/airq-mini-b-*.{3mf,step}`):
+
+| Part | Body | What it is | Filament |
+|---|---|---|---|
+| Hood | `shell` | front, top and the two side walls; slides down over the base | avocado PETG Matte |
+| L-base | `base` | floor and back wall; holds the board, the SEN66 and the plug | avocado PETG Matte |
+| Windows | `window_co2`, `window_pm` | the two light windows in the front | clear PETG |
+| Labels | `label_co2`, `label_pm` | "CO2" and "PM2.5", inlaid 0.6 mm into the front | matte black PETG |
+
+**Size:** W 51.08 x D 45.3 x H 75.6 mm. The shape study's B was 45.98 x 41.09 x 75.6. The width grew 5.1 mm on
+J1's side, for the plug well; the depth grew 4.2 mm so that the USB-C plug ends flush with the back.
+
+**Print** on the textured PEI plate, no supports anywhere:
+
+- The hood prints front face down, with the windows and labels as parts of the same object, printed in place in their openings.
+- The base prints floor down.
+- A few short bridges are left (the longest is 9 mm). Each has a comment in `airq_mini_b.py` (`PRINT_BRIDGES`).
+- The front shows the whole hole pattern, but 10 holes behind the tongue are blind dimples: they don't breathe. Open
+  intake is about 175 mm2 and the outlet about 365 mm2.
+- The hood's front-top corners carry a bulge of up to 0.7 mm where three rounds meet; the CAD kernel can't blend it.
+  It is cosmetic.
+
+**Joint test first.** `enclosure/export/airq-mini-b-joint-{hood,base,grip}.{3mf,step}`: about 30 minutes, no supports.
+Print it on the filament you will use for the real parts. It has three bodies: a hood piece, a base piece and a `grip`
+coupon. Check:
+
+1. Slide the hood piece onto the base piece. Both snaps click, and both hold when you pull the pieces apart.
+2. Push a 2-3 mm flat screwdriver into the slot in the base's floor, one side at a time. Each snap lets go.
+3. Push the real board's bare edge into the grip coupon. It should go in with a firm push. Turn the coupon upside down and
+   tap it: the board must stay in.
+
+Why these three:
+
+- The two snaps sit low on the side walls. Each holds far above 20 N.
+- The board is held by the base. Floor slots take its two edges, a plain guide on the back wall steadies it, and a grip at
+  its lower end clamps it: a sprung lip with a bump on the board's bare face, against a rigid wall on its parts face, in
+  the strip between parts U3 and R11.
+- The grip holds by friction, about 0.5 N with a thin board and up to about 1.2 N with a thick one (board 1.6 +/- 0.16 mm).
+  It does not snap into anything. If the board is loose, raise `detent_h` (0.3) in `hood_base.py`.
+
+**Assembly:**
+
+1. Plug the cables first: the GH into the SEN66, the Qwiic into the tongue.
+2. Seat the SEN66 in the base.
+3. Lower the board into the base: its edges into the floor slots, its lower end into the grip, its back against the guide.
+4. Clip the tongue into the hood (the same clip as the first build).
+5. Plug the USB-C cable into the well in the back wall and run it down its channel to the notch at the bottom of the back.
+6. Slide the hood straight down over the base until both snaps click.
+
+**Opening:** push a 2-3 mm flat screwdriver into the slot in the floor under each side, to free that snap, and lift the hood
+straight up. The tongue comes with the hood.
+
+**USB-C cable.** The well and channel are made for a side-angle ("left angle" or "right angle") USB-C plug, not an
+"up" or "down" one. The cable lies in the channel and leaves through the notch at the bottom of the back. A straight
+cable works meanwhile: it sticks out of the back.
+
 ### Printing
 
 Sliced, ready-to-print Bambu Studio projects for the P1S (0.4 nozzle, AMS) are in `enclosure/print/`:
