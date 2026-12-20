@@ -2315,9 +2315,9 @@ for that version: its two slicing stages and the patch that lists the changed se
 another version the script prints a warning; check its result in Bambu Studio before printing.
 `tests/enclosure/test_shape_study_slice.py` checks the committed projects: the windows on filament 2 and B's labels
 on filament 3, the filaments per plate, the textured plate, no support in B's projects, the joint test's plates and
-brim, the listed changes (the calibrated values among them) and the flush. It also slices all three into a temporary
+brim, the listed changes (the calibrated values among them) and the flush. It also slices all four into a temporary
 folder and checks the same things there; that part is skipped without Bambu Studio or with a version other than
-02.09.02.65. The presets (`shape_study.process.json` for A, `shape_study_b1.process.json` for B revision 1,
+02.09.02.65. The presets (`shape_study.process.json` for A, `shape_study_b1.process.json` for every B project,
 `avocado_petg_matte.filament.json`, `clear_petg.filament.json`, `black_petg_matte.filament.json`,
 `p1s_0.4.machine.json`) can be imported into Bambu Studio with File > Import > Import Configs.
 
