@@ -1,19 +1,28 @@
 # airQ v3 shopping list
 
-Everything to buy, print and order to build the **prototype round: one airQ and one airQ mini**. A
-column gives the full 5 + 5 run where it differs. This list compiles the sources below; when it
-disagrees with one, the source wins. Fix this file to match it.
+Everything to buy, print and order for the **prototype round: one airQ (with the e-ink screen) and one airQ mini**.
+A column gives the full 5 + 5 run where it differs. Every enclosure is **fastener-free**: no screws, no heat-set
+inserts. The mini has two cases, **mini A** (the soft block) and **mini B** (the upright slab). Both take the same
+boards, SEN66 and tongue, so one set of mini electronics fits either case. Print both cases and compare them.
+
+This list compiles the sources below. When it disagrees with one of them, the source wins: fix this file to match.
 
 Sources:
 
 - `hardware/README.md`, "Ordering": the PCB order and "Bought separately".
-- `enclosure/README.md`, "Print and assembly guide (airQ)" and "(airQ mini)", sections 2 and 3: printed and bought parts.
-- `enclosure/README.md`, "Printing the coupons".
-- `docs/superpowers/plans/2026-11-25-airq-v3-overview.md`, "Owner actions".
+- `enclosure/README.md`, "Shape study (airq-mini-a, airq-mini-b)" and its revision sections: the minis' printed and bought parts.
+- `enclosure/README.md`, "Print and assembly guide (airQ)", "Fastener-free variant" and "Printing the coupons": the airQ.
+- `docs/superpowers/specs/2026-12-20-enclosure-lessons.md`: the variants kept and why.
 - `docs/superpowers/specs/2026-11-25-airq-v3-design.md` §8: the cost figures.
 
 Prices are the spec's estimates or `hardware/bom/parts.csv` (LCSC, checked 2026-11-25). Where no
 source gives a price, the cell says "—". Recheck every price on the day you order.
+
+**Variants kept (2026-12-20).** The airQ with the screen (`airq-snap`), mini A and mini B. The screwed builds
+(`airq`, `airq-mini`) and the old mini's fastener-free build (`airq-mini-snap`) are dropped. **The airQ is being
+reworked:** it is moving to the mini's construction (no supports, springs that flex within the layers, no foams where
+a printed part does the job). Its rows below describe `airq-snap` as it is today and will change. Rows marked
+*airQ (pending rework)* are the ones that may change.
 
 ## Order of purchase
 
@@ -21,21 +30,22 @@ source gives a price, the cell says "—". Recheck every price on the day you or
 |---|---|---|
 | **Now** | A. Long-lead parts (SEN66 or SEN69C, e-ink, cables, adapter) | The SEN66 can take up to 17 weeks |
 | **Now** | B. JLCPCB boards (after its checklist) | 1–3 weeks fab + assembly + shipping |
-| **Now** | C. Filament and D. hardware, foams, tapes | Needed for the coupons and the first print |
-| **After the coupons pass** | E. The 73 mm FFC (airQ only) | Its length depends on the coupon results |
+| **Now** | C. Filament | Needed for the test prints and the enclosures |
+| **When the airQ rework lands** | D. The airQ's foams and tapes, E. its FFC | Both depend on the airQ's final construction (the FFC also on its coupons) |
 | **After the prototypes are validated** | Production boards and the rest of the SEN66s | See "Full run" below |
 
 ## A. Long-lead and module parts
 
 | Part | Prototype (1 airQ + 1 mini) | Full run (5 + 5) | Used in | Unit price (est.) | Notes |
 |---|---|---|---|---|---|
-| **Sensirion SEN66** | 2 | 11 (10 + 1 spare) | both | $47–61 | Order first. Spec: 55.2 × 25.6 × 21.3 mm ± 0.5 |
-| **SEN6x cable**, JST GH 6-pin | 2 | 11 | both | — | Only if not included with the module. The mini's route is about 85 mm, so choose the length to fit with no slack |
+| **Sensirion SEN66** | 2 | 11 (10 + 1 spare) | all | $47–61 | Order first. Spec: 55.2 × 25.6 × 21.3 mm ± 0.5 |
+| **SEN6x cable**, JST GH 6-pin | 2 | 11 | all | — | Only if not included with the module. **Minis: 100 mm** (A's route is 72 mm, B's 63 mm; the spare goes in the case's slack bay) |
 | **GoodDisplay GDEY029T94** 2.9″ e-ink panel | 1–2 | 5 (+1 spare) | airQ | ≈ $8.3 | The overview also suggests 1–2 Waveshare 2.9″ V2 bare panels for evaluation (optional) |
 | **24-pin 0.5 mm FPC adapter**, both ZIFs on the panel side, pins 1:1 | 1 (+1 spare) | 5 | airQ | — | The enclosure models it as 12 × 20 mm, a placeholder: check the one you buy against the holder |
-| **Sensirion SEN69C** (optional, instead of a SEN66) | 0–1 | 0–10 (optional) | both | — | Formaldehyde option (owner decision 2026-11-29): same body, connector and I²C address as the SEN66, so it replaces one SEN66 one-for-one in either model. Its CO₂ is the weaker thermal-conductivity type, ±(100 ppm + 10 %). Each one bought cuts the SEN66 count by one. Firmware: the `hcho.yaml` package (`firmware/README.md`). Price it when ordering |
-| **Qwiic cable**, JST SH 4-pin | 2 (1 airQ, 1 mini) | 10 | both | — | Tongue → J4. Mini: as modelled. airQ: route not confirmed without the SFA40 (see below). Modelled ⌀ 2.4. TODO(hardware revision): goes away when the SHT45 and VEML7700 move onto the main board |
-| **USB-C cable + 5 V / ≥ 1 A supply** | 2 | 10 | both | — | A thin or long cable that sags at 1 A browns the board out |
+| **Sensirion SEN69C** (optional, instead of a SEN66) | 0–1 | 0–10 (optional) | all | — | Formaldehyde option (owner decision 2026-11-29): same body, connector and I²C address as the SEN66, so it replaces one SEN66 one-for-one in any case. Its CO₂ is the weaker thermal-conductivity type, ±(100 ppm + 10 %). Each one bought cuts the SEN66 count by one. Firmware: the `hcho.yaml` package (`firmware/README.md`). Price it when ordering |
+| **Qwiic cable**, JST SH 4-pin | 2 (1 airQ, 1 mini), plus 1 if you build both mini cases at once | 10 | all | — | Tongue → J4. **Mini A: 50 mm. Mini B: 100 mm** (route 53 mm, the spare in the slack bay). airQ (pending rework): route not confirmed without the SFA40. Modelled ⌀ 2.4. TODO(hardware revision): goes away when the SHT45 and VEML7700 move onto the main board |
+| **USB-C cable + 5 V / ≥ 1 A supply** | 2 | 10 | all | — | A thin or long cable that sags at 1 A browns the board out. **Mini B takes a side-angle plug** (next row); a straight cable works meanwhile but sticks out of the back |
+| **Side-angle USB-C cable** ("left angle" or "right angle", not "up" or "down" angle) | 1 (mini B) | 5 if B is the mini | mini B | — | What fits B's plug well (`shape_layout_b1.PLUG`): **plug body ≤ 7.5 mm thick, ≤ 12 mm long from J1's mouth, ≤ 7 mm above J1's centre line and ≤ 24 mm below it; cable ≤ ⌀ 4.5 mm.** The cable must leave the body's underside **about 9.5–10 mm from the mouth** (B's channel is fixed 7.3–12.2 mm from it): in practice a body close to 12 mm long, with the cable leaving at its far end |
 
 The SFA40 breakout is dropped (2026-11-29). The airQ's tongue cable used to chain through its second
 socket because J3 cannot take a plug in the airQ. TODO(hardware/enclosure revision): the SHT45 and
@@ -74,44 +84,34 @@ before ordering.
 
 ## C. Filament
 
+Four spools, all for the Bambu P1S with the AMS and the textured PEI plate. There is no white and no orange.
+
 | Filament | Prototype amount | Used for |
 |---|---|---|
-| **Warm-white matte** shell material: ASA if the printer is enclosed, PETG otherwise | 1 spool | Both shells and bases, the mini's `tongue_mount`, and the coupons. Use the **same** filament and slicer settings for the coupons and the enclosures, or the coupon results don't carry over |
-| **Orange** (an AMS colour region of the shell job) | a few grams | `orange_dot`, both models |
-| **Opaque black or dark grey** (same kind as the shell material) | small spool or partial | Both `zone_wall`s and the airQ `hcho_lid` (TODO(enclosure revision): the lid goes with the SFA40 pocket). They are light barriers, so they must be opaque |
-| **Clear or natural PETG** | small spool or partial | The airQ `light_guide`, the mini's `light_guide_co2` and `light_guide_pm`, and the coupon's three bars. Print them bare: no paint or coating |
-| **TPU 95A, black** | small spool or partial | Gaskets and grommets (both models). Dry it before printing |
+| **Avocado PETG Matte** (Bambu) | 1 spool | Every case body: mini B's hood and L-base (52 g), mini A's shell and base (38 g), the airQ's shell and base, and the test prints (B's holder test 8 g, joint test 5 g) |
+| **Clear PETG** (Bambu PETG Translucent) | small spool or partial | The minis' light windows (5 g a case) and the airQ's `light_guide`. Print them bare: no paint or coating |
+| **Matte black PETG** (Bambu PETG Matte) | small spool or partial | Mini B's "CO₂" and "PM2.5" label inlays (under 1 g). airQ (pending rework): its `zone_wall` and `hcho_lid`, which are light barriers and must be opaque |
+| **TPU 95A, black** | small spool or partial | airQ (pending rework): its gaskets and grommets. Dry it before printing. The minis use none |
 
-Coupons: about 25 g of the shell material plus the clear bars. The printer needs **textured PEI** for
-the shell faces and the grille coupon, and a **smooth plate** for the light guides.
+The sliced projects in `enclosure/print/` already map these: avocado to filament 1, clear to filament 2, black to
+filament 3. The airQ's `orange_dot` has no spool here; the rework decides what replaces it.
 
-## D. Hardware, foams and tapes
+## D. Foams, tapes and feet
 
-### Fasteners and feet
+**The minis need none of these.** Both mini cases hold the SEN66 in a printed cradle and the boards in printed
+slots, with no foam, tape or adhesive anywhere.
 
-| Part | airQ | mini | **Prototype total** | Notes |
-|---|---|---|---|---|
-| M2 heat-set insert, 4.0 deep | 3 | 3 | **6, plus 3 for the coupon and spares** | Boss hole 3.1, 3.2 or 3.3 mm: the insert coupon decides. Note the brand and length |
-| M2 × 5 machine screw, pan head, head ⌀ ≤ 4.4 | 3 | 3 | **6** | Shell to base. Use M2 × 4 if the rear one bottoms out. To confirm at the first print |
-| M2 × 6 self-tapping screw, pan head | 4 | 1 | **5** | airQ: 2 clamp the board and the zone wall, 2 hold the HCHO pocket's lid (TODO(enclosure revision): the SFA40 pocket goes away). Mini: H1 |
-| **M2 × 3** self-tapping screw, pan head | — | 1 | **1** | Mini H2 only. **Nothing longer**: an M2 × 4 reaches the SEN66's housing |
-| Felt feet, ⌀ 7.5, ≥ 2.0 thick | 4 | 4 | **8** | The front two cover the screw heads. ⌀ 7.5 on both models (the airQ's were ⌀ 10 until the final review, I2; the mini guide's "the airQ's are ⌀ 10" note is stale) |
+### Foams (airQ only, pending rework; cut to size unless noted)
 
-Buying small assortment packs (inserts and M2 screws in 3–8 mm) is cheaper than exact counts and
-covers the screw-length items still "to confirm".
-
-### Foams (cut to size unless noted)
-
-| Body | Size (mm) | airQ | mini | Spec |
-|---|---|---|---|---|
-| `sen66_foam` | 55.2 × 21.3 × 1 | 1 | 1 | PU foam, adhesive-backed. Under the SEN66 |
-| `sen66_pad` | 10 × 10 × 3.2 | 1 | 1 | PU foam, adhesive, medium microcellular: **≥ 4.7 N at 26 % and ≤ 15 N at 60 % compression** (47–150 kPa) |
-| `zone_seal` | airQ 77.8 × 1.6 × 1.2; mini 52.3 × 1.6 × 1.2 | 1 | 1 | Closed-cell, black, adhesive, 30–100 kPa at 25 % |
-| `sen66_top_seal` | 3.4 × 21.3 × 0.6 | 1 | 1 | Closed-cell, black, adhesive. airQ 30–100 kPa; **mini ≤ 30 kPa**. One 30 kPa stock meets both. Don't use a firmer stock in the mini |
-| `crease_seal` | 95 × 1.7 × 0.3 | 1 | — | Black closed-cell foam tape, 0.3 thick |
-| `led_mask` | 9.5 × 2.9 × 4.1 | 1 | — | Black closed-cell foam |
-| `gap_stop` | 1.3 × 5.0 × 5.6 | 1 | — | Black closed-cell foam |
-| `guide_stop` | outline 50.2 × 5.07, 4 windows 3.5 × 1.9 | — | 1 | Black closed-cell, adhesive, **die-cut**, **1.2 thick including adhesive, +0.1/−0**. Window positions are in the mini guide, section 3 |
+| Body | Size (mm) | airQ | Spec |
+|---|---|---|---|
+| `sen66_foam` | 55.2 × 21.3 × 1 | 1 | PU foam, adhesive-backed. Under the SEN66 |
+| `sen66_pad` | 10 × 10 × 3.2 | 1 | PU foam, adhesive, medium microcellular: **≥ 4.7 N at 26 % and ≤ 15 N at 60 % compression** (47–150 kPa) |
+| `zone_seal` | 77.8 × 1.6 × 1.2 | 1 | Closed-cell, black, adhesive, 30–100 kPa at 25 % |
+| `sen66_top_seal` | 3.4 × 21.3 × 0.6 | 1 | Closed-cell, black, adhesive, 30–100 kPa |
+| `crease_seal` | 95 × 1.7 × 0.3 | 1 | Black closed-cell foam tape, 0.3 thick |
+| `led_mask` | 9.5 × 2.9 × 4.1 | 1 | Black closed-cell foam |
+| `gap_stop` | 1.3 × 5.0 × 5.6 | 1 | Black closed-cell foam |
 
 **One buy covers the foams:**
 
@@ -120,30 +120,37 @@ covers the screw-length items still "to confirm".
 - Black closed-cell foam, about 30 kPa, adhesive, in 0.6, 1.2 and about 4–6 mm thicknesses.
 - 0.3 mm black foam tape.
 
-Cut `guide_stop` from the 1.2 mm stock, or have it die-cut.
-
-### Tapes and adhesives (airQ only)
+### Tapes and adhesives (airQ only, pending rework)
 
 | Part | Qty | Use |
 |---|---|---|
 | Double-sided tape, 0.1 mm | 1 roll | The panel into its bezel pocket |
 | Adhesive pad, 0.2 mm | 3 per airQ | Light guide to panel (its only contact), `led_mask`, `gap_stop` |
 
+### Feet (optional, all)
+
+| Part | Qty | Notes |
+|---|---|---|
+| Felt feet, ⌀ 7.5, ≥ 2.0 thick | 4 per unit | Optional. **Keep them off the release openings in the floor:** the airQ's two front release windows (move the front feet inboard of them) and mini B's two release slots under the side walls |
+
 ### Tools
 
 | Tool | For |
 |---|---|
-| Soldering iron with a heat-set insert tip | The inserts |
-| Multimeter (continuity) | All 24 FFC conductors after folding, and FPC pin 1 → J7 pin 1 before power |
-| A simple fold jig (a printed or metal edge) | The FFC's three 45° folds, made once |
-| 0.05 mm feeler gauge | The mini's zone-wall pad check |
-| Smoke source (incense) | The outlet-ring seal check with the SEN66 running |
+| Two 2–3 mm flat screwdrivers | Opening mini B: both snaps are freed at once, through the slots in the floor |
+| The printed `release_key` | Opening the airQ: it frees both front latches (it prints with the airQ's parts) |
+| Multimeter (continuity) | airQ: all 24 FFC conductors after folding, and FPC pin 1 → J7 pin 1 before power |
+| A simple fold jig (a printed or metal edge) | airQ: the FFC's three 45° folds, made once |
+| Smoke source (incense) | airQ: the outlet-ring seal check with the SEN66 running |
+| Flush cutters, small file, tweezers | Depanelling, filing the tab scallops, assembly |
 
-## E. After the coupons pass
+There is no soldering, no heat-set insert and no screw anywhere in the build.
+
+## E. After the coupons pass (airQ only, pending rework)
 
 | Part | Prototype | Full run | Notes |
 |---|---|---|---|
-| **FFC, 24-pin 0.5 mm, Type A** (contacts on the same side at both ends), 12.5 wide, 0.3 thick, foldable, **73 mm ± 1 mm custom length** | 1–2 | 5 (+spares) | airQ only. **Order only after the coupon results are in `enclosure/src/clearances.py` and `test_ffc_route_length_and_service_lift` passes.** If it fails, it prints the length window to order instead ("Coupon results", step 4). No stock length fits |
+| **FFC, 24-pin 0.5 mm, Type A** (contacts on the same side at both ends), 12.5 wide, 0.3 thick, foldable, **73 mm ± 1 mm custom length** | 1–2 | 5 (+spares) | airQ only. **Order only after the coupon results are in `enclosure/src/clearances.py` and `test_ffc_route_length_and_service_lift` passes.** If it fails, it prints the length window to order instead ("Coupon results", step 4). No stock length fits. The airQ's rework may move J7's route and change this length |
 
 ## Full run (after the prototypes)
 
@@ -156,9 +163,11 @@ airQ main boards, the airQ prototype must show:
 Then order:
 
 - **JLCPCB:** fabricate 10 and assemble 8 of each board. The 2 prototypes plus these 8 make 10 units.
-- **The remaining SEN66s and cables:** 9 more for 11 in all.
+- **The remaining SEN66s and cables:** 9 more for 11 in all. Minis: the cable lengths of the chosen case.
 - **Panels, adapters, FFCs and Qwiic cables** for 4 more airQs.
-- **Hardware and foams** for 8 more units.
+- **Side-angle USB-C cables** for the minis, if B is the chosen case.
+- **The airQ's foams and tapes** for 4 more airQs.
 
-Spec targets per unit (production order): **airQ ≈ $91, mini ≈ $82**. A SEN69C instead of the SEN66
+Spec targets per unit (production order): **airQ ≈ $91, mini ≈ $82**. The fastener-free cases drop the inserts and
+screws, and the minis drop every foam, so both should come in under these. A SEN69C instead of the SEN66
 adds the price difference between the two modules. Recompute from the real invoices before the production order (spec §7).

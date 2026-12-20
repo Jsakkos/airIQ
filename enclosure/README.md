@@ -1190,6 +1190,8 @@ Every row is measured on the geometry where the check design can (probes with `i
 
 ## airQ mini enclosure
 
+> **Dropped (2026-12-20).** The old mini's form (`airq-mini`, `airq-mini-snap`) is replaced by the shape study's two cases ("Shape study" below). Kept as the design record; don't build from it. The kept variants are the airQ with the screen (`airq-snap`, being reworked), mini A and mini B: `docs/superpowers/specs/2026-12-20-enclosure-lessons.md`.
+
 The owner chose **69.5 × 50 × 42** (owner decision, 2026-11-27): option 1 of "airQ mini (Task 4)" above, the smallest
 envelope that keeps every rule. `src/airq_mini.py` builds `airq-mini.sc` on the airQ's
 construction: the shell (face, top, sides, printed face down), the base U (floor, lip, rear wall
@@ -1488,6 +1490,8 @@ design, `airq_mini_check --run`), **analytic** (a model of the physics in Python
 
 ## Print and assembly guide (airQ)
 
+> **Screwed build dropped (2026-12-20).** The airQ is built fastener-free (`airq-snap`, "Fastener-free variant" below), which is being reworked. Its steps are written as changes to this guide, so read the two together: skip every insert and screw. The kept variants are the airQ with the screen (`airq-snap`, being reworked), mini A and mini B: `docs/superpowers/specs/2026-12-20-enclosure-lessons.md`.
+
 For one airQ (95 × 55 × 51 mm). The airQ mini (69.5 × 50 × 42, the owner's decision of 2026-11-27) has its own guide, "Print and assembly guide (airQ mini)", below; where the two differ on purpose (foam, feet, the zone wall's and `gasket_in`'s orientation) the mini's guide says so.
 Everything below comes from the design and its checks. **Nothing has been printed yet**: the owner's
 test print (section 6) is the next step.
@@ -1645,6 +1649,8 @@ What to look for:
 - **Air.** Wait several days before judging VOC readings, and check the Wi-Fi RSSI (R12).
 
 ## Print and assembly guide (airQ mini)
+
+> **Dropped (2026-12-20).** The old mini (`airq-mini`). Kept as the design record; don't build from it. The kept variants are the airQ with the screen (`airq-snap`, being reworked), mini A and mini B: `docs/superpowers/specs/2026-12-20-enclosure-lessons.md`.
 
 For one airQ mini (69.5 × 50 × 42 mm, the owner's decision of 2026-11-27): the screenless wedge with the split CO₂ / PM2.5 light band. Everything
 below comes from the design and its checks (Task 5b). **Nothing has been printed yet**: the owner's test print
@@ -1818,6 +1824,8 @@ What to look for:
 - **Air.** Wait several days before judging VOC readings, and check the Wi-Fi RSSI (R12, 10.35 mm).
 
 ## Fastener-free variant (airq-snap, airq-mini-snap)
+
+> **Status (2026-12-20).** `airq-snap` is the airQ's build now (the screwed one is dropped) and it is being reworked with the mini B lessons. `airq-mini-snap` is dropped with the old mini's form.
 
 A build of each enclosure with **no screws and no heat-set inserts**: every joint is printed. It is for
 test prints, when the screws are not to hand and the parts will be reprinted and tweaked, so it opens
