@@ -121,7 +121,7 @@ def test_every_body_is_named(name):
     }
     # the fastener-free variants: the same bodies, and the release key (a tool) last
     expected |= {f"{n}-snap": [*expected[n], "release_key"] for n in ("airq", "airq-mini")}
-    expected["airq-mini-a"] = ["shell", "base", "window_co2", "window_pm"]       # the shape study's model A
+    expected["airq-mini-a"] = ["shell", "base", "window_co2", "window_pm", "label_co2", "label_pm"]   # model A, revision 1 (hood and L-base)
     expected["airq-mini-b"] = ["shell", "base", "window_co2", "window_pm", "label_co2", "label_pm"]   # model B, revision 1
     expected["airq-mini-b-joint"] = ["hood", "base", "grip"]                     # mini B revision 1's joint test print (Task 4 fix 1: the grip coupon)
     expected["airq-mini-b-holders"] = ["tongue", "roof", "cradle"]               # mini B revision 2's holder test print
