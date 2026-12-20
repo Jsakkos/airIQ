@@ -164,7 +164,24 @@ def test_corner_blends():
 
 def test_label_sizes_print():
     assert HB.label_size_ok(_s().v)
-    assert HB.STROKE_K * _s().v("label_sub_h") >= 0.8
+    assert HB.STROKE_K * _s().v("label_h") >= 0.8
+
+
+SUB_H = (0.6, 0.7)        # owner: a typographic subscript, its visible cap height this much of the label's
+SUB_DROP = (0.3, 0.4)     # and its baseline dropped this much of the label's cap height
+
+
+def test_subscript_is_a_real_subscript():
+    """Owner (post-plan): the CO2 label's "2" reads as a subscript, visibly smaller and lowered; its strokes stay
+    >= STROKE_MIN at its own height, the outline thickened by label_sub_off (the thinnest stroke, STROKE_K_THIN, plus
+    2 label_sub_off); CO and PM2.5 keep one cap height (label_h)."""
+    v = _s().v
+    seen = v("label_sub_h + 2 * label_sub_off")
+    assert SUB_H[0] <= seen / v("label_h") <= SUB_H[1]
+    assert SUB_DROP[0] <= v("label_sub_drop") / v("label_h") <= SUB_DROP[1]
+    assert HB.STROKE_K_THIN * v("label_sub_h") + 2 * v("label_sub_off") >= HB.STROKE_MIN
+    assert HB.STROKE_K_THIN < HB.STROKE_K
+    assert v("label_sub_w") == pytest.approx(0.664 * v("label_sub_h") + 2 * v("label_sub_off"))
 
 
 def test_labels_are_inlays():
@@ -179,6 +196,22 @@ def test_labels_are_inlays():
         assert seed["operation"] == "new" and seed["profiles"] == [0]
         assert fill["operation"] == "join" and fill["targets"] == [f"label_{half}"]
         assert cut["distance"] == seed["distance"] == fill["distance"] == "label_depth"
+    # the subscript: its own sketch, the "2" and its outline offset label_sub_off outward; both profiles (the glyph
+    # and the ring round it) cut and joined into label_co2
+    cmds = s.commands
+    i = next(i for i, c in enumerate(cmds) if c["command"] == "sketch.create" and c["params"]["name"] == "Label co2 sub outline")
+    j = next(j for j in range(i, len(cmds)) if cmds[j]["command"] == "sketch.finish")
+    body = [c for c in cmds[i:j] if c["command"] in ("sketch.text", "sketch.offset")]
+    assert [c["command"] for c in body] == ["sketch.text", "sketch.offset"]
+    assert body[0]["params"]["text"] == "2" and body[0]["params"]["height"] == "label_sub_h"
+    off = body[1]["params"]
+    assert off["curves"] == ["l1"] and off["distance"] == "label_sub_off" and off["chain"] is True
+    cut, fill = f["Label co2 sub recess"]["params"], f["Label co2 sub"]["params"]
+    assert cut["operation"] == "cut" and cut["targets"] == ["shell"] and cut["profiles"] == [0, 1]
+    assert fill["operation"] == "join" and fill["targets"] == ["label_co2"] and fill["profiles"] == [0, 1]
+    assert cut["distance"] == fill["distance"] == "label_depth"
+    assert not any(c["command"] == "sketch.text" and c["params"].get("text") == "2" and c["params"]["height"] == "label_h"
+                   for c in cmds)
 
 
 def test_lock_snap_features_and_flex_room():
@@ -257,6 +290,46 @@ def test_label_stroke_measured(cli):
     res = _run(cli, s, "hood-base-stroke", [{"command": "inspect.measure", "params": {"summary": True}}])
     b = {x["name"]: x["bbox"] for x in res[-1]["bodies"]}["glyph"]
     assert b["max"][0] - b["min"][0] == pytest.approx(HB.STROKE_K * 6.0, abs=0.03)
+
+
+def test_subscript_stroke_measured(cli):
+    """The subscript as inlay_labels draws it (HB.subscript_sketch: the "2" at label_sub_h, its outline offset
+    label_sub_off), measured: its bottom bar and its top arch (its thinnest strokes, STROKE_K_THIN) are each >=
+    STROKE_MIN thick, an "I" drawn the same way (its stem) too; its visible cap height label_sub_h + 2 label_sub_off."""
+    s = _s()
+    v = s.v
+    s.param("sub_x", 10.0, "the test's subscript centre")
+    s.param("sub_z", 0.0, "the test's subscript baseline (z here is the sketch's y)")
+    with s.sketch("Sub outline", "XY") as sk:
+        HB.subscript_sketch(sk, "2", "sub_x", "sub_z")
+    s.extrude("Sub", "Sub outline", 1.0, body="sub", profiles=[0, 1])
+    s.param("stem_x", 20.0, "the test's I centre")
+    with s.sketch("Stem outline", "XY") as sk:
+        HB.subscript_sketch(sk, "I", "stem_x", "sub_z")
+    s.extrude("Stem", "Stem outline", 1.0, body="stem", profiles=[0, 1])
+    w, off, h = v("label_sub_w"), v("label_sub_off"), v("label_sub_h")
+    # columns 0.2 wide, through the glyph: the bar under the bowl at the right (0.8-0.87 of the width), the arch at the
+    # middle over 0.72 of the height (nothing else of a "2" there)
+    cols = {"bar": (10 - w / 2 + 0.82 * w, -1.0, 0.45 * h), "arch": (9.9, 0.72 * h, h + 1.0)}
+    extra = []
+    for n, (x, y0, y1) in cols.items():
+        extra += [{"command": "solid.box", "params": {"name": f"Col {n}", "corner": [x, y0, -1], "length": 0.2,
+                                                      "width": y1 - y0, "height": 3, "body_name": f"col_{n}"}},
+                  {"command": "solid.combine", "params": {"name": f"Col {n} cut", "target": f"col_{n}", "tools": ["sub"],
+                                                          "operation": "intersect", "keep_tools": True}}]
+    extra.append({"command": "inspect.measure", "params": {"summary": True}})
+    res = _run(cli, s, "hood-base-subscript", extra)
+    bodies = res[-1]["bodies"]
+    b = {x["name"]: x["bbox"] for x in bodies}
+    assert len([x for x in bodies if x["name"] == "sub"]) == 1                   # one solid: the glyph and its ring
+    assert b["stem"]["max"][0] - b["stem"]["min"][0] >= HB.STROKE_MIN
+    for n in cols:
+        pieces = [x for x in bodies if x["name"].startswith(f"col_{n}")]
+        assert len(pieces) == 1, (n, pieces)                                  # one stroke crossed, whole
+        t = pieces[0]["bbox"]["max"][1] - pieces[0]["bbox"]["min"][1]
+        assert t >= HB.STROKE_MIN, (n, t)
+    assert b["sub"]["max"][1] - b["sub"]["min"][1] == pytest.approx(h + 2 * off, abs=0.1)     # the round top overshoots
+    assert b["sub"]["max"][0] - b["sub"]["min"][0] == pytest.approx(w, abs=0.05)
 
 
 @pytest.fixture(scope="module")

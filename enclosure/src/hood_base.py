@@ -66,6 +66,8 @@ TAU_PETG = 20.0        # MPa: a conservative shear strength for printed PETG (bu
 #                        0.6 of it; halved again for layer lines and voids)
 STROKE_K = 0.135       # the built-in font's stroke per unit of cap height (measured: "I" at 6.0 is 0.813 wide, K 0.1356)
 STROKE_MIN = 0.8       # two 0.4 mm lines (spec "Labels")
+STROKE_K_THIN = 0.107  # the built-in font's thinnest strokes per unit of cap height: the "2"'s bottom bar (0.652 at 6.0,
+#                        0.1086) and its top arch (0.107), measured (tests/enclosure/test_hood_base.py, subscript)
 SQ2 = "sqrt(2)"
 
 
@@ -112,7 +114,10 @@ def hood_params(s: Script) -> None:
     p(s, "clr_holes", "clr_remove + 0.5", "mini B revision 1: gap next to a wall with holes (clr_remove plus 0.5 for the holes' printed roughness; spec 'Holding the parts')")
     _set(s, "label_depth", 0.6, "mini B revision 1: label inlay depth, three 0.2 mm layers from the face (spec 'Labels')")
     _set(s, "label_h", 6.0, "mini B revision 1: label cap height, so the built-in font's strokes are >= 0.8 (hood_base.STROKE_K 0.135: ceil(0.8 / K, 0.1))")
-    _set(s, "label_sub_h", 6.0, "mini B revision 1: the CO2 label's subscript cap height, its strokes >= 0.8 as the label's")
+    _set(s, "label_sub_h", "0.6 * label_h", "mini B revision 1 (owner: a real subscript): the CO2 label's subscript '2', its text height; thickened by label_sub_off its visible cap height is about 0.67 of the label's")
+    p(s, "label_sub_off", 0.22, "mini B revision 1: the subscript's outline offset outward, so its thinnest strokes are >= 0.8: (STROKE_MIN 0.8 - STROKE_K_THIN 0.107 x label_sub_h 3.6) / 2 = 0.21, and 0.01 to spare (measured 0.83, test_subscript_stroke_measured)")
+    _set(s, "label_sub_drop", "0.35 * label_h", "mini B revision 1: the subscript's baseline under the label's baseline (a typographic subscript: 0.3-0.4 of the cap height)")
+    _set(s, "label_sub_w", "0.664 * label_sub_h + 2 * label_sub_off", "the subscript's visible width: the built-in font's '2' (measured: 0.664 x its height) and its offset outline each side")
     _set(s, "snap_len", 6.0, "mini B revision 1 (Task 4): locking snap's height (z) and catch length: model B's left snap lies under the SEN66 and its tab below the outlet band's 10 mm line; hold TAU_PETG x 6 x lock_h = 144 N")
     p(s, "lock_d", 0.45, "mini B revision 1: locking snap's catch depth past the pad's face (the tab's deflection to pass it); Task 4 fix 1: 0.45 so model B's left catch (o_ti + lock_d + clr_snap) passes the SEN66's port-side ribs clr_align off on the way down")
     p(s, "lock_h", 1.2, "mini B revision 1: locking snap's catch height at its root and the pocket's lip above it (the sheared height of the hold)")
@@ -309,8 +314,20 @@ def board_guide(s: Script, tag: str, x0: str, y_edge: str, z0: str, z1: str, tar
 
 
 def label_size_ok(v) -> bool:
-    """Every stroke of the labels, the subscript's included, is at least 0.8 mm."""
-    return STROKE_K * v("label_h") >= STROKE_MIN - 1e-9 and STROKE_K * v("label_sub_h") >= STROKE_MIN - 1e-9
+    """Every stroke of the labels is at least 0.8 mm: CO and PM2.5's stems at label_h, and the subscript's thinnest
+    strokes at its own height with its outline offset label_sub_off each side."""
+    return (STROKE_K * v("label_h") >= STROKE_MIN - 1e-9
+            and STROKE_K_THIN * v("label_sub_h") + 2 * v("label_sub_off") >= STROKE_MIN - 1e-9)
+
+
+def subscript_sketch(sk, text: str, x: str, z: str) -> None:
+    """The subscript in an open sketch of its own: `text` centred on x, its baseline at z (expressions), label_sub_h
+    high, its outline offset label_sub_off outward (its strokes >= STROKE_MIN), so the sketch has two profiles, the
+    glyph and the ring round it: extrude both (profiles [0, 1]). Its curves are the sketch's first, so the outline's
+    chain begins at "l1" (the built-in font's "2" and "I" both begin with a line)."""
+    v = sk.s.v
+    sk.text(text, (x, z), "label_sub_h")
+    sk.offset("l1", "label_sub_off", (v(x) - v("label_sub_h"), v(z) - v("label_sub_h")))
 
 
 # --- profiles (s outward from the panel's edge, d in from the back face) ----------------------------
@@ -682,12 +699,10 @@ def inlay_labels(s: Script, items: list[tuple[str, str, str]]) -> None:
         else:
             raise ValueError(f"inlay_labels: no body for {text!r} (CO2 or PM2.5)")
         name = f"Label {half}"
+        co_x = f"({x}) - (label_sub_gap + label_sub_w) / 2"
         with s.sketch(f"{name} outline", SS._XZ, offset=0) as sk:
             if half == "co2":
-                co_x = f"({x}) - (label_sub_gap + label_sub_w) / 2"
-                sub_x = f"({co_x}) + label_co_w / 2 + label_sub_gap + label_sub_w / 2"
                 sk.text("CO", (co_x, z), "label_h")
-                sk.text("2", (sub_x, f"({z}) - label_sub_drop"), "label_sub_h")
             else:
                 sk.text(text, (x, z), "label_h")
         s.extrude(f"{name} recess", f"{name} outline", "label_depth", operation="cut", targets=["shell"], direction="negative")
@@ -696,6 +711,16 @@ def inlay_labels(s: Script, items: list[tuple[str, str, str]]) -> None:
         s.extrude(f"{name} seed", f"{name} outline", "label_depth", body=f"label_{half}", direction="negative", profiles=[0])
         s.extrude(name, f"{name} outline", "label_depth", operation="join", targets=[f"label_{half}"], direction="negative",
                   touching="one_body")
+        if half == "co2":
+            # the owner's real subscript: smaller, set down, its outline thickened (subscript_sketch), label_sub_gap
+            # from the O to its outline; both its profiles cut and joined (the glyph and the ring round it)
+            sub_x = f"({co_x}) + label_co_w / 2 + label_sub_gap + label_sub_w / 2"
+            with s.sketch(f"{name} sub outline", SS._XZ, offset=0) as sk:
+                subscript_sketch(sk, "2", sub_x, f"({z}) - label_sub_drop")
+            s.extrude(f"{name} sub recess", f"{name} sub outline", "label_depth", operation="cut", targets=["shell"],
+                      direction="negative", profiles=[0, 1])
+            s.extrude(f"{name} sub", f"{name} sub outline", "label_depth", operation="join", targets=[f"label_{half}"],
+                      direction="negative", profiles=[0, 1], touching="one_body")
 
 
 def _thick(s: Script, face: str, u: str, target: str) -> str | None:

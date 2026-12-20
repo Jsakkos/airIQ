@@ -166,11 +166,10 @@ def _holding_params(s: Script) -> None:
     p("win_co2_z0", "board_z1 - led_co2_cx - win_len / 2", "derived: the CO2 window's lower end, centred on D1/D2")
     p("win_pm_z0", "board_z1 - led_pm_cx - win_len / 2", "derived: the PM2.5 window's lower end, centred on D3/D4")
     p("frame_m", 1.0, "shape study B: the light frame's margin round the windows (behind the face, to the windows' back)")
-    # labels on the windows' -x side (label_h and label_sub_h are hood_base's: strokes >= 0.8)
-    p("label_sub_drop", 1.0, "the subscript's baseline under the label's baseline")
+    # labels on the windows' -x side (label_h and the subscript's label_sub_h, label_sub_off, label_sub_drop and
+    # label_sub_w are hood_base's: strokes >= 0.8)
     p("label_sub_gap", 0.4, "gap between the label's O and its subscript")
     p("label_co_w", "2.04 * label_h", "width of 'CO' in the built-in font (measured: 2.04 x the cap height)")
-    p("label_sub_w", "0.664 * label_sub_h", "width of the subscript '2' in the built-in font (measured: 0.664 x its cap height)")
     p("label_pm_w", "4.03 * label_h", "width of 'PM2.5' in the built-in font (measured: 4.02 x the cap height)")
     p("lab_gap", SL.WEB, "mini B revision 1: gap from a label's right end to its window, WEB (shape_layout.WEB; brief: each label >= WEB from its window)")
     p("lab_co2_x", "win_x0 - lab_gap - (label_co_w + label_sub_gap + label_sub_w) / 2", "derived: the CO2 label's centre, left of its window")
@@ -321,7 +320,7 @@ def face_features(s: Script) -> dict:
         (v("win_x0"), v("win_x0 + win_h"), v("win_co2_z0"), v("win_co2_z0 + win_len")),
         (v("win_x0"), v("win_x0 + win_h"), v("win_pm_z0"), v("win_pm_z0 + win_len")),
         (v("veml_x - veml_d / 2"), v("veml_x + veml_d / 2"), v("veml_z - veml_d / 2"), v("veml_z + veml_d / 2")),
-        (v("lab_co2_x") - co_w / 2, v("lab_co2_x") + co_w / 2, v("lab_co2_z - label_sub_drop") - LABEL_OVERSHOOT,
+        (v("lab_co2_x") - co_w / 2, v("lab_co2_x") + co_w / 2, v("lab_co2_z - label_sub_drop - label_sub_off") - LABEL_OVERSHOOT,
          v("lab_co2_z + label_h") + LABEL_OVERSHOOT),
         (v("lab_pm_x - label_pm_w / 2"), v("lab_pm_x + label_pm_w / 2"), v("lab_pm_z") - LABEL_OVERSHOOT,
          v("lab_pm_z + label_h") + LABEL_OVERSHOOT),

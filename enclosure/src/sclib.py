@@ -374,3 +374,10 @@ class Sketch:
         self._point(at)
         key = "text_expression" if expression else "text"
         self.s.cmd("sketch.text", **{key: content}, at=list(at), height=height, align=align)
+
+    def offset(self, curve: str, distance, side):
+        """The closed chain through sketch curve `curve` (an id the sketch gave, e.g. a text's first, "l1") offset by
+        `distance` (an expression: the offset keeps it as its dimension, dof 0) toward `side` (a point [x, y] in
+        numbers, only choosing the side)."""
+        self.s._check_exprs(distance)
+        self.s.cmd("sketch.offset", curves=[curve], distance=distance, side=[float(side[0]), float(side[1])], chain=True)

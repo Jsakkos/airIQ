@@ -237,7 +237,12 @@ def test_committed_design_is_what_the_generator_builds(name):
     counts them: the configuration rules use them) as in the committed .sc."""
     s, d = SCRIPTS[name], doc(name)
     assert d["name"] == encbuild.module(name).DESIGN
-    assert [(p["name"], p["expr"], p.get("comment", "")) for p in d["params"]] == \
+    # a sketch offset's dimension is a parameter SolidCraft adds and names itself (d<n>, no comment), driven by the
+    # offset's distance (hood_base.subscript_sketch's label_sub_off): one per offset the generator draws
+    offsets = [c["params"]["distance"] for c in s.commands if c["command"] == "sketch.offset"]
+    driven = [p for p in d["params"] if re.fullmatch(r"d\d+", p["name"]) and not p.get("comment") and p["name"] not in s.params]
+    assert sorted(p["expr"] for p in driven) == sorted(offsets)
+    assert [(p["name"], p["expr"], p.get("comment", "")) for p in d["params"] if p not in driven] == \
         [(p.name, p.expression, p.comment) for p in s.params.values()]
     built = {f["name"]: f["id"] for f in d["features"]}
     if name in STEP_WRAPPERS:

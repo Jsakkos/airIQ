@@ -1975,7 +1975,7 @@ revision 1, and the first build's one-plate `airq-mini-ab` project is gone.
 | Hood | `shell` | front, top and the two side walls; slides down over the base | avocado PETG Matte |
 | L-base | `base` | floor and back wall; holds the board, the SEN66 and the plug | avocado PETG Matte |
 | Windows | `window_co2`, `window_pm` | the two light windows in the front | clear PETG |
-| Labels | `label_co2`, `label_pm` | "CO2" and "PM2.5", inlaid 0.6 mm into the front | matte black PETG |
+| Labels | `label_co2`, `label_pm` | "CO₂" and "PM2.5", inlaid 0.6 mm into the front | matte black PETG |
 
 **Size:** W 51.08 x D 45.3 x H 75.6 mm. The shape study's B was 45.98 x 41.09 x 75.6. The width grew 5.1 mm on
 J1's side, for the plug well; the depth grew 4.2 mm so that the USB-C plug ends flush with the back.
@@ -1988,6 +1988,9 @@ J1's side, for the plug well; the depth grew 4.2 mm so that the USB-C plug ends 
 - The front shows the whole hole pattern, but 12 holes are blind dimples: they don't breathe. 10 are behind the tongue
   and 2 behind the stop in front of the board's top front corner. Open intake is about 167 mm2 and the outlet about
   365 mm2.
+- The CO₂ label's "2" is a real subscript: 3.6 mm text, its outline thickened 0.22 mm all round (about 4.0 mm seen,
+  two thirds of "CO"), set 2.1 mm below the label's baseline. Its thinnest strokes measure 0.83 mm, so each prints as
+  two lines.
 - The hood's front-top corners carry a bulge of up to 0.7 mm where three rounds meet; the CAD kernel can't blend it.
   It is cosmetic.
 
@@ -2089,11 +2092,12 @@ Why these three:
 5. Clip the tongue into the hood (the same clip as the first build: tilt it about 7.6° under the hook).
 6. Hold the hood over the base and plug the Qwiic's other end into J4, beside J2. Its spare, about 47 mm (100 mm cable,
    53 mm route), goes in the slack bay with the GH's loop, resting the same way.
-7. Plug the USB-C cable into the well in the back wall and run it down its channel to the notch at the bottom of the back.
-8. Hold the board upright and slide the hood straight down over the base until both snaps click. With the hood off,
+7. Hold the board upright and slide the hood straight down over the base until both snaps click. With the hood off,
    nothing holds the board's top end on its parts side. The hood's front locator takes it in a slot with 0.5 mm lead-ins
    on its prongs, so a top end up to about 0.65 mm off its place is guided in. If the hood stops short or the snaps
    don't click, lift it and straighten the board; don't force it.
+8. With the hood on, plug the USB-C cable into J1 through the well in the back (the hood's frame leaves the well
+   open) and press its cable into the channel down to the notch at the bottom of the back.
 
 **Opening:**
 
@@ -2115,9 +2119,11 @@ reversible, so a left-angle and a right-angle plug both fit, turned so that the 
 - The plug body: at most 7.5 mm thick (across the board), at most 12 mm long from J1's mouth to the body's end, and at
   most 7 mm above J1's centre line and 24 mm below it.
 - The cable: at most ⌀4.5 mm. The channel's lips leave a 4.1 mm mouth; the cable presses in past them.
-- The cable must leave the body's underside within the body's last 4.9 mm, at the end away from J1. The channel runs
-  down the back face only there (from 4.9 mm in front of the back face to the back face), and it can't move forward:
-  the antenna's way in runs right in front of it, under the well. Its place is not a parameter.
+- Where the cable leaves the body matters. The channel is fixed 7.3 to 12.2 mm from J1's mouth (the last 4.9 mm before
+  the back face), so a ⌀4.5 cable's centre must leave the body's underside about 9.5 to 10 mm from the mouth. In
+  practice: a body close to 12 mm long, with the cable leaving at its far end. A shorter body puts the cable against
+  the solid block in front of the channel. The channel can't move forward (the antenna's way in runs right in front of
+  it, under the well), and its place is not a parameter.
 - The cable lies in the channel and leaves through the notch at the bottom of the back.
 
 A straight cable works meanwhile: its 12.1 × 6.5 mm overmold passes the well to J1, and it sticks out of the back.

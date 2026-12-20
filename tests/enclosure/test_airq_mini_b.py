@@ -140,7 +140,15 @@ def test_labels_are_inlays():
         assert rec["sketch"] == seed["sketch"] == fill["sketch"] == f"Label {half} outline"
         assert seed["body_name"] == f"label_{half}" and fill["targets"] == [f"label_{half}"]
     assert "Labels" not in CMDS                                      # shape_study's deboss is gone
+    # the owner's real subscript: its own sketch (hood_base.subscript_sketch), cut and joined into label_co2
+    sub_rec, sub = CMDS["Label co2 sub recess"], CMDS["Label co2 sub"]
+    assert sub_rec["operation"] == "cut" and sub_rec["targets"] == ["shell"] and sub["targets"] == ["label_co2"]
+    assert sub_rec["sketch"] == sub["sketch"] == "Label co2 sub outline"
+    assert V("label_sub_h + 2 * label_sub_off") < 0.75 * V("label_h")
     feats = M.face_features(S)["front"]
+    # the CO2 label's keep-off box reaches down to the subscript's thickened outline
+    assert feats[3][2] == pytest.approx(V("lab_co2_z - label_sub_drop - label_sub_off") - M.LABEL_OVERSHOOT)
+    assert feats[3][1] - feats[3][0] == pytest.approx(V("label_co_w + label_sub_gap + label_sub_w"))
     for win, lab in ((feats[0], feats[3]), (feats[1], feats[4])):
         assert win[0] - lab[1] >= SL.WEB - 1e-9                       # left of its window by WEB at least
 
@@ -1147,7 +1155,7 @@ def built(cli):
 
 
 # hood_base.inlay_labels joins every glyph into one body per label: SolidCraft notes the disjoint pieces (the intent)
-LABEL_NOTE = re.compile(r"Label (co2|pm): the joined piece doesn't touch `label_(co2|pm)`, so `label_\2` is now in \d+ separate pieces")
+LABEL_NOTE = re.compile(r"Label (co2|pm)( sub)?: the joined piece doesn't touch `label_(co2|pm)`, so `label_\3` is now in \d+ separate pieces")
 
 
 def test_build_and_bounding_box(built):
