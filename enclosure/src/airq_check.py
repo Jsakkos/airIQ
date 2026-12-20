@@ -175,7 +175,7 @@ AIR = {   # probe -> (path, R25 minimum, the probe's face that is the section: "
     "air_outlet_under_well": ("outlet: the plenum past the USB-C well's tower, under its floor", None, "x"),
     "air_outlet_by_well": ("outlet: the plenum past the USB-C well's tower, in front of it", None, "x"),
     "air_outlet_mid": ("outlet: the plenum between the ring and H1", None, "x"),
-    "air_outlet_mid_top": ("outlet: the plenum between the ring and H1, in front of the rib", None, "x"),
+    "air_outlet_mid_top": ("outlet: the plenum between the ring and H1, in front of the rib and its underside", None, "x"),
     "air_tongue_left": ("intake (M4): the band's holes in front of the tongue, out to the left", None, "x"),
     "air_tongue_right": ("intake (M4): the band's holes in front of the tongue, out to the right", None, "x"),
     # 3b-2: the air in front of every opening is free (interference 0 against every reference)
@@ -199,9 +199,11 @@ def air_probes(s) -> list[dict]:
         _cyl("air_outlet_ring", ["outlet_x", "plate_y0", "outlet_z"], "outlet_bore_d", "iwall", axis="Y"),
         _box("air_outlet_under_well", "usb_x - 0.2", "plate_y1", "floor_t", "usb_x + 0.2", "chan_y0 - iwall", "well_z0 - iwall"),
         _box("air_outlet_by_well", "usb_x - 0.2", "plate_y1", "well_z0 - iwall", "usb_x + 0.2", "tower_y0", "zw_z0"),
+        # split where the rear-wall rib's 45 deg underside meets the wall (y D - wall, z zw_z0 - 2 rib_d): under it
+        # to the wall, over it in front of the rib's face
         _box("air_outlet_mid", "outlet_x + outlet_bore_d / 2 + 0.5", "plate_y1", "floor_t", "outlet_x + outlet_bore_d / 2 + 0.9",
-             "D - wall", "zw_z0 - rib_d"),
-        _box("air_outlet_mid_top", "outlet_x + outlet_bore_d / 2 + 0.5", "plate_y1", "zw_z0 - rib_d", "outlet_x + outlet_bore_d / 2 + 0.9",
+             "D - wall", "zw_z0 - 2 * rib_d"),
+        _box("air_outlet_mid_top", "outlet_x + outlet_bore_d / 2 + 0.5", "plate_y1", "zw_z0 - 2 * rib_d", "outlet_x + outlet_bore_d / 2 + 0.9",
              "D - wall - rib_d", "zw_z0"),
         _box("air_tongue_left", f"{tl} - 0.5", "wall", "tongue_z0 + tongue_t", tl, "tongue_y0", "ledge_z0"),
         _box("air_tongue_right", "tongue_x1", "wall", "tongue_z0 + tongue_t", "tongue_x1 + 0.5", "tongue_y0", "ledge_z0"),
@@ -229,7 +231,7 @@ def _volume(c, s) -> float:
 def opening_probes(s) -> list[tuple[dict, str, str, float]]:
     """(probe, part, band, the overlap expected (mm3)) per band hole, and the light-sensor window's. An open hole's
     probe (0.05 inside its edge, from outside its wall through it, and through the right rail's hole behind a side
-    hole) meets nothing; a blind hole's (over its skin's depth, 0.05 in from each face) meets its whole volume. They
+    hole and airq_form.RAIL_AIR of air inside the rail) meets nothing; a blind hole's (over its skin's depth, 0.05 in from each face) meets its whole volume. They
     overlap their parts by design, so they run apart from the main interference check."""
     v = s.v
     out = []
@@ -250,7 +252,7 @@ def opening_probes(s) -> list[tuple[dict, str, str, float]]:
                 c = _cyl(n, [uu, "D - wall - 0.05", zz], d, "wall + 0.1", axis="Y")
             else:
                 part = "shell"
-                c = (_cyl(n, ["tub_x - 0.05", uu, zz], d, "W / 2 - tub_x + 0.1", axis="X") if state == "open" else
+                c = (_cyl(n, [f"tub_x - {A.RAIL_AIR}", uu, zz], d, f"W / 2 - tub_x + {A.RAIL_AIR} + 0.05", axis="X") if state == "open" else
                      _cyl(n, ["inner_x + 0.05", uu, zz], d, "blind_skin - 0.1", axis="X"))
             out.append((c, part, band, 0.0 if state == "open" else vol(v("blind_skin") - 0.1)))
     out.append((_cyl("op_lsw", ["lsw_x", "-0.05", "lsw_z"], "lsw_d - 0.1", "wall + 0.1", axis="Y"), "base", "window", 0.0))
@@ -291,8 +293,8 @@ def low_probes(s) -> list[dict]:
             _box("low_chan_l", "chan_x0 - iwall", "chan_y0", "reveal", "chan_x0", "D", z),
             _box("low_chan_r", "chan_x1", "chan_y0", "reveal", "chan_x1 + iwall", "D", z),
             _box("low_rail", "tub_x", "wall", "0", "tub_x + rail_skin", "D - wall", z),
-            _box("low_side", "inner_x", "hood_wall_y0", "floor_t", "inner_x + hood_foot_t", "hood_wall_y1", z),
-            _box("low_side_up", "inner_x", "hood_wall_y0", "floor_t + side_lip_h + clr_remove", "W / 2", "hood_wall_y1", z),
+            _box("low_side", "inner_x", "hood_wall_yb", "floor_t", "inner_x + hood_foot_t", "hood_wall_y1", z),
+            _box("low_side_up", "inner_x", "hood_wall_yb", "floor_t + side_lip_h + clr_remove", "W / 2", "hood_wall_y1", z),
             _box("low_side_lip", "W / 2 - side_lip_t", "hood_wall_y0", "floor_t", "W / 2", "hood_wall_y1", "floor_t + side_lip_h"),
             _box("low_wrap_f", "inner_x", "r_plan", "reveal", "W / 2", "wrap_d", z),
             _box("low_wrap_r", "inner_x", "D - wrap_d", "reveal", "W / 2", "D - r_plan", z)]
@@ -1288,8 +1290,24 @@ def distances(s=None) -> dict:
 
 
 def intake_open(s) -> float:
-    """Open area of the intake band as cut: its open holes (the blind ones keep their skin)."""
-    return A.band_counts(s.v)["intake"]["area"]
+    """Open area of the intake as cut: the band's open holes (the blind ones keep their skin) and the light window."""
+    return A.band_counts(s.v)["intake"]["open_area"]
+
+
+def leak_paths(s) -> dict[str, float]:
+    """The sensor zone's leak paths with no seals (Task 9), each one's section (mm2): the gap between the outlet collar's
+    face and the SEN66's port face round the bore, the inlet baffle's front gap, the cable drawer's free section (the
+    notch less the two cables), and the zone wall's laps (its ends at the side walls, its rear edge on the rib, its
+    ledge's front at the lip), clearance times length."""
+    v = s.v
+    zw_l = 2 * v("inner_x - clr_remove")
+    ends = 2 * v("clr_remove") * (v("D - wall - clr_remove") - v("ledge_y0"))
+    return {
+        "outlet collar gap": math.pi * v("collar_bore") * v("collar_gap"),
+        "inlet baffle gap": v("baffle_gap") * v("zw_z0 - floor_t"),
+        "drawer notch": v("(pt_x1 + inner_x - clr_remove) * (pt_y1 - pt_y0)") - math.pi / 4 * (v("cable_gh_d") ** 2 + v("cable_qw_d") ** 2),
+        "zone wall laps": ends + v("clr_remove") * zw_l + v("clr_align") * zw_l,
+    }
 
 
 def bands_apart(s) -> float:

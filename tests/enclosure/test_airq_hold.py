@@ -111,8 +111,7 @@ def test_zone_wall_cannot_slide_or_lift():
         assert key in S.features
     assert V("spigot_d + 2 * clr_align") <= V("spigot_d") + 0.31
     for name in ("Zone wall pad H1", "Zone wall pad H2"):
-        f = _feature(name)
-        assert V(f["base"][2]) + V(f["height"]) == pytest.approx(V("board_z0"))
+        assert _profile_top(S, name) == pytest.approx(V("board_z0"))                  # a frustum up to the board
     # its ledge closes to clr_align from the lip; the drawer is an open notch with a lead-in, no grooves
     assert V("ledge_y0") == pytest.approx(V("wall + clr_align"))
     assert "Drawer notch" in S.features and "Drawer lead-in" in S.features
@@ -193,3 +192,10 @@ def test_side_walls_located_without_springs():
     assert V("side_lip_h") >= 1.0 and V("side_lip_t") >= 0.8 and V("hood_foot_t") >= 0.8
     for name in ("Side lip L", "Side lip R", "Hood foot rebate L", "Hood foot rebate R"):
         assert name in S.features
+
+
+def _profile_top(s, name):
+    """The highest z of a revolved feature's profile (airq.cone draws it on XZ as (x, -z))."""
+    i = next(i for i, c in enumerate(s.commands) if c["command"] == "sketch.create" and c["params"].get("name") == f"{name} profile")
+    line = next(c for c in s.commands[i:] if c["command"] == "sketch.line")
+    return max(-s.v(p[1]) for p in line["params"]["points"])

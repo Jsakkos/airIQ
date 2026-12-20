@@ -233,8 +233,7 @@ def test_cables_install_with_their_plugs_on():
 def test_zone_wall_is_held():
     """Review N5: the zone wall sits on the standoffs' spigots and carries pads up to the board, so the board
     (held by the base, Task 4) keeps it down: no gap between its pads and the board's underside."""
-    pad = _feature("Zone wall pad H1")
-    assert V(pad["base"][2]) + V(pad["height"]) == pytest.approx(V("board_z0"))
+    assert _profile_top(S, "Zone wall pad H1") == pytest.approx(V("board_z0"))      # a frustum up to the board
     assert V(_feature("Standoff H1")["height"]) == pytest.approx(V("zw_z0 - floor_t + 0.5"))   # up to the zone wall only
     assert V("spigot_h") > 0
 
@@ -699,10 +698,10 @@ def test_openings_measured_open_areas(check):
     for band, q in areas.items():
         assert not q["faults"], (band, q["faults"][:5])
     b = airq.BANDS
-    intake = areas["intake front"]["area"] + areas["intake side"]["area"]
+    intake = areas["intake front"]["area"] + areas["intake side"]["area"] + math.pi / 4 * V("lsw_d") ** 2   # and the window
     assert areas["intake front"]["open"] + areas["intake side"]["open"] == b["intake"]["open"]
     assert areas["intake side"]["blind"] == b["intake"]["blind"]
-    assert intake == pytest.approx(b["intake"]["area"]) and intake >= 154.5
+    assert intake == pytest.approx(b["intake"]["open_area"]) and intake >= 154.5
     assert areas["outlet"]["area"] == pytest.approx(b["outlet"]["area"]) and areas["outlet"]["area"] >= 296
     assert areas["exhaust"]["area"] == pytest.approx(b["exhaust"]["area"]) and areas["exhaust"]["area"] > 100
     assert areas["window"]["open"] == 1
@@ -804,3 +803,17 @@ def test_light_guide_prints_standing_on_its_tongue():
     assert s3 - s4 == pytest.approx(t3 - t4) and t4 == pytest.approx(V("gd_t1"))        # the foot's back facet
     lowest = min(V("lip") + sv * V("cos_t") - tv * V("sin_t") for sv, tv in tongue)
     assert lowest - V("ledge_z1") >= V("clr_remove")                                    # over the zone wall's ledge
+
+
+def test_leak_paths_reported():
+    """Task 9: the zone's leak paths (no seals): each one's name and its section (mm2), all open (> 0)."""
+    lp = airq_check.leak_paths(S)
+    assert {"outlet collar gap", "inlet baffle gap", "drawer notch", "zone wall laps"} <= set(lp)
+    assert all(x > 0 for x in lp.values()), lp
+
+
+def _profile_top(s, name):
+    """The highest z of a revolved feature's profile (airq.cone draws it on XZ as (x, -z))."""
+    i = next(i for i, c in enumerate(s.commands) if c["command"] == "sketch.create" and c["params"].get("name") == f"{name} profile")
+    line = next(c for c in s.commands[i:] if c["command"] == "sketch.line")
+    return max(-s.v(p[1]) for p in line["params"]["points"])

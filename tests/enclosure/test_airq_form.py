@@ -133,7 +133,9 @@ def test_intake_band():
     # the open area (R18) counts only the open holes; the blind ones keep blind_skin on the inner face
     n_open = sum(1 for *_, st in front + side if st == "open")
     assert BANDS["intake"]["open"] == n_open and BANDS["intake"]["area"] == pytest.approx(n_open * HOLE)
-    assert BANDS["intake"]["area"] >= 154.5 and V("blind_skin") == 0.6
+    assert BANDS["intake"]["window"] == pytest.approx(math.pi / 4 * V("lsw_d") ** 2)
+    assert BANDS["intake"]["open_area"] == pytest.approx(BANDS["intake"]["area"] + BANDS["intake"]["window"])
+    assert BANDS["intake"]["open_area"] >= 154.5 and V("blind_skin") == 0.6        # R18: 2 x the inlets' 77.3
     cyl = {c["name"]: c for c in _cyls("Intake side hole")}
     rails = {(round(V(c["base"][1]), 4), round(V(c["base"][2]), 4)) for c in _cyls("Rail hole")}
     top = A.rail_top(V)
@@ -142,13 +144,20 @@ def test_intake_band():
         assert (V(c["base"][1]), V(c["base"][2])) == pytest.approx((y, z), abs=1e-4) and c["axis"] == "X"
         if st == "blind":       # the zone wall's ledge or slant behind it (or the electronics zone in front of the slant)
             assert V(c["base"][0]) == pytest.approx(V("inner_x + blind_skin"))
-            assert A._under_rail_top(V, y, z, top) < V("rail_hole_d / 2 + rail_cap")
+            assert (A._under_rail_top(V, y, z, top) < V("rail_hole_d / 2 + rail_cap")
+                    or any(A._box_dist((y, z), b) < V("rail_hole_d") / 2 for b in A.behind_rail(V)))
             assert (round(y, 4), round(z, 4)) not in rails
         else:                   # the rail is drilled behind it, rail_cap of rail left under the zone wall
             assert V(c["base"][0]) + V(c["height"]) > V("W / 2") and V(c["base"][0]) < V("inner_x")
             assert A._under_rail_top(V, y, z, top) >= V("rail_hole_d / 2 + rail_cap") - 1e-9
             assert (round(y, 4), round(z, 4)) in rails
     assert BANDS["intake"]["blind"] == sum(1 for *_, st in side if st == "blind") > 0
+    # a side hole whose rail hole would end in a standoff (H2's post and collar stand in the rail) is blind
+    behind = A.behind_rail(V)
+    assert behind
+    for y, z, st in side:
+        if any(A._box_dist((y, z), b) < V("rail_hole_d") / 2 for b in behind):
+            assert st == "blind", (y, z)
     # the side band keeps band_web off the hood snaps' slots and off the face's side round
     for q in A.snap_slot_polys(V).values():
         assert all(A._poly_dist((y, z), q) >= V("band_web") + R - 1e-9 for y, z, _ in side)
@@ -247,7 +256,7 @@ def test_straight_plug_reaches_j1():
     assert V("chan_mouth") < V("cable_d") < V("chan_w")
     for side in ("left", "right"):
         lp = _feature(f"USB-C channel lip {side}")["params"]
-        assert V(lp["length"]) == pytest.approx(V("(chan_w - chan_mouth) / 2"))
+        assert V(lp["distance"]) == pytest.approx(V("(chan_w - chan_mouth) / 2"))       # each lip one 0.4 line
     assert _feature("USB-C well notch")["params"]["targets"] == ["zone_wall"]
     assert _feature("USB-C well round")["command"] == "solid.fillet" and V("usb_round") == 0.5
     assert "USB-C chamfer" not in airq.HIDDEN_CHAMFERS and "USB-C opening" not in S.features

@@ -64,7 +64,24 @@ SLACK_BAY = None
 SLACK_BAY_REASON = ("none: the USB-C cable runs outside the case, down the rear wall's channel to the shelf, and the cables "
                     "inside are bought to their drawn routes' lengths, so no spare cable needs a place inside")
 # Every bridge in a part's print, and its span (an expression, <= 10 mm), as mini B's.
-PRINT_BRIDGES = {"outlet bore roof": "bore_bridge", "USB-C well roof": "well_bridge", "USB-C well floor": "D - wall - tower_y0", "hood snap ledge": "ledge_span", "hood snap underside": "snap_bridge", "hood snap slot roof": "snap_bridge"}
+PRINT_BRIDGES = {"outlet bore roof": "bore_bridge", "USB-C well roof": "well_bridge", "USB-C well floor": "D - wall - tower_y0",
+                 "hood snap ledge": "ledge_span", "hood snap underside": "snap_bridge", "hood snap slot roof": "snap_bridge",
+                 "dot recess floor": "dot_d", "zone wall post slot roof": "iwall + 2 * clr_align",
+                 "plug room roof": "plug_room_z1 - plug_room_z0"}
+# a bridge whose edge carries a visible round: the round's lower part hangs with the bridge (its height at most this)
+PRINT_BRIDGE_ROUNDS = {"USB-C well roof": "usb_round"}
+# Round holes whose axes lie level in their part's print, and their diameters (<= HOLE_LEVEL_MAX): each one's top is an
+# arc the printer bridges, its chord the hole's diameter (as mini B's band holes in its walls)
+HOLE_LEVEL_MAX = 3.5
+PRINT_HOLES = {"intake front holes": "band_d", "intake side holes": "band_d", "outlet holes": "band_d", "exhaust holes": "band_d",
+               "rail holes": "rail_hole_d", "light-sensor window": "lsw_d",
+               "zone wall pin bores": "hole_d + 2 * crush_i + 2 * clr_align", "zone wall spigot seats": "spigot_d + 2 * clr_align"}
+# 45 deg cones: their mesh facets read up to this much flatter (the tessellation of a curved bevel; print_rules'
+# ANGLE_TOL is for planes)
+PRINT_CONES = {"base bed bevel corners": "reveal"}
+CONE_TESSELLATION_DEG = 2.5
+# nothing is left unsloped (Task 9)
+PRINT_UNSLOPED: dict = {}
 # Filaments (Global Constraints): avocado PETG Matte, matte black PETG, clear PETG; no white.
 COLOURS = {"shell": "avocado", "dot": "black", "base": "avocado", "zone_wall": "black", "light_guide": "clear",
            "led_mask": "black", "gap_stop": "black", "adapter_keeper": "black"}
@@ -82,6 +99,83 @@ HIDDEN_CHAMFERS = {
     "Base bed bevel": "the base's bottom perimeter on the plate (mini B's reveal), under the case",
 }
 MODEL = replace(L.AIRQ, lip=15.0, H=51.0, D=55.0, led_slot_h=0.9)
+
+def print_named(v) -> dict[str, dict[str, list[tuple[list[float], list[float]]]]]:
+    """{part: {name: [(min xyz, max xyz) in the design frame]}}: where each PRINT_BRIDGES, PRINT_HOLES and PRINT_CONES
+    entry lies, from the same parameters as the features (the overhang check of the exports reads them)."""
+    lay = A.band_layout(v)
+    r, rr, D, wall, W = v("band_d") / 2, v("rail_hole_d") / 2, v("D"), v("wall"), v("W")
+
+    def along_y(x, z, y0, y1, rad):
+        return [x - rad, y0, z - rad], [x + rad, y1, z + rad]
+
+    def along_x(y, z, x0, x1, rad):
+        return [x0, y - rad, z - rad], [x1, y + rad, z + rad]
+
+    def along_z(x, y, z0, z1, rad):
+        return [x - rad, y - rad, z0], [x + rad, y + rad, z1]
+
+    def flat(x0, y0, x1, y1, z):
+        return [x0, y0, z], [x1, y1, z]
+
+    def mirrored(box, side):
+        (x0, y0, z0), (x1, y1, z1) = box
+        return box if side == "R" else ([-x1, y0, z0], [-x0, y1, z1])
+
+    snaps = H.SNAPS
+    ledges, beams = [], []
+    for sn in snaps:
+        y = v(sn["y"])
+        ledges.append(mirrored(flat(v("tub_x + rail_skin"), y - v("catch_dy0 + clr_snap"), v("tub_x + iwall"),
+                                    y - v("catch_dy0 + clr_snap") + v("ledge_span"), v("snap_hold_z + lock_play")), sn["side"]))
+        pts = [[float(v(e)) for e in H._snap_pt(sn["y"], s_, u)] for s_ in ("-slot_g", "snap_arm")
+               for u in ("-snap_w / 2 - slot_g", "snap_w / 2 + slot_g")]
+        beams.append(mirrored(([v("inner_x"), min(q[0] for q in pts), min(q[1] for q in pts)],
+                               [W / 2, max(q[0] for q in pts), max(q[1] for q in pts)]), sn["side"]))
+    sn_, cs_ = v("sin_t"), v("cos_t")
+    fp = lambda x, sv, tt: [x, sv * sn_ + tt * cs_, v("lip") + sv * cs_ - tt * sn_]    # noqa: E731  (airq_face.face_pt)
+    dot = [fp(v("sw_x") + dx, v("dot_s") + ds, tt) for dx in (-v("dot_d") / 2, v("dot_d") / 2)
+           for ds in (-v("dot_d") / 2, v("dot_d") / 2) for tt in (-v("dot_depth") - 0.1, v("dot_depth") + 0.1)]
+    yp = lambda tt, z: (v(tt) + (v(z) - v("lip")) * v("sin_t")) / v("cos_t")         # noqa: E731  (plug_room's)
+    tb = "zw_tf + zone_t"
+    plug = [yp(f"{tb} + 0.5", z) for z in ("plug_room_z0", "plug_room_z1")] + \
+           [yp(f"{tb} - plug_room_d", z) for z in ("plug_room_z0", "plug_room_z1")]
+    x_post = v("lip_rl_x1 - iwall - clr_align")
+    corners = [([sx * (W / 2) - (v("r_plan") + 0.1 if sx > 0 else 0.0), y0, 0.0],
+                [sx * (W / 2) + (0.0 if sx > 0 else v("r_plan") + 0.1), y1, v("reveal")])
+               for sx in (1.0, -1.0) for y0, y1 in ((0.0, v("r_plan") + 0.1), (D - v("r_plan") - 0.1, D))]
+    return {
+        "base": {
+            "intake front holes": [along_y(u, z, 0.0, wall, r) for u, z, _ in lay["intake front"]["holes"]],
+            "outlet holes": [along_y(u, z, D - wall, D, r) for u, z, _ in lay["outlet"]["holes"]],
+            "exhaust holes": [along_y(u, z, D - wall, D, r) for u, z, _ in lay["exhaust"]["holes"]],
+            "rail holes": [along_x(y, z, v("tub_x - iwall / 2"), v("tub_x + 3 * iwall / 2"), rr)
+                           for y, z, st in lay["intake side"]["holes"] if st == "open"],
+            "light-sensor window": [along_y(v("lsw_x"), v("lsw_z"), 0.0, wall, v("lsw_d") / 2)],
+            "USB-C well floor": [flat(v("tower_x0"), v("tower_y0"), v("tower_x1"), D, v("well_z0 - iwall"))],
+            "USB-C well roof": [([v("well_x0"), D - wall, v("well_z1")], [v("well_x1"), D, v("well_z1 + well_rise")])],
+            "outlet bore roof": [flat(v("outlet_x - bore_bridge / 2"), v("collar_y0"), v("outlet_x + bore_bridge / 2"), v("plate_y1"),
+                                      v("outlet_z + bore_roof"))],
+            "hood snap ledge": ledges,
+            "base bed bevel corners": corners,
+        },
+        "shell": {
+            "intake side holes": [along_x(y, z, v("inner_x"), W / 2, r) for y, z, _ in lay["intake side"]["holes"]],
+            "hood snap underside": beams,
+            "hood snap slot roof": beams,
+            "dot recess floor": [([min(q[i] for q in dot) for i in range(3)], [max(q[i] for q in dot) for i in range(3)])],
+        },
+        "zone_wall": {
+            "zone wall pin bores": [along_z(x, y, v("zw_z0 - 1"), v("board_z0 + 1"), v("hole_d + 2 * crush_i + 2 * clr_align") / 2)
+                                    for x, y in ((v(a), v(b)) for _, (a, b) in C.HOLES)],
+            "zone wall spigot seats": [along_z(x, y, v("zw_z0 - 1"), v("zw_z0 + spigot_h + clr_align"), v("spigot_d / 2 + clr_align"))
+                                       for x, y in ((v(a), v(b)) for _, (a, b) in C.HOLES)],
+            "zone wall post slot roof": [([x_post, v("plate_y0 - clr_align"), v("zw_z0")],
+                                          [x_post, v("plate_y0 + iwall + clr_align"), v("zw_z1")])],
+            "plug room roof": [([v("plug_x0 - 0.5"), min(plug), v("plug_room_z0")], [v("plug_x0 - 0.5"), max(plug), v("plug_room_z1")])],
+        },
+    }
+
 
 def build() -> Script:
     """The design (fastener-free: the only airQ build)."""
@@ -239,8 +333,20 @@ def base(s: Script) -> None:
     s.box("Floor", ["-W / 2", 0, 0], ["W", "D", "floor_t"], body=BASE)
     s.box("Front lip", ["-W / 2", 0, 0], ["W", "wall", "lip"], operation="join", targets=[BASE])
     s.box("Rear wall", ["-W / 2", "D - wall", 0], ["W", "wall", "H - wall - clr_remove"], operation="join", targets=[BASE])
-    s.box("Rear wall rib", ["-tub_x - 0.5", "D - wall - rib_d", "zw_z0 - rib_d"], ["2 * tub_x + 1", "rib_d + 0.5", "rib_d"],
-          operation="join", targets=[BASE])
+    # its underside slopes 45 deg back into the wall (Task 9: no ledge hangs in the floor-down print)
+    H._yz(s, "Rear wall rib", "-tub_x - 0.5", "2 * tub_x + 1",
+          [("D - wall - rib_d", "zw_z0"), ("D - wall - rib_d", "zw_z0 - rib_d"), ("D - wall + 0.5", "zw_z0 - 2 * rib_d - 0.5"),
+           ("D - wall + 0.5", "zw_z0")])
+
+
+def cone(s: Script, name: str, x: str, y: str, pts, target: str) -> None:
+    """A ring revolved about the vertical axis through (x, y): its section `pts` ((r, z) from the axis, expressions),
+    joined to `target`. SolidCraft's XZ sketch has its y axis along -z (airq_hold._xz)."""
+    with s.sketch(f"{name} profile", "XZ", offset=y) as sk:
+        sk.polyline([(f"{x} + {r}", f"-({z})") for r, z in pts])
+    if "full_turn" not in s.params:
+        s.param("full_turn", 360, "a revolved ring's sweep: all the way round", unit="deg")
+    s.revolve(name, f"{name} profile", [x, y, 0], [0, 0, 1], "full_turn", operation="join", targets=[target])
 
 
 def rails(s: Script) -> None:
@@ -258,10 +364,16 @@ def rails(s: Script) -> None:
 def standoffs(s: Script) -> None:
     """The board's standoffs at H1 and H2: posts from the floor to the zone wall's underside, each with a collar and a
     spigot that seat the zone wall (N5). H1 merges with the plenum plate, which braces it."""
+    s.param("collar_cone", "sqrt(2)", "the cone under each collar: its rise per run (55 deg): the collar's underside does not hang", unit="")
     for name, (x, y) in C.HOLES:
         s.cylinder(f"Standoff {name}", [x, y, "floor_t - 0.5"], "standoff_d", "zw_z0 - floor_t + 0.5", operation="join", targets=[BASE])
         s.cylinder(f"Standoff {name} collar", [x, y, "zw_z0 - collar_h"], "standoff_d + 2 * collar_w", "collar_h", operation="join",
                    targets=[BASE])
+        # under the collar a cone collar_cone steep back to the post (Task 9: the collar's underside is not a ring hanging)
+        zc = "zw_z0 - collar_h"
+        cone(s, f"Standoff {name} collar cone", x, y, [("standoff_d / 2 - 0.3", f"{zc} - collar_w * collar_cone"),
+             ("standoff_d / 2", f"{zc} - collar_w * collar_cone"), ("standoff_d / 2 + collar_w", zc),
+             ("standoff_d / 2 + collar_w", f"{zc} + 0.1"), ("standoff_d / 2 - 0.3", f"{zc} + 0.1")], BASE)
         s.cylinder(f"Standoff {name} spigot", [x, y, "zw_z0 - 0.5"], "spigot_d", "spigot_h + 0.5", operation="join", targets=[BASE])
 
 
@@ -284,14 +396,16 @@ def zone_wall(s: Script) -> None:
     lip, a slanted part parallel to the slope at depth zw_tf behind the panel, the light guide and the adapter, and a
     flat part over the SEN66 back to the rear wall. It rests on the tub (rails, plate, rear-wall rib, standoff
     collars) and on the standoffs' spigots, and carries pads up to the board at H1 and H2."""
+    s.param("zw_frustum_k", 1.2, "the pads' frustum side: its run per rise (40 deg from the pad's face, 50 deg in the zone wall's print)", unit="")
     with s.sketch("Zone wall profile", "YZ", offset="-inner_x + clr_remove") as sk:
         sk.polyline([("ledge_y0", "ledge_z0"), (C.yb("ledge_z0"), "ledge_z0"), (C.yb("zw_z0"), "zw_z0"),
                      ("D - wall - clr_remove", "zw_z0"), ("D - wall - clr_remove", "zw_z1"), (C.yf("zw_z1"), "zw_z1"),
                      (C.yf("ledge_z1"), "ledge_z1"), ("ledge_y0", "ledge_z1")])
     s.extrude("Zone wall", "Zone wall profile", "2 * (inner_x - clr_remove)", body="zone_wall")
     for name, (x, y) in C.HOLES:
-        s.cylinder(f"Zone wall pad {name}", [x, y, "zw_z1 - 0.5"], "standoff_d", "board_z0 - zw_z1 + 0.5", operation="join",
-                   targets=["zone_wall"])
+        # a frustum, zw_frustum_k flatter than 45 deg: in the zone wall's print (on its end) its side faces 50 deg down at most
+        cone(s, f"Zone wall pad {name}", x, y, [("standoff_d / 4", "zw_z1 - 0.5"), ("standoff_d / 2 + (board_z0 - zw_z1) * zw_frustum_k", "zw_z1 - 0.5"),
+             ("standoff_d / 2 + (board_z0 - zw_z1) * zw_frustum_k", "zw_z1"), ("standoff_d / 2", "board_z0"), ("standoff_d / 4", "board_z0")], "zone_wall")
         s.cylinder(f"Zone wall spigot seat {name}", [x, y, "zw_z0 - 1"], "spigot_d + 2 * clr_align", "spigot_h + clr_align + 1",
                    operation="cut", targets=["zone_wall"])
 

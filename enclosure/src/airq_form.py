@@ -47,6 +47,9 @@ def form_params(s: Script) -> None:
     p("wrap_d", "r_plan + 1", "the base's corner wraps' depth (y) from the front and the rear: the rounds and 1 of flat")
     p("rear_datum_h", "r_top - wall + 0.3", "the hood's rear datum strip: its depth below the top's inside, past the top round's inner arc")
     p("hood_wall_y0", "wrap_d + clr_remove", "derived: the hood's side walls' front end below the crease, behind the front wraps")
+    p("seam_k", 0.36, "the front wraps' parting line leans back this much (y per z) down from the crease (20 deg): the side walls' "
+      "front ends face down 50 deg in the hood's face-down print, not 30 (Task 9: nothing needs support)", unit="")
+    p("hood_wall_yb", "hood_wall_y0 + (lip + crease_gap - floor_t) * seam_k", "derived: the side walls' front end at their foot")
     p("hood_wall_y1", "D - wrap_d - clr_remove", "derived: the hood's side walls' rear end, in front of the rear wraps (their datum)")
 
 
@@ -91,8 +94,11 @@ def hood(s: Script) -> None:
     s.extrude("Rear datum", "Rear datum profile", "2 * (W / 2 - r_plan - 1)", operation="join", targets=["shell"])
     # the corners' rounds are the base's: the hood keeps nothing within r_plan + 1 of a corner below the top
     for side, x0 in (("R", "W / 2 - r_plan - 1"), ("L", "-W / 2 - 1")):
-        s.box(f"Front wrap seat {side}", [x0, "-form_over", "-form_over"], ["r_plan + 2", "hood_wall_y0 + form_over", "lip + crease_gap + form_over"],
-              operation="cut", targets=["shell"])
+        zt = "lip + crease_gap"                     # the seat's parting line leans back seam_k from the crease down
+        with s.sketch(f"Front wrap seat {side} profile", "YZ", offset=x0) as sk:
+            sk.polyline([("-form_over", "-form_over"), (f"hood_wall_y0 + ({zt} + form_over) * seam_k", "-form_over"),
+                         ("hood_wall_y0", zt), ("-form_over", zt)])
+        s.extrude(f"Front wrap seat {side}", f"Front wrap seat {side} profile", "r_plan + 2", operation="cut", targets=["shell"])
         s.box(f"Rear wrap seat {side}", [x0, "hood_wall_y1", "-form_over"], ["r_plan + 2", "D - hood_wall_y1 + form_over", "H - wall + form_over"],
               operation="cut", targets=["shell"])
 
@@ -102,7 +108,9 @@ def base_corners(s: Script, base: str = "base") -> None:
     case's outer surface: its plan corners (r_plan) with the bottom perimeter bevelled
     `reveal`, and the hood's rounded block (the top's rounds)."""
     for side, x0 in (("R", "W / 2 - wall"), ("L", "-W / 2")):
-        s.box(f"Front wrap {side}", [x0, 0, 0], ["wall", "wrap_d", "lip"], operation="join", targets=[base])
+        with s.sketch(f"Front wrap {side} profile", "YZ", offset=x0) as sk:       # its rear face leans as the seat's
+            sk.polyline([(0, 0), ("wrap_d + (lip + crease_gap) * seam_k", 0), ("wrap_d + crease_gap * seam_k", "lip"), (0, "lip")])
+        s.extrude(f"Front wrap {side}", f"Front wrap {side} profile", "wall", operation="join", targets=[base])
         s.box(f"Rear wrap {side}", [x0, "D - wrap_d", 0], ["wall", "wrap_d", "H - wall - clr_remove"], operation="join", targets=[base])
     v = s.v
     W, D = v("W"), v("D")
@@ -191,7 +199,7 @@ def band_params(s: Script) -> None:
     p("in_s_z1", "zw_z0 - rail_cap", "intake band's side field top: under the zone wall's flat")
     p("flat_e", "face_bevel + r_plan * (sqrt(2) - 1)", "derived: the right side's flat ends this far from the face's sharp side edge (its bevel, then its round over 45 deg: r tan 22.5)")
     p("out_z0", "grille_min_z", "outlet band's field: the 10 mm line")
-    p("out_z1", "zw_z0 - rib_d", "outlet band's field top: under the zone wall's rib seat on the rear wall")
+    p("out_z1", "zw_z0 - 2 * rib_d", "outlet band's field top: under the rear-wall rib's 45 deg underside")
     p("out_x0", "-tub_x", "outlet band's left half: from the left rail (the plenum's end)")
     p("out_xm0", "tower_x0 - band_web", "outlet band's left half: to band_web short of the USB-C well's tower")
     p("out_xm1", "tower_x1 + band_web", "outlet band's right half: from band_web past the tower")
@@ -228,6 +236,7 @@ def usb_params(s: Script) -> None:
     p("chan_y0", "D - chan_w", "derived: the cable channel's front")
     p("chan_mouth", "cable_d - 0.4", "the channel's lips leave its mouth this wide (each lip one 0.4 line, mini B's): the cable presses in past them")
     p("chan_lip_t", 1.0, "the channel's lips: their thickness along y, at the back face")
+    p("notch_k", 1.2, "the zone wall notch's left side: its run per rise (50 deg in the zone wall's print)", unit="")
     p("usb_round", 0.5, "the well's opening: the round on its outer edge (a visible edge: lesson 4)")
 
 
@@ -300,6 +309,28 @@ def _under_rail_top(v, y: float, z: float, top) -> float:
     return min(_seg_dist((y, z), a, b) for a, b in zip(top, top[1:]))
 
 
+RAIL_AIR = 0.3      # free air a rail hole opens into, inside the rail, at its circle's nearest point (the check probes it)
+
+
+def behind_rail(v) -> list[tuple[float, float, float, float]]:
+    """(y0, z0, y1, z1): what stands within RAIL_AIR of the right rail's inner face, in the side's (y, z) plane: each
+    standoff's chord there, its post from the floor to the zone wall, its collar and the cone under it (at the collar's
+    radius: the cone is narrower). A side hole whose rail hole meets one is blind (Task 9: H2's post stands in the rail)."""
+    out, edge = [], v("tub_x") - RAIL_AIR
+    for _, (xn, yn) in C.HOLES:
+        x, y = v(xn), v(yn)
+        for rad, z0 in ((v("standoff_d") / 2, v("floor_t")), (v("standoff_d / 2 + collar_w"), v("zw_z0 - collar_h - collar_w * collar_cone"))):
+            if x + rad > edge:
+                c = math.sqrt(rad * rad - max(edge - x, 0.0) ** 2)
+                out.append((y - c, z0, y + c, v("zw_z0")))
+    return out
+
+
+def _box_dist(p, b) -> float:
+    (y, z), (y0, z0, y1, z1) = p, b
+    return math.hypot(max(y0 - y, 0.0, y - y1), max(z0 - z, 0.0, z - z1))
+
+
 def band_layout(v) -> dict:
     """Every band's holes as numbers: {band: {"face", "holes": [(u, z, state)]}} with state "open" or "blind", u along
     x on the front and the rear, along y on the right side; the omitted holes are left out."""
@@ -313,16 +344,19 @@ def band_layout(v) -> dict:
     # the right side: the front's rows and on up the same lattice, centred on the side's flat
     zs = [zf[0] + k * rp for k in range(int((v("in_s_z1") - zf[0] - r) / rp + 1e-9) + 1)]
     polys = list(snap_slot_polys(v).values())
+    seam = ((v("hood_wall_yb"), v("floor_t")), (v("hood_wall_y0"), v("lip + crease_gap")))    # the front wraps' parting line
     top, rr, cap = rail_top(v), v("rail_hole_d") / 2, v("rail_cap")
+    behind = behind_rail(v)
     st, ct, lip = v("sin_t"), v("cos_t"), v("lip")
     side = []
     for z, row in zip(zs, _rows(v("in_s_y0"), v("in_s_y1"), zs, pitch, d)):
         for y in row:
-            if any(_poly_dist((y, z), q) < web + r - 1e-9 for q in polys):
+            if any(_poly_dist((y, z), q) < web + r - 1e-9 for q in polys) or _seg_dist((y, z), *seam) < web + r - 1e-9:
                 continue
             if y * ct - (z - lip) * st < v("flat_e") + web + r - 1e-9:      # off the flat: the face's side round
                 continue
-            side.append((y, z, "open" if _under_rail_top(v, y, z, top) >= rr + cap - 1e-9 else "blind"))
+            clear = _under_rail_top(v, y, z, top) >= rr + cap - 1e-9 and all(_box_dist((y, z), b) >= rr for b in behind)
+            side.append((y, z, "open" if clear else "blind"))
     # the rear: the outlet band either side of the well's tower, the exhaust band high, right of the well
     po = v("out_hole_pitch")
     zo = _row_zs(v("out_z0"), v("out_z1"), po, d)
@@ -344,6 +378,10 @@ def band_counts(v, layout: dict | None = None) -> dict:
         hs = [h for p in pieces for h in lay[p]["holes"]]
         n_open = sum(1 for h in hs if h[2] == "open")
         out[kind] = {"open": n_open, "blind": len(hs) - n_open, "area": n_open * hole}
+    # R18's intake is every opening into the sensor zone: the band's open holes and the light-sensor window (its free
+    # line to the VEML7700 is air: the check's air_lsw)
+    out["intake"]["window"] = math.pi / 4 * v("lsw_d") ** 2
+    out["intake"]["open_area"] = out["intake"]["area"] + out["intake"]["window"]
     out["outlet"]["target"] = 660.1
     out["outlet"]["shortfall"] = max(0.0, 660.1 - out["outlet"]["area"])
     return out
@@ -413,10 +451,16 @@ def usb_route(s: Script, base: str = "base", zone_wall: str = "zone_wall") -> No
           operation="cut", targets=[base])
     lip = "(chan_w - chan_mouth) / 2"
     for side, x0 in (("left", "chan_x0"), ("right", f"chan_x1 - {lip}")):
-        s.box(f"USB-C channel lip {side}", [x0, "D - chan_lip_t", "reveal"], [lip, "chan_lip_t", "well_z0 - reveal"],
-              operation="join", targets=[base])
+        # from the bed, its back on the bed bevel's line (Task 9: no lip hangs over the bevel)
+        H._yz(s, f"USB-C channel lip {side}", x0, lip, [("D - chan_lip_t", 0), ("D - reveal", 0), ("D", "reveal"), ("D", "well_z0"),
+                                                        ("D - chan_lip_t", "well_z0")], operation="join", targets=(base,))
     s.box("USB-C well notch", ["well_x0", "well_y0", "zw_z0 - wall"], ["well_x1 - well_x0", "D - well_y0", "zw_z1 - zw_z0 + 2 * wall"],
           operation="cut", targets=[zone_wall])
+    # the notch's left side faces +x: the zone wall's print (on its right end) would hang it level; bevelled notch_k
+    # back from the bottom face up, it faces 50 deg down there; the tower's left wall still meets the underside
+    H._xz(s, "USB-C well notch bevel", "well_y0", "D - well_y0 + wall",
+          [("well_x0", "zw_z0"), ("well_x0", "zw_z1 + wall / 2"), ("well_x0 - notch_k * (zw_z1 + wall / 2 - zw_z0)", "zw_z1 + wall / 2")],
+          operation="cut", targets=(zone_wall,))
     v = s.v
     D, x0, x1, z0, z1, rise = v("D"), v("well_x0"), v("well_x1"), v("well_z0"), v("well_z1"), v("well_rise")
     picks = [[x0, D, (z0 + z1) / 2], [x1, D, (z0 + z1) / 2], [x0 + rise / 2, D, z1 + rise / 2], [x1 - rise / 2, D, z1 + rise / 2],
