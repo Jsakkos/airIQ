@@ -222,9 +222,16 @@ def test_bodies_named():
     assert s.to_dict()["commands"]
 
 
+SHAPE_STUDY_BASE = "fffb17d"       # the revision's base (docs(enclosure): mini B revision 1 design and plan)
+
+
 def test_shape_study_untouched():
-    r = subprocess.run(["git", "diff", "--quiet", "--", "enclosure/src/shape_study.py", "enclosure/src/shape_layout.py"],
-                       cwd=REPO)
+    """Model A's sources are as the revision found them: compared with its base commit, not with the index (a
+    committed change would pass that)."""
+    if subprocess.run(["git", "cat-file", "-e", f"{SHAPE_STUDY_BASE}^{{commit}}"], cwd=REPO).returncode != 0:
+        pytest.skip(f"{SHAPE_STUDY_BASE} not in this clone (shallow)")
+    r = subprocess.run(["git", "diff", "--quiet", SHAPE_STUDY_BASE, "--", "enclosure/src/shape_study.py",
+                        "enclosure/src/shape_layout.py"], cwd=REPO)
     assert r.returncode == 0
 
 

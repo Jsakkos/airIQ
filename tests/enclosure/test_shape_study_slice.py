@@ -302,5 +302,7 @@ def test_read_user_calibration(tmp_path, monkeypatch):
         "pressure_advance": ["0.028"], "filament_retraction_length": ["0.6"], "hot_plate_temp": ["80"]}),
         encoding="utf-8")
     got = S.read_user_calibration(S.BLACK_NAME)
-    assert got == {"nozzle_temperature": ["250"], "filament_flow_ratio": ["0.97"], "pressure_advance": ["0.028"],
-                   "enable_pressure_advance": "1", "filament_retraction_length": ["0.6"]}
+    # final review: no pressure advance (inert on the P1S, which uses the K stored for the AMS slot), so a --calibrated
+    # reslice keeps the committed projects' "no pressure_advance among the listed changes"
+    assert got == {"nozzle_temperature": ["250"], "filament_flow_ratio": ["0.97"], "filament_retraction_length": ["0.6"]}
+    assert not any("pressure_advance" in k for k in S.CALIBRATION_KEYS)

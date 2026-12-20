@@ -97,10 +97,10 @@ PROCESS_B1_CHANGES = {**{k: v for k, v in PROCESS_CHANGES.items() if k not in _T
 # Each filament preset is its parent's settings, renamed for the spool and given its colour, plus the owner's
 # calibrated values (CALIBRATION_KEYS; a value given as one string is set for every entry of the parent's list).
 # All three are the parents' defaults until the owner sends the calibrated presets (--calibrated reads them,
-# read_user_calibration). The owner's flow-dynamics result (K 0.030 for the avocado) is not here: Bambu Studio 02.09
-# calls the presets' pressure_advance and enable_pressure_advance "Useless for Bambu Printer" and writes no M900 for
-# the P1S, which uses the K it stores for each AMS slot (README).
-CALIBRATION_KEYS = ("nozzle_temperature", "filament_flow_ratio", "pressure_advance", "filament_retraction_length")
+# read_user_calibration). The owner's flow-dynamics result (K 0.030 for the avocado) is not here, nor read from their
+# presets: Bambu Studio 02.09 calls the presets' pressure_advance and enable_pressure_advance "Useless for Bambu
+# Printer" and writes no M900 for the P1S, which uses the K it stores for each AMS slot (README).
+CALIBRATION_KEYS = ("nozzle_temperature", "filament_flow_ratio", "filament_retraction_length")
 CALIBRATION: dict = {"avocado": {}, "clear": {}, "black": {}}
 # the owner's calibrated presets in Bambu Studio (USER), by filament; --calibrated name=... changes one
 CALIBRATED_PRESETS = {"avocado": AVOCADO_NAME, "clear": CLEAR_NAME, "black": BLACK_NAME}
@@ -214,7 +214,7 @@ def _fit(parent_value, value):
         return value
     if isinstance(parent_value, list):
         return [str(value)] * max(1, len(parent_value))
-    return [str(value)]                    # per-filament keys missing from the parent (pressure_advance) are lists
+    return [str(value)]                    # per-filament keys missing from the parent are lists
 
 
 def calibration_changes(key: str) -> dict:
@@ -260,17 +260,14 @@ def job_presets(presets: dict, job: str) -> dict:
 
 def read_user_calibration(name: str) -> dict:
     """The owner's calibrated values (CALIBRATION_KEYS) from their Bambu Studio user preset `name`
-    (USER/<user id>/filament/<name>.json), with enable_pressure_advance on where it gives a pressure advance and
-    doesn't say; {} when there is no such preset."""
+    (USER/<user id>/filament/<name>.json; not its pressure advance, inert on the P1S); {} when there is no such
+    preset."""
     for path in sorted(USER.glob(f"*/filament/{name}.json")):
         try:
             d = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError, UnicodeDecodeError):
             continue
-        out = {k: d[k] for k in CALIBRATION_KEYS if k in d}
-        if "pressure_advance" in out:
-            out["enable_pressure_advance"] = d.get("enable_pressure_advance", "1")
-        return out
+        return {k: d[k] for k in CALIBRATION_KEYS if k in d}
     return {}
 
 

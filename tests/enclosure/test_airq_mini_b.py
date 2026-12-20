@@ -65,7 +65,7 @@ def test_bodies():
 def test_envelope_matches_layout():
     """Revision 1: Task 1's layout (W + 5 toward J1, D to the plug envelope's end), the form's r_plan 6 and r_top 4."""
     lay = L1.layout_b1()
-    assert LAY is lay and LAY.name == "b1"
+    assert LAY == lay and LAY.name == "b1"           # by value: test_shape_layout_b1 clears layout_b1's cache
     assert (V("W"), V("D"), V("H")) == pytest.approx((lay.W, lay.D, lay.H), abs=1e-4)
     assert (V("case_w"), V("case_d"), V("case_h")) == pytest.approx((lay.W, lay.D, lay.H), abs=1e-4)
     assert V("D") == pytest.approx(V("board_y1 + plug_out + clr_remove"), abs=1e-4)      # the envelope ends flush
@@ -575,11 +575,22 @@ def test_front_rib_locates_the_top_corner():
     board's thickness, its front end clr_align in front of the board's front edge and its roof clr_align over the
     board's top end; prongs down both faces. Task 4 fix 1: its face stands clr_holes behind the front wall across the
     intake band (the holes there stay open), a bridge (<= 10) between a foot under the band and a head over it, both
-    grown from the front wall and clear of the band's holes."""
+    grown from the front wall and clear of the band's holes. Final review: the bridge may sag toward the wall, so its
+    face stands a sag allowance (at least SHROUD_SAG_MIN, the shroud's rule) further back; the board's front stop is
+    a block grown from the wall over the slot's width (not the bridge's first layers), the holes it faces blind."""
     rib, slot = _box("Board front locator"), _box("Board front locator slot")
     foot, head = _box("Board front locator foot"), _box("Board front locator head")
     assert CMDS["Board front locator"]["targets"] == ["shell"] and CMDS["Board front locator slot"]["targets"] == ["shell"]
-    assert rib[1] == pytest.approx(V("wall + clr_holes"))
+    assert V("loc_sag") >= SHROUD_SAG_MIN
+    assert rib[1] == pytest.approx(V("wall + clr_holes + loc_sag"))
+    stop = _box("Board front locator stop")
+    assert CMDS["Board front locator stop"]["targets"] == ["shell"] and CMDS["Board front locator stop"]["operation"] == "join"
+    assert stop[1] <= V("wall") and stop[4] == pytest.approx(slot[1])             # from the wall to the slot's front
+    assert stop[4] - V("wall") >= LOC_STOP_MIN
+    assert (stop[0], stop[3]) == pytest.approx((slot[0], slot[3]))                 # over the slot's width only
+    assert stop[2] <= V("board_z1 - prong_d") and stop[5] == pytest.approx(slot[5])   # the board's whole front edge in it
+    faced = [c for x, z, c in _holes()[("intake", "front")] if _meets(stop, x, z)]
+    assert faced and all(_blind(c) for c in faced)
     assert foot[1] <= V("wall") and head[1] <= V("wall") and foot[4] > rib[1] and head[4] > rib[1]
     assert foot[0] == rib[0] and foot[3] == rib[3] and head[0] == rib[0] and head[3] == rib[3]
     assert foot[5] >= rib[2] and head[2] <= rib[5]
@@ -593,6 +604,31 @@ def test_front_rib_locates_the_top_corner():
     assert slot[5] == pytest.approx(V("board_z1 + clr_align"))              # the top end's stop
     assert rib[2] < V("board_z1") and rib[0] < slot[0] and slot[3] < rib[3]
     assert rib[4] <= SL.keepouts(LAY)["plug_j2"][1] - V("clr_align") + 1e-9     # off J2's plug room (the bay)
+
+
+LOC_STOP_MIN = 1.0             # final review: the locator's front stop was 0.45 (the bridge's first layers); at least this
+BOW_IPC = 0.0075               # IPC-6012 class 2, surface-mount boards: bow and twist at most 0.75 % of the length
+
+
+def test_front_locator_prongs_have_lead_ins():
+    """Final review: the hood closes blind over the board's top end, which nothing holds on its parts side with the
+    hood off, and a board may bow (BOW_IPC of its length). Each prong's tip carries a 45 deg lead-in on its edge
+    toward the board (prong_lead, along y: a vertical face in the hood's face-down print), so a top end off its place
+    by up to clr_align + prong_lead is cammed into the slot."""
+    leads = {n: c for n, c in _chamfers().items() if n.startswith("Board front locator lead")}
+    assert set(leads) == {"Board front locator lead bare", "Board front locator lead parts"}
+    slot = _box("Board front locator slot")
+    tips = {"bare": (V("board_x0 - clr_align"), V("board_z1 - prong_d")), "parts": (V("slot_tx0"), V("board_z1 - prong_fd"))}
+    for side, (x, z) in tips.items():
+        c = leads[f"Board front locator lead {side}"]
+        assert c["distance"] == "prong_lead" and c["body"] == "shell"
+        ex, ey, ez = c["edges"][0]
+        assert (ex, ez) == pytest.approx((x, z)) and slot[1] < ey < V("top_fy1")
+    assert V("prong_lead") <= V("prong_fd") / 2 and V("prong_lead") < V("slot_tx0 + slot_t") - V("slot_tx0")
+    assert V("board_bow") == pytest.approx(BOW_IPC * V("board_w"))
+    assert V("clr_align + prong_lead") >= V("board_bow")
+    names = [c["params"].get("name") if isinstance(c.get("params"), dict) else None for c in S.commands]
+    assert names.index("Board front locator parts") < names.index("Board front locator lead bare")       # after the cuts
 
 
 CLEARANCE_PARTS = ("board", "board_parts", "antenna", "sen66", "tongue")    # the rigid parts, the tongue included

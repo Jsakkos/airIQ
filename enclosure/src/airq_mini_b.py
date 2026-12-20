@@ -25,9 +25,10 @@ part sweeps as the board goes in from above), and its rear edge in a back-wall g
 module stand on the parts face up to the rear edge and come down through it, so everything of it stays x <=
 board_x1 - clr_align, and the antenna's way in (its section from its lowest point up, clr_align round it) is cut
 through the well block. The hood only locates the board's top front corner: a rib (`Board front locator`) with a
-slot_gap slot over the board's thickness, clr_align off its front edge and its top end, its face clr_holes behind
-the front wall across the intake band (a bridge from a foot under the band to a head over it). The front holes a part
-or the tongue's fins face within clr_holes are cut blind (a blind_skin skin inside); only the open ones count. The SEN66 stands on two rails in a cradle
+slot_gap slot over the board's thickness, clr_align off its front edge and its top end, 45 deg lead-ins on its prongs'
+tips (prong_lead), its face clr_holes and a bridge's sag (loc_sag) behind the front wall across the intake band (a
+bridge from a foot under the band to a head over it), the board's front stop grown from the wall. The front holes a
+part, the tongue's fins or that stop face within clr_holes are cut blind (a blind_skin skin inside); only the open ones count. The SEN66 stands on two rails in a cradle
 of corner ribs; the tongue clips into the hood and rides with it (the check's RIDES_WITH_SHELL), as before.
 
 USB-C and cable (all on the base, so it lines up with J1): J1's opening in the back wall, the plug well (the plug
@@ -205,6 +206,8 @@ def _holding_params(s: Script) -> None:
     p("top_fx0", "slot_lx0 + 0.2", "derived: the front locator's outer face on the bare side")
     p("prong_d", 4.0, "front locator: its prong's reach down the board's bare face")
     p("prong_fd", 1.0, "front locator: its prong on the parts face, over J3 (its top 1.4 under the board's end)")
+    p("board_bow", "0.0075 * board_w", "IPC-6012 class 2 (surface-mount boards): bow and twist at most 0.75 % of the length: the board's top end may stand this far off its place")
+    p("prong_lead", 0.5, "front locator: 45 deg lead-in on each prong's tip toward the board (the first build's prong_chamfer; with clr_align it takes a board_bow bow: the hood closes blind)")
     p("top_fy1", _r(SL.keepouts(LAYOUT)["plug_j2"][1] - SL._form()["clr_align"]), f"{LAY_NOTE}: the front locator's rear, clr_align short of J2's plug room (and the bay)")
     # SEN66 cradle
     p("crib_t", 1.2, "SEN66 cradle ribs: thickness")
@@ -256,7 +259,8 @@ def _band_params(s: Script) -> None:
     p = s.param
     # the hood's front locator (Task 4 fix 1): its face clr_holes behind the front wall across the intake band, a
     # bridge in the hood's print between a foot under the band and a head over it, both grown from the front wall
-    p("loc_y0", "wall + clr_holes", "derived: the front locator's front face across the band: clr_holes behind the wall (the band's holes stay open)")
+    p("loc_sag", "shroud_sag", "front locator: allowance for its bridge (loc_head_z0 - loc_foot_z1) sagging toward the front wall in the hood's face-down print (the button shroud's rule, shroud_sag)")
+    p("loc_y0", "wall + clr_holes + loc_sag", "derived: the front locator's front face across the band: clr_holes behind the wall once its bridge sags loc_sag (the band's holes stay open)")
     p("loc_foot_z1", "intake_front_z0 - 0.2", "derived: the locator's foot's top, 0.2 under the band's lowest holes")
     p("loc_foot_z0", "loc_foot_z1 - 1.0", "derived: the locator's foot's bottom (1.0 high: the bridge's abutment; over the CO2 window's recess)")
     p("loc_head_z0", "intake_front_z1 + 0.5", "derived: the locator's head's bottom, 0.5 over the band's highest holes")
@@ -403,16 +407,24 @@ def _board_holding(s: Script) -> None:
         _box(s, f"Board slot {end} stop", "slot_lx0", sy0, f0, stop_x1, sy1, lip_top, "base")
     # the hood's front locator over the board's top end clr_align, a slot slot_gap wide over its thickness from clr_align
     # in front of its front edge, prongs prong_d down the bare face and prong_fd down the parts face (over J3). Its face
-    # stands clr_holes behind the front wall across the intake band (the holes there stay open): in the hood's
-    # face-down print a bridge from a foot under the band to a head over it, both grown from the front wall
+    # stands clr_holes and its bridge's sag behind the front wall across the intake band (the holes there stay open):
+    # in the hood's face-down print a bridge from a foot under the band to a head over it, both grown from the front
+    # wall. The board's front stop, in front of the slot over its width, is grown from the front wall too (the holes it
+    # faces are cut blind, _band_holes), so it is not the bridge's first layers
     lx0, lx1 = "top_fx0", "slot_tx0 + slot_t"
     _box(s, "Board front locator foot", lx0, "wall - 0.3", "loc_foot_z0", lx1, "loc_y0 + 0.1", "loc_foot_z1", "shell")
     _box(s, "Board front locator head", lx0, "wall - 0.3", "loc_head_z0", lx1, "loc_y0 + 0.1", "roof_in", "shell")
     _box(s, "Board front locator", lx0, "loc_y0", "board_z1 - prong_d", lx1, "top_fy1", "roof_in", "shell")
+    _box(s, "Board front locator stop", "board_x0 - clr_align", "wall - 0.3", "board_z1 - prong_d", "slot_tx0", "board_y0 - clr_align",
+         "board_z1 + clr_align", "shell")
     _box(s, "Board front locator slot", "board_x0 - clr_align", "board_y0 - clr_align", "board_z1 - prong_d - 1", "slot_tx0",
          "top_fy1 + 1", "board_z1 + clr_align", "shell", op="cut")
     _box(s, "Board front locator parts", "slot_tx0", "board_y0 - clr_align", "board_z1 - prong_d - 1", "slot_tx0 + slot_t + 1",
          "top_fy1 + 1", "board_z1 - prong_fd", "shell", op="cut")
+    # the prongs' tips: a 45 deg lead-in on the edge toward the board, along y (a vertical face in the face-down print)
+    v, ym = s.v, s.v("(board_y0 + top_fy1) / 2")
+    s.chamfer("Board front locator lead bare", [[v("board_x0 - clr_align"), ym, v("board_z1 - prong_d")]], "prong_lead", body="shell")
+    s.chamfer("Board front locator lead parts", [[v("slot_tx0"), ym, v("board_z1 - prong_fd")]], "prong_lead", body="shell")
 
 
 def _board_channel(s: Script) -> None:
@@ -485,8 +497,8 @@ PRINT_BRIDGES = {
     # the plug well's roof: 45 deg from its side walls, then flat across the antenna's way in (base); behind the
     # antenna (y > col_y1) the flat is held by the slopes' material on both sides
     "Plug well roof": "col_x1 - col_x0",
-    # the board's front locator: its face clr_holes behind the front wall, from the foot under the intake band to the
-    # head over it (both grown from the wall)
+    # the board's front locator: its face clr_holes and loc_sag behind the front wall, from the foot under the intake
+    # band to the head over it (both grown from the wall); its front stop is grown from the wall
     "Board front locator": "loc_head_z0 - loc_foot_z1",
     # build() adds each blind band hole's skin: a hole_d disc over the hole cut from the face (the plate side)
 }
