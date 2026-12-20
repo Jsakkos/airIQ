@@ -593,6 +593,158 @@ def test_cradle_and_grooves_clear_the_keepouts():
         assert not _meets(b, _grow(sen, V("clr_align") - 1e-6)), n
 
 
+# --- the USB-C plug's well, the seam's step, the cable ------------------------------------------------------
+
+WELL_BOXES = ("Plug well block", "Plug head", "Plug drop", "Step post left", "Step post right", "Frame step notch",
+              "Seam tongue cut", "Cable channel", "Cable notch", "Cable lip left", "Cable lip right")
+
+
+def _boxes(s):
+    cm = {c["params"]["name"]: c["params"] for c in s.commands if isinstance(c.get("params"), dict) and "name" in c["params"]}
+    out = {}
+    for n in WELL_BOXES:
+        c = cm[n]
+        x, y, z = (s.v(e) for e in c["corner"])
+        out[n] = (x, y, z, x + s.v(c["length"]), y + s.v(c["width"]), z + s.v(c["height"]))
+    return out
+
+
+def test_well_follows_the_plug_params(monkeypatch):
+    """The well, the step and the channel follow PLUG_A: a build with plug_down 20 and plug_up 3.0 moves the drop's
+    bottom (and the channel's top) up 4 and the head's and the step's tops down 0.5; nothing else moves."""
+    a = _boxes(S)
+    monkeypatch.setitem(SLA1.PLUG_A, "plug_down", 20.0)
+    monkeypatch.setitem(SLA1.PLUG_A, "plug_up", 3.0)
+    s2 = M.build()
+    b = _boxes(s2)
+    assert s2.v("drop_z0") - V("drop_z0") == pytest.approx(4.0)
+    assert s2.v("head_z1") - V("head_z1") == pytest.approx(-0.5)
+    assert b["Plug drop"][2] - a["Plug drop"][2] == pytest.approx(4.0)
+    assert b["Cable channel"][5] - a["Cable channel"][5] == pytest.approx(4.0)
+    for n in ("Plug head", "Step post left", "Step post right"):
+        assert b[n][5] - a[n][5] == pytest.approx(-0.5), n
+    assert b["Frame step notch"][5] - a["Frame step notch"][5] == pytest.approx(-0.5)
+    for n in ("Plug well block", "Seam tongue cut"):
+        assert b[n] == pytest.approx(a[n]), n
+
+
+def test_well_fits_the_envelope_and_ends_flush():
+    """The head's and the drop's cuts are the layout's boxes (the envelope plus clr_remove), through to the back face;
+    the envelope's back (the plug's drop) ends inside the back face, clr_remove in."""
+    w = _boxes(S)
+    hb, db = SLA1.head_box(LAY), SLA1.drop_box(LAY)
+    head, drop = w["Plug head"], w["Plug drop"]
+    for k in (0, 1, 2, 3, 5):
+        assert head[k] == pytest.approx(hb[k]), k
+    for k in (0, 2, 3):
+        assert drop[k] == pytest.approx(db[k]), k
+    assert drop[5] >= db[5] - 1e-9 and drop[5] <= head[5]
+    assert head[4] > V("D") and drop[4] > V("D")
+    assert V("drop_y0") == pytest.approx(db[1])
+    assert V("board_y1 + plug_out") == pytest.approx(V("D - clr_remove"))       # the plug ends clr_remove inside the face
+
+
+def test_straight_overmold_passes():
+    """A straight 12.1 x 6.5 overmold on J1's axis (shape_layout's usb_plug room) runs from J1's mouth out through the
+    head's cut and the hood's notch, missing the step's posts and every later join."""
+    ov = SL.keepouts(LAY)["usb_plug"]
+    w = _boxes(S)
+    head, notch = w["Plug head"], w["Frame step notch"]
+    assert head[0] < ov[0] and ov[3] < head[3] and head[2] < ov[2] and ov[5] < head[5]
+    assert notch[0] < ov[0] and ov[3] < notch[3] and ov[5] < notch[5]
+    for n in ("Step post left", "Step post right", "Cable lip left", "Cable lip right"):
+        assert not _meets(w[n], ov), n
+
+
+def test_well_keeps_the_port_gap():
+    """Spec 'SEN66 ports': the plug's drop stands PORT_GAP behind the SEN66's port face, and so does the well block's
+    front (the nearest base material behind its inlets); the drop's cut opens the block's front."""
+    w = _boxes(S)
+    gap = V("sen_y1") + SLA1.PORT_GAP
+    assert V("drop_y0") >= gap - 1e-9
+    assert w["Plug well block"][1] >= gap - 1e-9
+    assert w["Plug drop"][1] <= w["Plug well block"][1]
+    for n, c in CMDS.items():
+        if c.get("operation") == "join" and c.get("targets") == ["base"] and "corner" in c and n not in WELL_BOXES:
+            b = _box(n)
+            if b[0] < w["Plug well block"][3] and w["Plug well block"][0] < b[3]:
+                assert b[4] <= V("sen_y1") + 1.5 or b[1] >= gap - 1e-9, n    # the cradle's low ribs, or behind the gap
+
+
+def test_step_sits_in_the_notch_with_play():
+    """Spec 'the step': the base's posts (wall wide, either side of the head) rise from the floor over the back wall's
+    thickness to the head's top, the layout's step_box; the hood's notch is step_box grown by groove_play across and
+    over, open below, through the frame and its 45 deg slope over the head; the top tongue is cut away over the notch."""
+    w = _boxes(S)
+    sb = SLA1.step_box(LAY)
+    gp = V("groove_play")
+    l, r, notch, cut = w["Step post left"], w["Step post right"], w["Frame step notch"], w["Seam tongue cut"]
+    assert l[0] == pytest.approx(sb[0]) and r[3] == pytest.approx(sb[3])
+    assert l[3] == pytest.approx(V("head_x0")) and r[0] == pytest.approx(V("head_x1"))
+    assert l[3] - l[0] == pytest.approx(V("wall")) and r[3] - r[0] == pytest.approx(V("wall"))
+    for b in (l, r):
+        assert b[1] == pytest.approx(sb[1]) and b[4] == pytest.approx(sb[4]) and b[5] == pytest.approx(sb[5])
+        assert b[2] <= V("wall")
+    assert sb[2] == pytest.approx(V("case_h - r_top - frame_lip"))
+    assert notch[0] == pytest.approx(sb[0] - gp) and notch[3] == pytest.approx(sb[3] + gp)
+    assert notch[5] == pytest.approx(sb[5] + gp) and notch[2] < V("case_h - r_top - frame_lip + groove_play")
+    assert notch[1] <= V("case_d - frame_t - (head_z1 + groove_play - (case_h - r_top - frame_lip + groove_play))")
+    assert CMDS["Frame step notch"]["targets"] == ["shell"] and CMDS["Seam tongue cut"]["targets"] == ["base"]
+    assert cut[0] <= notch[0] and cut[3] >= notch[3] and cut[2] == pytest.approx(sb[2])
+    assert cut[1] <= V("case_d - groove_lip - groove_w")
+    assert V("head_z1") == pytest.approx(V("case_h - r_top"))               # the step's top meets the back round
+
+
+def test_cable_path_to_the_shelf():
+    """The channel runs from the drop's bottom down the back face and the notch through the foot to z 0, the layout's
+    cable_path, continuous; the lips leave a cable_d - 0.4 mouth at the back face."""
+    w = _boxes(S)
+    ch, nt = w["Cable channel"], w["Cable notch"]
+    (c0, c1) = SLA1.cable_path(LAY)
+    for b, ref in ((ch, c0), (nt, c1)):
+        assert b[0] == pytest.approx(ref[0]) and b[3] == pytest.approx(ref[3]) and b[1] == pytest.approx(ref[1])
+        assert b[4] > V("D")
+    assert nt[2] < 0 and nt[5] >= ch[2] and ch[5] > V("drop_z0")
+    ll, lr = w["Cable lip left"], w["Cable lip right"]
+    assert lr[0] - ll[3] == pytest.approx(V("cable_d - 0.4"))
+    for b in (ll, lr):
+        assert b[4] == pytest.approx(V("D")) and b[2] == 0 and b[5] == pytest.approx(V("drop_z0"))
+    assert ll[0] == pytest.approx(ch[0]) and lr[3] == pytest.approx(ch[3])
+
+
+def _on(b, under, eps=1e-6):
+    """b stands on `under`: its bottom at under's top, its footprint inside under's."""
+    return (abs(b[2] - under[5]) < eps and under[0] - eps <= b[0] and b[3] <= under[3] + eps
+            and under[1] - eps <= b[1] and b[4] <= under[4] + eps)
+
+
+def test_prints_without_supports():
+    """Spec 'Parts and printing': no support anywhere. The hood prints front face down (+y up): every box joined to it
+    starts in the front wall, carries a 45 deg chamfer on its -y underside, is a bridge of PRINT_BRIDGES or stands on
+    one. The base prints floor down: every box joined to it starts on the floor (the bed or the floor's top) or stands
+    on another that does (the corner guides' upper blocks); its sketches are their own tests'. Spans <= 10 mm."""
+    ch = _chamfers()
+    joins = lambda body: [n for n, c in CMDS.items() if c.get("operation") == "join" and c.get("targets") == [body]   # noqa: E731
+                          and "corner" in c]
+    bridges = {n: _box(n) for n in M.PRINT_BRIDGES if n in CMDS and "corner" in CMDS[n] and CMDS[n].get("targets") == ["shell"]}
+    for n in joins("shell"):
+        b = _box(n)
+        if b[1] <= V("wall") or n in bridges or any(_on(b, x) for x in bridges.values()):
+            continue
+        sloped = [c for c in ch.values() if c.get("body") == "shell" and abs(c["edges"][0][1] - b[1]) < 1e-6
+                  and b[0] - 1e-6 <= c["edges"][0][0] <= b[3] + 1e-6 and b[2] - 1e-6 <= c["edges"][0][2] <= b[5] + 1e-6
+                  and V(c["distance"]) > 0]
+        assert sloped, n
+    base = {n: _box(n) for n in joins("base")}
+    assert {"Plug well block", "Step post left", "Step post right", "Cable lip left", "Cable lip right"} <= set(base)
+    floor = {n: b for n, b in base.items() if b[2] <= V("wall") + 1e-9}
+    for n, b in base.items():
+        assert n in floor or any(_on(b, u) for u in floor.values()), n
+    for n, span in M.PRINT_BRIDGES.items():
+        assert n in CMDS, n
+        assert V(span) <= 10.0, (n, V(span))
+
+
 # --- printing ------------------------------------------------------------------------------------------
 
 def test_print_parts_cover_every_body():

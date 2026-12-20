@@ -340,6 +340,34 @@ def _cradle_params(s: Script) -> None:
     p("tg_rib_yr", "tongue_y1 - 0.75", "the rear groove's rib: along y")
 
 
+
+def _well_params(s: Script) -> None:
+    """The down-angle plug's well, the seam's step and the cable's channel (spec 'USB-C and the cable';
+    shape_layout_a1's head_box, drop_box, step_box and cable_path from the same numbers)."""
+    p = s.param
+    for k, what in (("plug_w", "the plug's width (x) on J1's axis"), ("plug_out", "its length out of J1's mouth (y)"),
+                    ("plug_t", "its drop's thickness (y): the last plug_t of plug_out"),
+                    ("plug_up", "its head's reach over J1's axis (z)"), ("plug_head_dn", "its head's reach under the axis (z)"),
+                    ("plug_down", "its drop's reach under the axis (z): the cable leaves its bottom"),
+                    ("cable_d", "the cable's diameter at most")):
+        p(k, SLA1.PLUG_A[k], f"spec 'USB-C and the cable' (shape_layout_a1.PLUG_A, a guess until a cable is bought): {what}")
+    p("head_x0", "usb_x - plug_w / 2 - clr_remove", "derived: the plug's head and drop, their left side, clr_remove off the plug (shape_layout_a1.head_box)")
+    p("head_x1", "usb_x + plug_w / 2 + clr_remove", "derived: the head and drop's right side")
+    p("head_z0", "usb_z - plug_head_dn - clr_remove", "derived: the head's bottom")
+    p("head_z1", "usb_z + plug_up + clr_remove", "derived: the head's top (H - r_top: the step's top, the hood's notch over it the head's ceiling)")
+    p("drop_y0", "board_y1 + plug_out - plug_t - clr_remove", "derived: the drop's front (shape_layout_a1.drop_box): PORT_GAP behind the SEN66's port face")
+    p("drop_z0", "usb_z - plug_down - clr_remove", "derived: the drop's bottom (the cable channel starts here)")
+    p("step_z0", "H - r_top - frame_lip", "derived: the back panel's top edge (hood_base.panel_exprs, case_h = H), where the step rises from")
+    p("step_x0", "head_x0 - wall", "derived: the step's left post, wall wide beside the head (shape_layout_a1.step_box)")
+    p("step_x1", "head_x1 + wall", "derived: the step's right post's right side")
+    p("cab_w", "cable_d + 2 * clr_remove", "derived: the cable channel's width and depth (shape_layout_a1.cable_path)")
+    p("cab_x0", "usb_x - cab_w / 2", "derived: the cable channel's left side, centred on J1's axis")
+    p("cab_x1", "usb_x + cab_w / 2", "derived: the cable channel's right side")
+    p("cab_y0", "D - cab_w", "derived: the cable channel's front, cab_w in from the back face")
+    p("cable_mouth", "cable_d - 0.4", "spec 'USB-C and the cable': the lips leave the channel's mouth this wide (B's: the cable presses in past them)")
+    p("cable_lip_t", 1.0, "cable lips: their thickness along y, at the back face (B's)")
+
+
 def params(s: Script) -> None:
     """Every parameter A's build reads, before its first feature (the holder test print takes them all)."""
     SS.form_params(s, over={"r_plan": (SLA1.FORM["r_plan"], f"{LAY_NOTE}: plan radius (spec 'Form': B's; shape_layout_a1.FORM)"),
@@ -352,6 +380,7 @@ def params(s: Script) -> None:
     _lock_params(s)
     _hold_params(s)
     _cradle_params(s)
+    _well_params(s)
 
 
 # --- the face's own features and the hole bands ------------------------------------------------------------
@@ -614,6 +643,32 @@ def _tongue_holding(s: Script) -> None:
     _tooth(s, "Tongue rib rear", xl1, 1, "tg_rib_yr", "tg_rib_z", pr, "tg_rib_rise", band="tg_rib_l")
 
 
+def _well(s: Script) -> None:
+    """The plug's well and the seam's step (spec 'USB-C and the cable'), after every join it cuts through. On the
+    base: the top tongue cut away over the notch's width (the posts take its place); a well block from the floor round
+    the drop, from the drop's front (PORT_GAP behind the SEN66's ports, the head's front part hangs free behind the
+    board) to the back wall, up to the panel's top; the step's posts, wall wide beside the head over the back wall's
+    thickness, from the floor to the head's top; the head's cut (from J1's mouth) and the drop's (opening the block's
+    front) through to the back face; no ceiling. On the hood: the notch, step_box grown by groove_play across and over,
+    through the frame and its 45 deg slope over the head: its roof the head's ceiling (a vertical face in the hood's
+    print). Then the cable's channel down the back face from the drop's bottom, the notch through the foot, the lips."""
+    f0, gp = "wall - 0.3", "groove_play"
+    _box(s, "Seam tongue cut", f"step_x0 - {gp}", "case_d - groove_lip - groove_w - 1", "step_z0", f"step_x1 + {gp}",
+         "case_d + cut_over", "step_z0 + groove_d + 3 * groove_play + 1", "base", op="cut")
+    _box(s, "Plug well block", "step_x0", "drop_y0", f0, "step_x1", "case_d - wall + 0.3", "step_z0", "base")
+    _box(s, "Step post left", "step_x0", "case_d - wall", f0, "head_x0", "case_d", "head_z1", "base")
+    _box(s, "Step post right", "head_x1", "case_d - wall", f0, "step_x1", "case_d", "head_z1", "base")
+    _box(s, "Plug head", "head_x0", "board_y1", "head_z0", "head_x1", "case_d + cut_over", "head_z1", "base", op="cut")
+    _box(s, "Plug drop", "head_x0", "drop_y0 - cut_over", "drop_z0", "head_x1", "case_d + cut_over", "usb_z + 0.1", "base", op="cut")
+    _box(s, "Frame step notch", f"step_x0 - {gp}", "case_d - frame_t - 2", f"step_z0 - 1", f"step_x1 + {gp}",
+         "case_d + cut_over", f"head_z1 + {gp}", "shell", op="cut")
+    _box(s, "Cable channel", "cab_x0", "cab_y0", "cab_w", "cab_x1", "case_d + cut_over", "drop_z0 + 0.1", "base", op="cut")
+    _box(s, "Cable notch", "cab_x0", "cab_y0", "-cut_over", "cab_x1", "case_d + cut_over", "cab_w + 0.01", "base", op="cut")
+    lip = "(cab_w - cable_mouth) / 2"
+    _box(s, "Cable lip left", "cab_x0", "case_d - cable_lip_t", 0, f"cab_x0 + {lip}", "case_d", "drop_z0", "base")
+    _box(s, "Cable lip right", f"cab_x1 - {lip}", "case_d - cable_lip_t", 0, "cab_x1", "case_d", "drop_z0", "base")
+
+
 def tongue_parts(s: Script) -> dict:
     """The tongue's parts as world boxes (numbers): each courtyard (_tongue_courtyards) on the parts face (+x),
     max_part_height deep (interface.yaml), the tongue's X up from its bottom and its Y back from its front edge."""
@@ -695,6 +750,7 @@ def build() -> Script:
     _sen66_cradle(s)
     _tongue_holding(s)
     _band_holes(s)
+    _well(s)
     return s
 
 
