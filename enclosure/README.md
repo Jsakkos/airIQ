@@ -1994,12 +1994,12 @@ Bambu Studio 02.09.02.65). Print the joint test first.
 
 | Project | Plate | Layers | Time | Avocado (g) | Clear (g) | Black (g) |
 |---|---|---|---|---|---|---|
-| `airq-mini-b-joint.p1s.gcode.3mf` | 1, hood piece (with a brim) | 150 | 37 min | 2.22 | | |
-| | 2, base piece + grip coupon | 113 | 31 min | 2.71 | | |
-| | together | | 1 h 8 min | 4.93 | | |
-| `airq-mini-b.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 2 h 2 min | 32.20 | 4.95 | 0.72 |
-| | 2, L-base | 360 | 1 h 33 min | 14.37 | | |
-| | together | | 3 h 36 min | 46.57 | 4.95 | 0.72 |
+| `airq-mini-b-joint.p1s.gcode.3mf` | 1, hood piece (with a brim) | 150 | 37 min | 2.44 | | |
+| | 2, base piece + grip coupon | 113 | 31 min | 2.98 | | |
+| | together | | 1 h 8 min | 5.42 | | |
+| `airq-mini-b.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 2 h 2 min | 35.29 | 4.95 | 0.79 |
+| | 2, L-base | 360 | 1 h 33 min | 15.75 | | |
+| | together | | 3 h 36 min | 51.04 | 4.95 | 0.79 |
 
 Times are Bambu Studio's estimates, each with its plate's start of about 6 min (levelling and purge line). The grams
 include the prime tower and the purge. Neither project has any support: the slicer reports none.
@@ -2009,8 +2009,8 @@ To print:
 1. Open the project in Bambu Studio (File > Open Project). It opens sliced; don't reslice unless you change something.
 2. Use the **textured PEI plate**.
 3. Load the AMS and map its slots in the print dialog: **avocado PETG Matte to filament 1, clear PETG to filament 2,
-   matte black PETG to filament 3**. The joint test uses filament 1 only. The AMS reads both matte spools as the same
-   filament (GFG03), so pick the slots by colour.
+   matte black PETG to filament 3**. The joint test uses filament 1 only. The AMS reads both matte spools as Bambu PETG
+   Matte (GFG03), the profile both matte presets are built on, so pick the two slots by colour.
 4. Print the joint test (plate 1, then plate 2) and check it (below) before the full print. Then print B's plate 1 (the
    hood) and plate 2 (the L-base).
 
@@ -2026,20 +2026,28 @@ To print:
 - **Settings.** Bambu's `0.20mm Standard @BBL X1C` with 3 walls and 5 top and 5 bottom layers, support off (preset
   `airQ mini B revision 1 @P1S`, `shape_study_b1.process.json`). The project lists what it changes from the system
   presets, so Bambu Studio shows them as changes on top of the parent presets.
-- **Filament presets and calibration.** "Bambu PETG Matte (avocado)" and "Bambu PETG Matte (black)" are Bambu PETG
-  Basic's profile, renamed and given their colours; "Bambu PETG Translucent (clear)" is Bambu's own. Of the owner's
-  calibrated values, only one is in so far: the avocado's **pressure advance, 0.03** (the flow-dynamics result, with
-  pressure advance turned on in the preset). The avocado's temperature (255 °C), flow ratio (0.95) and retraction
-  (0.4 mm) are still Bambu's defaults, and the clear and the black still use Bambu's defaults for all four.
-  - **The pressure advance in the preset is a record, not a setting, on the P1S.** Bambu Studio describes both
-    pressure-advance settings as "Useless for Bambu Printer", and the sliced G-code has no pressure-advance command.
-    The printer uses the flow-dynamics (K) result it has for each AMS slot. Before printing, check that the avocado's
-    slot uses the owner's 0.030 result (the slot's flow-dynamics setting in Bambu Studio's Device tab or on the
-    printer), and that the print dialog's flow dynamics calibration doesn't replace it.
+- **Filament presets and calibration.** "Bambu PETG Matte (avocado)" and "Bambu PETG Matte (black)" are Bambu's own
+  PETG Matte profile for the P1P and P1S with the 0.4 nozzle (`Bambu PETG Matte @BBL P1P 0.4 nozzle`, new in Bambu
+  Studio 02.09; its `@BBL X1C` variant doesn't list the P1S), renamed and given their colours. "Bambu PETG Translucent
+  (clear)" is Bambu's own PETG Translucent. **None of the owner's calibrated values is in yet**: all three run at
+  Bambu's defaults. The matte ones are 250 °C (245 °C first layer), flow ratio 0.95 and 0.4 mm retraction. The clear is
+  245 °C (250 °C first layer), flow ratio 0.95 and 0.3 mm retraction.
+  - **Flow dynamics (K).** The owner's flow-dynamics result for the avocado, K 0.030, is not in the presets. Bambu
+    Studio calls the presets' pressure-advance settings "Useless for Bambu Printer", and the P1S uses the K it stores
+    for each AMS slot. Before printing, check that the avocado's slot shows 0.030 (the slot's flow-dynamics setting
+    in Bambu Studio's Device tab or on the printer), and that the print dialog's flow dynamics calibration doesn't
+    replace it.
   - When the owner's calibrated presets are saved in Bambu Studio,
-    `python enclosure/print/slice_shape_study.py --calibrated` reads their nozzle temperature, flow ratio, pressure
-    advance and retraction length into the three presets and reslices both projects
-    (`--calibrated avocado="<preset name>"` names a preset with a different name).
+    `python enclosure/print/slice_shape_study.py --calibrated` reads their nozzle temperature, flow ratio and
+    retraction length (and a pressure advance, which the P1S ignores) into the three presets and reslices both
+    projects (`--calibrated avocado="<preset name>"` names a preset with a different name).
+- **"Floating vertical shell" in the preview.** Bambu Studio colours a few bands this way. Each is accounted for
+  (`FLOATING_ACCOUNTED` in `slice_shape_study.py`, checked by the tests). None of them is a span in the air:
+  - the hood's back frame, 1.5 to 4.3 mm from the back face, where the frame's 45° inside slope and the grooves'
+    45° roofs meet the back rounds (the walls there rest on the frame's sparse infill);
+  - the joint's hood piece, at the same frame;
+  - in the L-base, the solid layers at the bottom and top of the rim and of the blocks round the board's rear slot
+    and the plug well, over their sparse infill.
 
 **Joint test first.** `enclosure/print/airq-mini-b-joint.p1s.gcode.3mf` (exports
 `enclosure/export/airq-mini-b-joint-{hood,base,grip}.{3mf,step}`): about 30 minutes a plate, no supports.
@@ -2117,10 +2125,10 @@ resliced with B's (its own `--model a` reslices it).
 - **Settings.** Bambu's `0.20mm Standard @BBL X1C` with 3 walls and 5 top and 5 bottom layers, tree supports
   from the build plate only with thick branches (5 mm, widening 10°), supports in avocado. The project lists what it changes from the system presets,
   so Bambu Studio shows them as changes on top of the parent presets.
-- **Avocado preset.** "Bambu PETG Matte (avocado)" is Bambu PETG Basic's profile, renamed and given the
-  avocado colour. If your Bambu Studio has an official PETG Matte profile, you can select it for filament 1
-  and reslice, but set the flushing volumes back first (next item). The committed preset file now also carries
-  the owner's pressure advance (0.03, see B revision 1's print files); A's project was sliced before it and doesn't.
+- **Avocado preset.** In A's project, "Bambu PETG Matte (avocado)" is Bambu PETG Basic's profile, renamed and given
+  the avocado colour (Bambu Studio 02.06 had no PETG Matte profile). The committed preset file is now built on Bambu's
+  PETG Matte profile, as B revision 1's projects use it (`--model a` would reslice A with it). If you select another
+  profile for filament 1 and reslice, set the flushing volumes back first (next item).
 - **Colour changes.** The windows are 2.8 mm deep, so the clear prints only in the first 14 layers: about
   15 filament changes per shell, about 4.1 g of clear and 1.9 g of avocado purged, and a prime tower of
   1.3 g. The flush volumes are set, not computed: 450 mm³ from avocado to clear and 200 mm³ back (flush

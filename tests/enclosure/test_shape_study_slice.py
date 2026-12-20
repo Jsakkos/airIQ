@@ -75,7 +75,7 @@ PROCESS = {"a": S.PROCESS_NAME, "b": S.PROCESS_B1_NAME, "b-joint": S.PROCESS_B1_
 FILAMENTS = {"a": [S.AVOCADO_NAME, S.CLEAR_NAME],
              "b": [S.AVOCADO_NAME, S.CLEAR_NAME, S.BLACK_NAME],
              "b-joint": [S.AVOCADO_NAME]}
-PARENTS = {"a": [S.AVOCADO_PARENT, S.CLEAR_PARENT],
+PARENTS = {"a": [S.AVOCADO_PARENT, S.CLEAR_PARENT],          # a fresh A takes today's presets
            "b": [S.AVOCADO_PARENT, S.CLEAR_PARENT, S.BLACK_PARENT],
            "b-joint": [S.AVOCADO_PARENT]}
 PLATE_FILAMENTS = {"a": [{1, 2}, {1}], "b": [{1, 2, 3}, {1}], "b-joint": [{1}, {1}]}
@@ -83,8 +83,9 @@ PART_EXTRUDER = {"window_co2": "2", "window_pm": "2", "label_co2": "3", "label_p
 JOINT_PLATES = [{S.joint_name("hood")}, {S.joint_name("base"), S.joint_name("grip")}]
 
 
-def _check_project(path: Path, job: str) -> None:
-    """What every project, committed or fresh, must be: its plates, filaments, parts' extruders, settings, flush."""
+def _check_project(path: Path, job: str, committed: bool = False) -> None:
+    """What every project, committed or fresh, must be: its plates, filaments, parts' extruders, settings, flush. A's
+    committed project (02.06, not resliced) inherits PETG Basic for the avocado."""
     with zipfile.ZipFile(path) as z:
         names = set(z.namelist())
         cfg = json.loads(z.read("Metadata/project_settings.config"))
@@ -98,7 +99,8 @@ def _check_project(path: Path, job: str) -> None:
     assert cfg["curr_bed_type"] == "Textured PEI Plate"
     assert cfg["print_settings_id"] == PROCESS[job]
     assert cfg["filament_settings_id"] == FILAMENTS[job]
-    assert cfg["inherits_group"] == [S.PROCESS_PARENT, *PARENTS[job], ""]
+    parents = [S.A_AVOCADO_PARENT, S.CLEAR_PARENT] if committed and job == "a" else PARENTS[job]
+    assert cfg["inherits_group"] == [S.PROCESS_PARENT, *parents, ""]
     assert cfg["wall_loops"] == "3" and cfg["top_shell_layers"] == "5" and cfg["bottom_shell_layers"] == "5"
     # the windows on 2 and the labels on 3, every other part on 1
     parts = _part_extruders(ms)
@@ -124,9 +126,10 @@ def _check_project(path: Path, job: str) -> None:
         for p, g in zip(plates, gcode):
             assert not re.search(r"^; FEATURE: Support", g, re.M)
             assert '<metadata key="support_used" value="false"/>' in p
-        # the owner's flow-dynamics result for the avocado (CALIBRATION), listed so Bambu Studio keeps it
-        assert cfg["pressure_advance"][0] == "0.03" and cfg["enable_pressure_advance"][0] == "1"
-        assert {"pressure_advance", "enable_pressure_advance"} <= set(cfg["different_settings_to_system"][1].split(";"))
+        # no pressure advance in the presets (unused on the P1S: it takes the K stored for the AMS slot)
+        assert not any("pressure_advance" in keys.split(";") for keys in cfg["different_settings_to_system"])
+        # every floating vertical shell is one FLOATING_ACCOUNTED names
+        assert S.floating_shells(path) and S.unaccounted_floating(job, path) == []
     if job == "b":
         assert sorted(e for nm, e in parts if nm in S.WINDOWS) == ["2", "2"]
         assert sorted(e for nm, e in parts if nm in S.LABELS) == ["3", "3"]
@@ -178,7 +181,7 @@ COMMITTED = {job: S.HERE / S.project_name(job) for job in S.JOBS}
 
 @pytest.mark.parametrize("job", S.JOBS)
 def test_committed_project(job):
-    _check_project(COMMITTED[job], job)
+    _check_project(COMMITTED[job], job, committed=True)
 
 
 @pytest.mark.parametrize("job", S.JOBS)
@@ -250,13 +253,33 @@ def test_calibration_folds_in(tmp_path, monkeypatch):
 
 
 @needs_system
-def test_avocado_calibration_in_presets(tmp_path):
+def test_matte_parents_for_the_p1s(tmp_path):
+    """The avocado and the black on Bambu's PETG Matte (GFG03, the AMS's id for both spools), the clear on PETG
+    Translucent; each parent lists the P1S with the 0.4 nozzle; no calibrated values yet (CALIBRATION empty)."""
+    assert S.AVOCADO_PARENT == S.BLACK_PARENT == "Bambu PETG Matte @BBL P1P 0.4 nozzle"
+    assert S.CLEAR_PARENT == "Bambu PETG Translucent @BBL X1C"
+    for parent in (S.AVOCADO_PARENT, S.CLEAR_PARENT):
+        assert "Bambu Lab P1S 0.4 nozzle" in S.flatten("filament", parent)["compatible_printers"]
+    assert S.flatten("filament", S.AVOCADO_PARENT)["filament_id"] == "GFG03"
+    assert S.CALIBRATION == {"avocado": {}, "clear": {}, "black": {}}
     presets = S.write_presets(tmp_path)
-    written = json.loads((tmp_path / S.AVOCADO_JSON.name).read_text(encoding="utf-8"))
-    assert set(written["pressure_advance"]) == {"0.03"} and set(written["enable_pressure_advance"]) == {"1"}
-    assert {"pressure_advance", "enable_pressure_advance"} <= set(S.settings_lists(S.job_presets(presets, "b"))[1].split(";"))
+    for key, path in (("avocado", S.AVOCADO_JSON), ("black", S.BLACK_JSON)):
+        written = json.loads((tmp_path / path.name).read_text(encoding="utf-8"))
+        assert written["inherits"] == S.AVOCADO_PARENT and "pressure_advance" not in written
+        assert written["nozzle_temperature"] == S.flatten("filament", S.AVOCADO_PARENT)["nozzle_temperature"]
     black = json.loads((tmp_path / S.BLACK_JSON.name).read_text(encoding="utf-8"))
-    assert black["default_filament_colour"] == [S.BLACK_COLOUR] and "pressure_advance" not in black
+    assert black["default_filament_colour"] == [S.BLACK_COLOUR]
+    assert S.settings_lists(S.job_presets(presets, "b"))[1:4] == ["default_filament_colour"] * 3
+
+
+def test_floating_log_empty(tmp_path):
+    """02.09's CLI log is empty: the check says it could not run (None), not that it found nothing ([])."""
+    log = tmp_path / "x.log"
+    log.write_text("", encoding="utf-8")
+    assert S.floating_log_lines(str(log)) is None
+    assert S.floating_log_lines(str(tmp_path / "missing.log")) is None
+    log.write_text("slicing\nWarning: floating regions found\n", encoding="utf-8")
+    assert S.floating_log_lines(str(log)) == ["Warning: floating regions found"]
 
 
 @needs_system

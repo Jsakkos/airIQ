@@ -58,9 +58,12 @@ CLEAR_JSON = HERE / "clear_petg.filament.json"
 BLACK_JSON = HERE / "black_petg_matte.filament.json"
 
 PROCESS_PARENT = "0.20mm Standard @BBL X1C"
-AVOCADO_PARENT = "Bambu PETG Basic @BBL X1C"
-CLEAR_PARENT = "Bambu PETG Translucent @BBL X1C"
-BLACK_PARENT = AVOCADO_PARENT            # the AMS reads both matte spools as GFG03, which this Bambu Studio has no profile for
+# Bambu's own PETG Matte profile (filament_id GFG03, the id the AMS reads off both matte spools), new in Bambu Studio
+# 02.09. Its "@BBL X1C" variant lists only the X1 printers; this one lists the P1P and the P1S with the 0.4 nozzle.
+AVOCADO_PARENT = "Bambu PETG Matte @BBL P1P 0.4 nozzle"
+A_AVOCADO_PARENT = "Bambu PETG Basic @BBL X1C"    # what A's committed project (sliced on 02.06) inherits
+CLEAR_PARENT = "Bambu PETG Translucent @BBL X1C"  # lists the P1S 0.4 nozzle itself
+BLACK_PARENT = AVOCADO_PARENT
 
 PROCESS_NAME = "airQ shape study @P1S"
 PROCESS_B1_NAME = "airQ mini B revision 1 @P1S"
@@ -93,18 +96,12 @@ PROCESS_B1_CHANGES = {**{k: v for k, v in PROCESS_CHANGES.items() if k not in _T
 
 # Each filament preset is its parent's settings, renamed for the spool and given its colour, plus the owner's
 # calibrated values (CALIBRATION_KEYS; a value given as one string is set for every entry of the parent's list).
-# Today: the avocado's flow-dynamics result (K 0.030, the preset's "Pressure advance" with enable_pressure_advance).
-# Bambu Studio 02.09 calls both keys "Useless for Bambu Printer" and writes no M900 for the P1S: there the K comes from
-# the flow-dynamics result the printer has for the AMS slot, so these record the value; they don't set it. The
-# project keeps one entry of each (it is the only filament that has them). Temperature, flow ratio and retraction stay
-# at the parents' defaults, and the clear and the black are all defaults, until the owner sends the calibrated presets
-# (--calibrated reads them, read_user_calibration).
+# All three are the parents' defaults until the owner sends the calibrated presets (--calibrated reads them,
+# read_user_calibration). The owner's flow-dynamics result (K 0.030 for the avocado) is not here: Bambu Studio 02.09
+# calls the presets' pressure_advance and enable_pressure_advance "Useless for Bambu Printer" and writes no M900 for
+# the P1S, which uses the K it stores for each AMS slot (README).
 CALIBRATION_KEYS = ("nozzle_temperature", "filament_flow_ratio", "pressure_advance", "filament_retraction_length")
-CALIBRATION: dict = {
-    "avocado": {"pressure_advance": "0.03", "enable_pressure_advance": "1"},
-    "clear": {},
-    "black": {},
-}
+CALIBRATION: dict = {"avocado": {}, "clear": {}, "black": {}}
 # the owner's calibrated presets in Bambu Studio (USER), by filament; --calibrated name=... changes one
 CALIBRATED_PRESETS = {"avocado": AVOCADO_NAME, "clear": CLEAR_NAME, "black": BLACK_NAME}
 
@@ -789,13 +786,87 @@ def slice_model(job: str, studio: Path, presets: dict, out_dir: Path = HERE, bui
                      job_presets(presets, job), out_dir, build)
 
 
-def floating_lines(log: str) -> list[str]:
-    """The CLI log's lines about floating regions (none expected)."""
+def floating_log_lines(log: str) -> list[str] | None:
+    """The CLI log's lines about floating regions; None when the log is missing or empty, so the check could not run
+    (Bambu Studio 02.09's CLI writes nothing to it)."""
     try:
         text = Path(log).read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return []
+        return None
+    if not text.strip():
+        return None
     return [ln.strip() for ln in text.splitlines() if "floating" in ln.lower()]
+
+
+# Every "; FEATURE: Floating vertical shell" region of B's projects, by plate and print height (G-code z), and what it
+# is. Bambu Studio gives that feature to wall and solid-infill lines that rest on sparse infill (or on a 45 deg slope's
+# steps) rather than on the walls or solid layers of the layer below. None of them stands over a flat roof or a span of
+# the model: in each band the exports' only downward faces are the 45 deg slopes named (checked on the meshes, faces
+# with normal z <= -0.7), and the base's bands have none. The hood prints front face down, so its z is the model's
+# depth from the front face (the back face at z 45.3; the joint's hood piece, cut jt_d = 30 deep, has its back face at
+# z 30).
+FLOATING_ACCOUNTED = {
+    "b": [(1, 40.9, 43.9, "hood's back frame (hood_base._frame): its 45 deg inside slope (z 39.4-41.05) and the side and "
+                          "top grooves' 45 deg roofs (z 43.1-44.6) under the back plan and top rounds; the walls step "
+                          "onto the frame's sparse infill"),
+          (2, 1.9, 5.9, "L-base: the solid layers that start (z 2.0-2.6) and close (z 5.0-5.8) the rim (rim_h 4, z "
+                        "1.8-5.8) along the back and the blocks on the floor at the rear right (the board's rear slot, "
+                        "the well block) over their sparse-infill cores, and two single points among them; no model "
+                        "face above the floor faces down there")],
+    "b-joint": [(1, 25.5, 28.5, "the hood piece's back frame: the same frame and grooves as the hood's, 1.5-4.4 mm "
+                                "from the back face")],
+}
+
+
+def floating_shells(project: Path) -> list[tuple]:
+    """(plate, z0, z1, x0, x1, y0, y1) of each run of "; FEATURE: Floating vertical shell" extrusions in a sliced
+    project's G-code: per layer the lines' boxes merged within 2 mm, then joined to the run of the layer below where
+    their boxes meet."""
+    out = []
+    with zipfile.ZipFile(project) as z:
+        plate = 1
+        while f"Metadata/plate_{plate}.gcode" in z.namelist():
+            layers: dict = {}
+            zh = feat = None
+            x = y = None
+            for line in z.read(f"Metadata/plate_{plate}.gcode").decode(errors="replace").splitlines():
+                if line.startswith("; Z_HEIGHT:"):
+                    zh = round(float(line.split(":")[1]), 3)
+                elif line.startswith("; FEATURE:"):
+                    feat = line[10:].strip()
+                elif line.startswith(("G1 ", "G2 ", "G3 ")):
+                    c = line.split(";")[0]
+                    mx, my, me = (re.search(rf"{a}(-?[\d.]+)", c) for a in "XYE")
+                    nx, ny = (float(mx.group(1)) if mx else x), (float(my.group(1)) if my else y)
+                    if feat == "Floating vertical shell" and me and float(me.group(1)) > 0 and x is not None:
+                        layers.setdefault(zh, []).append([min(x, nx), max(x, nx), min(y, ny), max(y, ny)])
+                    x, y = nx, ny
+            runs: list = []
+            for zh in sorted(layers):
+                boxes: list = []
+                for b in layers[zh]:
+                    near = [o for o in boxes if o[0] - 2 <= b[1] and b[0] <= o[1] + 2 and o[2] - 2 <= b[3] and b[2] <= o[3] + 2]
+                    for o in near:
+                        boxes.remove(o)
+                        b = [min(b[0], o[0]), max(b[1], o[1]), min(b[2], o[2]), max(b[3], o[3])]
+                    boxes.append(b)
+                for b in boxes:
+                    for r in runs:
+                        if zh - r[1] <= 0.21 and r[2] - 1 <= b[1] and b[0] <= r[3] + 1 and r[4] - 1 <= b[3] and b[2] <= r[5] + 1:
+                            r[1:] = [zh, min(b[0], r[2]), max(b[1], r[3]), min(b[2], r[4]), max(b[3], r[5])]
+                            break
+                    else:
+                        runs.append([zh, zh, *b])
+            out += [(plate, *r) for r in runs]
+            plate += 1
+    return out
+
+
+def unaccounted_floating(job: str, project: Path) -> list[tuple]:
+    """The floating-shell runs (floating_shells) of a B project that no FLOATING_ACCOUNTED band holds."""
+    bands = FLOATING_ACCOUNTED.get(job, [])
+    return [r for r in floating_shells(project)
+            if not any(r[0] == p and z0 <= r[1] and r[2] <= z1 for p, z0, z1, _ in bands)]
 
 
 def run(jobs=DEFAULT_JOBS, calibrated: dict | None = None) -> int:
@@ -817,10 +888,22 @@ def run(jobs=DEFAULT_JOBS, calibrated: dict | None = None) -> int:
         print(job, info["stage"], info.get("error_string"), info["exit"],
               [(p["id"], round(p["total_predication"]), [round(f["total_used_g"], 2) for f in p["filaments"]],
                 p.get("warning_message")) for p in plates])
-        for line in floating_lines(info.get("log", "")):
-            print("  floating:", line)
+        lines = floating_log_lines(info.get("log", ""))
+        if lines is None:
+            print("  floating regions: the CLI log is empty, so the CLI's own floating-region check could not run; "
+                  "the G-code's floating vertical shells follow")
+        else:
+            for line in lines:
+                print("  floating (CLI log):", line)
         if info["stage"] != "done":
             status = 1
+            continue
+        for r in floating_shells(Path(info["out"])):
+            print("  floating vertical shell: plate %d z %.1f-%.1f x %.1f-%.1f y %.1f-%.1f" % r)
+        if job in FLOATING_ACCOUNTED:
+            for r in unaccounted_floating(job, Path(info["out"])):
+                print("  UNACCOUNTED floating vertical shell (not in FLOATING_ACCOUNTED): plate %d z %.1f-%.1f" % r[:3])
+                status = 1
     return status
 
 
