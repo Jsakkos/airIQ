@@ -54,7 +54,7 @@ EXPORTS = [f"export/airq-{part}.{ext}" for part in PRINT_PARTS for ext in ("3mf"
 # Springs (Global Constraints: {part, axis (design frame), t, delta, L}); the hood's snaps join them (Task 6).
 SPRINGS: dict[str, dict] = {}
 # Every bridge in a part's print, and its span (an expression, <= 10 mm), as mini B's.
-PRINT_BRIDGES = {"outlet bore roof": "bore_bridge"}
+PRINT_BRIDGES = {"outlet bore roof": "bore_bridge", "hood snap ledge": "ledge_span", "hood snap underside": "snap_bridge", "hood snap slot roof": "snap_bridge"}
 # Filaments (Global Constraints): avocado PETG Matte, matte black PETG, clear PETG; no white.
 COLOURS = {"shell": "avocado", "dot": "black", "base": "avocado", "zone_wall": "black", "light_guide": "clear",
            "led_mask": "black", "gap_stop": "black"}
@@ -199,8 +199,11 @@ def build() -> Script:
     H.inlet_baffle(s)
     H.tongue_holder(s)
     side_clearance(s)
+    H.side_lips(s)
     A.base_corners(s)
     A.crease_lap(s)
+    H.hood_snaps(s)
+    SPRINGS.update(H.springs(s.v))
     H.zone_wall_hold(s)
     zone_wall(s)
     H.board_hold(s)

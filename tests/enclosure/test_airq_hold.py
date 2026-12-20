@@ -129,3 +129,67 @@ def test_springs_lie_in_their_layers():
 def test_turned_follows_the_print_turns():
     assert H.turned((0, 1, 0), [("x", 120)]) == pytest.approx((0, math.cos(math.radians(120)), math.sin(math.radians(120))))
     assert H.turned((1, 0, 0), [("y", 90)]) == pytest.approx((0, 0, -1))
+
+
+# --- Task 6: the hood's lock snaps and its location ------------------------------------------------------------------
+
+def test_snap_beams_run_along_the_slope():
+    """Each snap's beam runs along the face's slope (horizontal in the hood's face-down print: it bends within the
+    layers) and flexes in x; every snap is listed in SPRINGS (test_springs_lie_in_their_layers turns it)."""
+    slope = (0.0, V("sin_t"), V("cos_t"))
+    names = [f"hood snap {sn['side']}{sn['n']}" for sn in H.SNAPS]
+    assert len(names) >= 4 and {sn["side"] for sn in H.SNAPS} == {"L", "R"}
+    for name in names:
+        sp = airq.SPRINGS[name]
+        assert sp["part"] == "shell" and sp["axis"] == pytest.approx(slope)
+        assert abs(H.turned(sp["axis"], airq.PRINT_PARTS["shell"]["turns"])[2]) <= 0.01
+        assert sp["L"] == V("snap_arm") and sp["t"] == V("wall")
+    # the beam's underside in the print is a bridge from its root to the tip's web: <= 10 mm
+    assert V("snap_arm + slot_g") <= 10.0 and V("web_h") <= 0.4
+
+
+def test_snap_holds_20N_and_strain_ok():
+    sp = H.snap_specs(V)
+    assert sp["hold_N"] >= 20.0
+    assert sp["strain"] <= snapfit.STRAIN_MAX and sp["release_strain"] <= snapfit.STRAIN_MAX
+    assert sp["release_ok"] and sp["release_travel"] >= V("lock_d - clr_remove")      # the catch clears the ledge
+    assert V("lock_d - clr_remove") >= 0.4                                              # what it holds by
+
+
+def test_catch_is_square_with_a_lead_in():
+    """The catch's hold face is perpendicular to the hood's lowering direction (z) and its entry face is 45 deg."""
+    for side in ("L", "R"):
+        pts = H.catch_profile(V, side)                       # (x, z): hold face, inner face, lead-in
+        (x0, z0), (x1, z1), (x2, z2), (x3, z3) = pts
+        assert z0 == pytest.approx(z1) and abs(x1 - x0) == pytest.approx(V("lock_d"))          # the hold face, level
+        assert x2 == pytest.approx(x1) and z1 - z2 == pytest.approx(V("lock_h"))                # the straight face
+        assert math.degrees(math.atan2(abs(z2 - z3), abs(x3 - x2))) == pytest.approx(45.0)      # the lead-in
+        assert abs(x3) == pytest.approx(V("inner_x"))
+
+
+def test_release_pockets_are_closed():
+    """Each release pocket runs from the base's underside to its catch, inside the rail: clear of the sensor zone's tub
+    (a skin of the rail left inside it), closed outside by the hood's side wall, and below every opening."""
+    pockets = H.release_pockets(V)
+    assert len(pockets) == len(H.SNAPS)
+    for (x0, y0, z0, x1, y1, z1), sn in zip(pockets, H.SNAPS):
+        ax0, ax1 = sorted((abs(x0), abs(x1)))
+        assert z0 <= 0.0                                                   # open to the underside only
+        assert ax0 >= V("tub_x") + 0.6 - 1e-9                              # the rail's skin stays inside it
+        assert ax1 <= V("inner_x") + 1e-9                                  # closed by the hood's side wall
+        assert z1 == pytest.approx(V("snap_hold_z + lock_play"))           # it ends at the catch's ledge
+        assert y1 - y0 == pytest.approx(V("release_w")) and ax1 - ax0 == pytest.approx(V("release_t"))
+        cy = (y0 + y1) / 2
+        assert V("hood_wall_y0") <= cy <= V("hood_wall_y1")
+    assert z1 < V("zw_z0")
+
+
+def test_side_walls_located_without_springs():
+    """Each side wall's lower edge sits between the rail (inside) and the base's outer lip (outside), each within
+    clr_remove: the joint takes racking without the snaps."""
+    inner_gap = V("inner_x") - (V("tub_x") + V("iwall"))
+    outer_gap = (V("W / 2") - V("side_lip_t")) - (V("inner_x") + V("hood_foot_t"))
+    assert 0 < inner_gap <= V("clr_remove") + 1e-9 and 0 < outer_gap <= V("clr_remove") + 1e-9
+    assert V("side_lip_h") >= 1.0 and V("side_lip_t") >= 0.8 and V("hood_foot_t") >= 0.8
+    for name in ("Side lip L", "Side lip R", "Hood foot rebate L", "Hood foot rebate R"):
+        assert name in S.features

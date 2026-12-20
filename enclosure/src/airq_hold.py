@@ -16,6 +16,7 @@ import math
 
 import board_sources as B
 import enclosure_common as C
+import snapfit
 from sclib import Script
 
 BASE = "base"
@@ -276,3 +277,152 @@ def board_corner_lift(v) -> float:
     n = (-dy / math.hypot(dx, dy), dx / math.hypot(dx, dy))
     d = lambda q: abs((q[0] - h1[0]) * n[0] + (q[1] - h1[1]) * n[1])   # noqa: E731
     return v("zone_gap") * d(fl) / d(rr)
+
+
+# --- The hood's lock snaps and its location (Task 6) ------------------------------------------------------------------
+# Each snap is a beam cut out of a side wall by a U of slots, running along the face's slope (horizontal in the hood's
+# face-down print, so it bends within the layers) and flexing in x. In that print the beam's upper-front long edge faces
+# the plate: its slot's roof is the beam's underside, so the tip stays joined to the wall for its first web_h of print
+# height (a web the builder breaks with one push before the first fit) and the underside prints as a bridge from the
+# root to the web. The catch at the tip (the beam's low end) is shaped in the beam's frame: its ends square to the slope,
+# its hold face level, its entry face a 45 deg lead-in, its print-down side bevelled 45 deg. It seats under a ledge cut in
+# the rail, and a closed pocket in the rail, open only to the base's underside, takes a 2-3 mm flat screwdriver that
+# pushes up on the lead-in and cams the catch free.
+
+SNAPS = [{"side": side, "n": n, "y": f"snap_y{n}"} for side in ("L", "R") for n in (1, 2)]
+
+
+def _snap_pt(y: str, s_: str, u: str) -> tuple[str, str]:
+    """World (y, z) of the point s along the beam (from its tip, up the slope) and u across it (toward +w, back and
+    down), for the snap whose tip end is centred at (y, snap_z0)."""
+    return f"{y} + ({s_}) * sin_t + ({u}) * cos_t", f"snap_z0 + ({s_}) * cos_t - ({u}) * sin_t"
+
+
+def snap_params(s: Script) -> None:
+    p = s.param
+    p("snap_arm", 9.5, "hood snap: the beam's length along the slope, root to tip (strain 1.5 wall lock_d / L^2 = 1.94 %; with slot_g its underside's print bridge is 10)")
+    p("snap_w", 4.0, "hood snap: the beam's width across, in the side wall")
+    p("slot_g", 0.5, "hood snap: the slots that free the beam")
+    p("web_h", 0.3, "hood snap: the print web at the tip (the beam's first print layers stay joined there; broken before use)")
+    p("lock_d", 0.65, "hood snap: the catch stands this far inside the side wall's inner face (it holds by lock_d - clr_remove)")
+    p("lock_h", 1.0, "hood snap: the catch's straight face below its hold face, before the 45 deg lead-in")
+    p("lock_play", "clr_align", "hood snap: the ledge stands this far over the catch's hold face with the hood down")
+    p("snap_z0", 12.0, "hood snap: the tip end's centre height (its lowest slot clears grille_min_z)")
+    p("snap_hold_z", "snap_z0 + snap_w / 2 * sin_t + 1.5", "hood snap: the catch's hold face (level)")
+    p("snap_y1", 20.0, "hood snap 1: the tip end's centre, y (the rail is zw_z0 high here)")
+    p("snap_y2", 40.0, "hood snap 2: the tip end's centre, y (clear of the plenum plate)")
+    p("catch_s0", "(snap_hold_z - snap_z0 - snap_w / 2 * sin_t) / cos_t", "derived: the hold face's front end, along the beam")
+    p("catch_s1", "(snap_hold_z - snap_z0 + snap_w / 2 * sin_t) / cos_t", "derived: the hold face's rear end, along the beam")
+    p("catch_dy0", "snap_w / 2 * cos_t", "derived: the catch's front, in front of the tip's centre (y)")
+    p("catch_dy1", "catch_s1 * sin_t + snap_w / 2 * cos_t", "derived: the catch's rear, behind the tip's centre (y)")
+    p("ledge_span", "catch_dy0 + catch_dy1 + 2 * clr_snap", "derived: the rail's ledge over the catch: its bridge (y)")
+    p("snap_bridge", "snap_arm + slot_g", "derived: the beam's underside in the print: its bridge, root to the tip's web")
+    p("release_w", 3.2, "release pocket: along y (a 2-3 mm flat screwdriver's blade)")
+    p("rail_skin", 0.6, "release pocket: the rail's skin left inside it (the sensor zone's tub stays closed)")
+    p("release_t", "inner_x - tub_x - rail_skin", "derived: release pocket across, x (from the rail's skin to the side wall's inner face)")
+    p("release_dy", "(catch_s0 + catch_s1) / 2 * sin_t", "derived: the release pocket's centre behind the tip's centre (the hold face's middle)")
+
+
+def catch_profile(v, side: str) -> list[tuple[float, float]]:
+    """The catch's section (x, z): the hold face's inner and outer ends, the straight face's foot, the lead-in's foot on
+    the side wall's inner face."""
+    sg = 1.0 if side == "R" else -1.0
+    xi, xw = sg * (v("inner_x") - v("lock_d")), sg * v("inner_x")
+    zh = v("snap_hold_z")
+    return [(xw, zh), (xi, zh), (xi, zh - v("lock_h")), (xw, zh - v("lock_h") - v("lock_d"))]
+
+
+def release_pockets(v) -> list[tuple[float, float, float, float, float, float]]:
+    """Each snap's release pocket (x0, y0, z0, x1, y1, z1), in SNAPS order."""
+    out = []
+    for sn in SNAPS:
+        sg = 1.0 if sn["side"] == "R" else -1.0
+        yc = v(sn["y"]) + v("release_dy")
+        xa, xb = sg * (v("tub_x") + v("rail_skin")), sg * v("inner_x")
+        out.append((min(xa, xb), yc - v("release_w") / 2, -v("form_over"), max(xa, xb), yc + v("release_w") / 2,
+                    v("snap_hold_z + lock_play")))
+    return out
+
+
+def snap_specs(v) -> dict:
+    """hood_base.lock_snap_specs' sums for this beam (reproduced: that file stays as it is): a PETG cantilever snap_w
+    wide, wall thick, snap_arm long, deflected d = lock_d (the catch's full stand, past the ledge's edge by
+    clr_remove: enough to free it). strain = 1.5 t d / L^2; hold = TAU_PETG * hold face length * (lock_d - clr_remove)
+    (the catch's engaged lip sheared); push = 2 k d (1 + mu) / (1 - mu) per snap, k = 3 E I / L^3, I = b t^3 / 12.
+    Released through its pocket: the blade lifts the lead-in, which moves the tip out by the lead-in's run, lock_d."""
+    import hood_base
+    b, L, t, d = v("snap_w"), v("snap_arm"), v("wall"), v("lock_d")
+    k = 3.0 * snapfit.E_PETG * (b * t ** 3 / 12.0) / L ** 3
+    mu = math.tan(math.radians(snapfit.FRICTION_DEG))
+    strain = 1.5 * t * d / L ** 2
+    hold_len = (v("catch_s1") - v("catch_s0")) * v("sin_t") + v("snap_w") * v("cos_t")   # the level hold face's length
+    return {"strain": strain, "k_n_per_mm": k, "hold_N": hood_base.TAU_PETG * hold_len * v("lock_d - clr_remove"),
+            "push_N": 2.0 * k * d * (1.0 + mu) / (1.0 - mu), "release_travel": d, "release_strain": strain,
+            "release_ok": strain <= snapfit.STRAIN_MAX and v("lock_d") > v("lock_d - clr_remove")}
+
+
+def hood_snaps(s: Script) -> None:
+    """The snaps in the shell's side walls, the catches, and the ledges and release pockets in the base's rails."""
+    snap_params(s)
+    v = s.v
+    hw, L, g = "snap_w / 2", "snap_arm", "slot_g"
+    for sn in SNAPS:
+        side, Y = sn["side"], sn["y"]
+        tag = f"Hood snap {side}{sn['n']}"
+        xo = "inner_x - 0.1" if side == "R" else "-W / 2 - 0.1"          # through the side wall, toward +x
+        P = lambda s_, u: _snap_pt(Y, s_, u)                                # noqa: E731
+        with s.sketch(f"{tag} slot profile", "YZ", offset=xo) as sk:       # the top slot and the tip's, short of the web
+            sk.polyline([P(f"-{g}", f"-{hw} + web_h"), P("0", f"-{hw} + web_h"), P("0", hw), P(L, hw),
+                         P(L, f"{hw} + {g}"), P(f"-{g}", f"{hw} + {g}")])
+        s.extrude(f"{tag} slot", f"{tag} slot profile", "wall + 0.2", operation="cut", targets=["shell"])
+        with s.sketch(f"{tag} under slot profile", "YZ", offset=xo) as sk:  # the slot under the beam in the print
+            sk.polyline([P(f"-{g}", f"-{hw} - {g}"), P(L, f"-{hw} - {g}"), P(L, f"-{hw}"), P(f"-{g}", f"-{hw}")])
+        s.extrude(f"{tag} under slot", f"{tag} under slot profile", "wall + 0.2", operation="cut", targets=["shell"])
+        # the catch: the beam's end below the hold face, standing lock_d inside the wall
+        xc = "inner_x - lock_d" if side == "R" else "-inner_x - 0.1"
+        with s.sketch(f"{tag} catch profile", "YZ", offset=xc) as sk:
+            sk.polyline([P("0", f"-{hw}"), P("0", hw), P("catch_s1", hw), P("catch_s0", f"-{hw}")])
+        s.extrude(f"{tag} catch", f"{tag} catch profile", "lock_d + 0.1", operation="join", targets=["shell"])
+        sg = "" if side == "R" else "-"
+        lo = "snap_z0 - snap_w - 1"
+        pts = [(f"{sg}(inner_x - lock_d - 0.1)", "snap_hold_z - lock_h + 0.1"), (f"{sg}inner_x", "snap_hold_z - lock_h - lock_d"),
+               (f"{sg}inner_x", lo), (f"{sg}(inner_x - lock_d - 0.1)", lo)]
+        _xz(s, f"{tag} lead-in", f"{Y} - catch_dy0 - 1", "catch_dy0 + catch_dy1 + 2", pts, operation="cut", targets=("shell",))
+        # the catch's print-down side (its upper front edge), bevelled 45 deg in the plane square to the beam
+        plane = {"origin": [0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, v("cos_t"), -v("sin_t")]}
+        u0 = f"{Y} * cos_t - snap_z0 * sin_t - {hw}"                        # the beam's upper front edge, in the plane's y
+        xw = "inner_x" if side == "R" else "-inner_x"
+        xi = "inner_x - lock_d - 0.1" if side == "R" else "-inner_x + lock_d + 0.1"
+        with s.sketch(f"{tag} catch bevel profile", plane, offset=f"{Y} * sin_t + snap_z0 * cos_t - 1") as sk:
+            sk.polyline([(xw, u0), (xi, f"{u0} + lock_d + 0.1"), (xi, f"{u0} - 1"), (xw, f"{u0} - 1")])
+        s.extrude(f"{tag} catch bevel", f"{tag} catch bevel profile", "catch_s1 + 2", operation="cut", targets=["shell"])
+        # the base: the ledge (a notch in the rail's outer face over the catch) and the release pocket under it
+        xn = "inner_x - lock_d - clr_snap" if side == "R" else "-(tub_x + iwall) - 0.1"
+        s.box(f"{tag} ledge", [xn, f"{Y} - catch_dy0 - clr_snap", "snap_hold_z - lock_h - lock_d - clr_snap"],
+              ["tub_x + iwall + 0.1 - (inner_x - lock_d - clr_snap)", "ledge_span", "lock_h + lock_d + clr_snap + lock_play"],
+              operation="cut", targets=[BASE])
+        xr = "tub_x + rail_skin" if side == "R" else "-inner_x"
+        s.box(f"{tag} release pocket", [xr, f"{Y} + release_dy - release_w / 2", "-form_over"],
+              ["release_t", "release_w", "snap_hold_z + lock_play + form_over"], operation="cut", targets=[BASE])
+
+
+def springs(v) -> dict[str, dict]:
+    """SPRINGS entries for the snaps: part, the beam's axis (design frame), t, deflection, L."""
+    return {f"hood snap {sn['side']}{sn['n']}": {"part": "shell", "axis": (0.0, v("sin_t"), v("cos_t")), "flex": (1.0, 0.0, 0.0),
+                                                   "t": v("wall"), "delta": v("lock_d"), "L": v("snap_arm")} for sn in SNAPS}
+
+
+def side_lips(s: Script) -> None:
+    """The side walls' feet: each sits between the rail (inside, clr_remove) and an outer lip on the base's floor edge
+    (outside, clr_remove), the wall's foot rebated on its outer face to hood_foot_t. Rigid: the joint takes racking
+    without the snaps."""
+    p = s.param
+    p("side_lip_h", 1.2, "the base's outer lip under each side wall: its height over the floor")
+    p("side_lip_t", 0.8, "the base's outer lip: its thickness (two lines)")
+    p("hood_foot_t", "wall - side_lip_t - clr_remove", "derived: the side wall's foot inside the lip")
+    for side, xl, xr in (("R", "W / 2 - side_lip_t", "inner_x + hood_foot_t"), ("L", "-W / 2", "-W / 2 - form_over")):
+        s.box(f"Side lip {side}", [xl, "wrap_d", "floor_t - 0.5"], ["side_lip_t", "D - 2 * wrap_d", "side_lip_h + 0.5"],
+              operation="join", targets=[BASE])
+        s.box(f"Hood foot rebate {side}", [xr, "hood_wall_y0 - form_over", "floor_t - form_over"],
+              ["W / 2 + form_over - inner_x - hood_foot_t", "hood_wall_y1 - hood_wall_y0 + 2 * form_over", "side_lip_h + clr_remove + form_over"],
+              operation="cut", targets=["shell"])

@@ -31,6 +31,7 @@ from pathlib import Path
 
 import airq
 import airq_face as F
+import airq_hold as H
 import board_sources as B
 import enclosure_common as C
 import encbuild
@@ -270,18 +271,22 @@ def usb_expect(s) -> dict:
 def low_probes(s) -> list[dict]:
     """Nothing opens below grille_min_z: a box under the line over each wall's face must be all
     material. The lip and the rear wall are the base's (between the corners' rounds, over the bed bevel); the
-    right side is the rail (the base's), the shell's wall between the base's corner wraps, and the wraps
-    themselves past their rounds (the seams between them are parting lines, clr_remove wide)."""
+    right side is the rail's inner skin (the base's; the snaps' release pockets lie outside it), the shell's wall
+    between the base's corner wraps (its foot inside the base's side lip, its full thickness over the lip) and the
+    lip, and the wraps themselves past their rounds (the seams between them are parting lines, clr_remove wide)."""
     z = "grille_min_z"
     return [_box("low_lip", "-W / 2 + r_plan", "0", "reveal", "W / 2 - r_plan", "wall", z),
             _box("low_rear", "-W / 2 + r_plan", "D - wall", "reveal", "W / 2 - r_plan", "D", z),
-            _box("low_rail", "tub_x", "wall", "0", "tub_x + iwall", "D - wall", z),
-            _box("low_side", "inner_x", "hood_wall_y0", "floor_t", "W / 2", "hood_wall_y1", z),
+            _box("low_rail", "tub_x", "wall", "0", "tub_x + rail_skin", "D - wall", z),
+            _box("low_side", "inner_x", "hood_wall_y0", "floor_t", "inner_x + hood_foot_t", "hood_wall_y1", z),
+            _box("low_side_up", "inner_x", "hood_wall_y0", "floor_t + side_lip_h + clr_remove", "W / 2", "hood_wall_y1", z),
+            _box("low_side_lip", "W / 2 - side_lip_t", "hood_wall_y0", "floor_t", "W / 2", "hood_wall_y1", "floor_t + side_lip_h"),
             _box("low_wrap_f", "inner_x", "r_plan", "reveal", "W / 2", "wrap_d", z),
             _box("low_wrap_r", "inner_x", "D - wrap_d", "reveal", "W / 2", "D - r_plan", z)]
 
 
-LOW_PARTS = {"low_lip": "base", "low_rear": "base", "low_rail": "base", "low_side": "shell",
+LOW_PARTS = {"low_lip": "base", "low_rear": "base", "low_rail": "base", "low_side": "shell", "low_side_up": "shell",
+             "low_side_lip": "base",
              "low_wrap_f": "base", "low_wrap_r": "base"}
 
 
@@ -334,6 +339,23 @@ def sweeps(s, riders: tuple = SHELL_RIDERS) -> list[dict]:
             b.append({"command": "solid.move", "params": {"name": f"{tag}_up_{dz}", "bodies": [body], "translate": [0, 0, dz],
                                                           "copy": True, "body_name": f"{tag}_up_{dz}"}})
     return b
+
+
+def catch_trims(s) -> list[dict]:
+    """Cut the snaps' catches off the shell's raised copies (as snapfit.barb_trims does the mini's barbs): a catch
+    camming over the rail and the zone wall on its 45 deg lead-in is how the hood goes on, not a collision; the beams
+    stay in their walls, so the copies still show the way clear. The catches' fit is checked at rest."""
+    out = []
+    for dz in SWEEP_DZ:
+        body = f"shell_up_{dz}"
+        for sn in H.SNAPS:
+            x0, x1 = ("inner_x - lock_d - 0.2", "inner_x") if sn["side"] == "R" else ("-inner_x", "-inner_x + lock_d + 0.2")
+            Y = sn["y"]
+            out.append({"command": "solid.box", "params": {
+                "name": f"{body} trim catch {sn['side']}{sn['n']}", "corner": [x0, f"{Y} - catch_dy0 - 0.5", f"snap_z0 - snap_w + {dz}"],
+                "length": f"({x1}) - ({x0})", "width": "catch_dy0 + catch_dy1 + 1", "height": "snap_hold_z + 0.2 - (snap_z0 - snap_w)",
+                "operation": "cut", "targets": [body]}})
+    return out
 
 
 NUDGE = 0.05            # review N1: the shell nudged this far each way (less than clr_remove)
@@ -1012,7 +1034,7 @@ def check_script(save: Path = CHECK_SC, budget_s: float = 900) -> dict:
             params["configuration"] = pl["configuration"]
         steps.append({"command": "component.insert_design", "params": params})
     steps.append({"command": "parameters.change", "params": {"changes": {n: "0 mm" for n in SQUEEZES}}})
-    steps += keepouts(s) + air_probes(s) + sweeps(s) + ffc_body(s)
+    steps += keepouts(s) + air_probes(s) + sweeps(s) + catch_trims(s) + ffc_body(s)
     names = check_bodies(s)
     mark = {"interference": len(steps)}
     steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": exclusions(names)}})
