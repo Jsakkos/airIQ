@@ -128,11 +128,11 @@ def cam(centre, az, el, dist=420.0):
 
 def render(design: str, out: Path, cam_angles=(-32.0, 22.0), size=(1400, 1000), zoom=1.0, exploded=False) -> Path:
     """One model on a white ground: azimuth/elevation in degrees, front face to the camera's left-front.
-    design "airq-mini-b1" is model B revision 1 (shape_layout_b1.layout_b1); "airq-mini-b" is the shape study's B."""
+    "airq-mini-b" (and the alias "airq-mini-b1") is model B revision 1, placed with shape_layout_b1.layout_b1."""
     import shape_layout as SL
     import shape_layout_b1 as SLB1
-    layout = {"airq-mini-a": SL.layout_a, "airq-mini-b": SL.layout_b, "airq-mini-b1": SLB1.layout_b1}[design]()
-    design = "airq-mini-b" if design == "airq-mini-b1" else design
+    design = "airq-mini-b" if design == "airq-mini-b1" else design   # airq-mini-b.sc is revision 1 now
+    layout = {"airq-mini-a": SL.layout_a, "airq-mini-b": SLB1.layout_b1}[design]()
     pl = pv.Plotter(off_screen=True, window_size=size)
     pl.set_background("white")
     pl.enable_anti_aliasing("ssaa")
@@ -146,9 +146,10 @@ def render(design: str, out: Path, cam_angles=(-32.0, 22.0), size=(1400, 1000), 
 
 
 def render_pair(out: Path, cam_angles=(-32.0, 22.0), size=(1800, 1000), gap=22.0) -> Path:
-    """A and B side by side (A left), one scale, standing on one shelf line."""
+    """A and B revision 1 side by side (A left), one scale, standing on one shelf line."""
     import shape_layout as SL
-    la, lb = SL.layout_a(), SL.layout_b()
+    import shape_layout_b1 as SLB1
+    la, lb = SL.layout_a(), SLB1.layout_b1()
     pl = pv.Plotter(off_screen=True, window_size=size)
     pl.set_background("white")
     pl.enable_anti_aliasing("ssaa")

@@ -1964,7 +1964,8 @@ The owner's revision of B. The look is the same upright slab; the construction i
 | Back: the plug well, the cable channel and notch, the outlet band, the seam | ![B1 back](../docs/user-guide/img/study_b1_back.png) |
 
 The older `study_b*.png` and `study_ab.png` above show B as first built; the "Printing", "Assembly" and "Notes" parts below
-that follow also describe the first build. Revision 1 has no sliced Bambu project yet: slice it yourself from the exports.
+that follow also describe the first build. Revision 1 has no sliced Bambu project yet: slice it yourself from the exports. `enclosure/print/airq-mini-b.p1s.gcode.3mf`
+(and the one-plate `airq-mini-ab` project) is the first build, not revision 1: do not print it for this design.
 
 **The parts** (`enclosure/export/airq-mini-b-*.{3mf,step}`):
 
@@ -1994,8 +1995,8 @@ coupon. Check:
 
 1. Slide the hood piece onto the base piece. Both snaps click, and both hold when you pull the pieces apart.
 2. Push a 2-3 mm flat screwdriver into the slot in the base's floor, one side at a time. Each snap lets go.
-3. Push the real board's bare edge into the grip coupon. It should go in with a firm push. Turn the coupon upside down and
-   tap it: the board must stay in.
+3. Push the real board into the grip coupon by its lower end, parts face against the rigid wall and bare face against the
+   bump. It should go in with a firm push. Turn the coupon upside down and tap it: the board must stay in.
 
 Why these three:
 
@@ -2004,7 +2005,14 @@ Why these three:
   its lower end clamps it: a sprung lip with a bump on the board's bare face, against a rigid wall on its parts face, in
   the strip between parts U3 and R11.
 - The grip holds by friction, about 0.5 N with a thin board and up to about 1.2 N with a thick one (board 1.6 +/- 0.16 mm).
-  It does not snap into anything. If the board is loose, raise `detent_h` (0.3) in `hood_base.py`.
+  It does not snap into anything. If the board is loose in the coupon, stop and report it before changing anything.
+  - If you do change it: `detent_h` (0.3, in `hood_base.py`) sets the bump's bite and the hold. Raise it by at most about
+    0.05, to 0.35. The lip's strain must stay at or under 0.02 with a thick board: it is 0.0169 at 0.3, 0.0187 at 0.35 and
+    reaches 0.02 at about 0.384, so 0.4 (0.0206) is too much for PETG. At 0.35 the hold is about 0.73 N with a thin
+    board (0.53 N at 0.3).
+  - `detent_h` is global: it also sets the bump height and the joint's grip. Rebuild with
+    `uv run --with pyyaml python enclosure/build.py airq-mini-b` and `... airq-mini-b-joint`, and print the grip coupon again
+    before the real parts. The committed-design tests fail until the `.sc` and exports are rebuilt.
 
 **Assembly:**
 
