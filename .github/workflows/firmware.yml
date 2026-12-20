@@ -43,12 +43,18 @@ jobs:
           key: esphome-2026.11.1-${{ hashFiles('firmware/esphome/**/*.yaml') }}
           restore-keys: esphome-2026.11.1-
       - run: pip install esphome==2026.11.1
-      - name: Use example secrets with a throwaway API key
+      - name: Use example secrets with throwaway API keys
         working-directory: firmware/esphome
         run: |
           cp secrets.example.yaml secrets.yaml
-          KEY=$(python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())")
-          sed -i "s|^api_key:.*|api_key: \"$KEY\"|" secrets.yaml
+          # One fresh key per *_api_key entry (each device file has its own).
+          python - <<'EOF'
+          import base64, os, re
+          s = open("secrets.yaml").read()
+          s = re.sub(r'^(\w*api_key):.*$', lambda m: f'{m.group(1)}: "{base64.b64encode(os.urandom(32)).decode()}"', s, flags=re.M)
+          open("secrets.yaml", "w").write(s)
+          EOF
+          grep -c '_api_key:' secrets.yaml
       - name: Validate the HCHO (SEN69C) option
         working-directory: firmware/esphome
         run: |
