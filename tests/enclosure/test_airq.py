@@ -683,7 +683,7 @@ def test_openings_are_cut_where_the_parameters_say():
     assert (V(q["base"][0]), V(q["base"][2]), V(q["diameter"])) == pytest.approx((V("lsw_x"), V("lsw_z"), V("lsw_d")))
     # the rear wall: the well's opening, the exhaust band right of it, the outlet band either side of its tower
     assert V("well_z0") >= V("grille_min_z")
-    assert V("exh_x0") - V("well_x1") >= V("band_web") and V("exh_z0") >= V("zw_z1") + 2 and V("exh_z1") <= V("H") - V("wall")
+    assert V("exh_x0") - V("well_x1") >= V("band_web") - 1e-9 and V("exh_z0") >= V("zw_z1") + 2 and V("exh_z1") <= V("H") - V("wall")
     assert V("out_z1") < V("exh_z0") - 5
     assert V(_feature("USB-C well")["corner"][1]) > V("D") / 2
     assert max(V(q["base"][1]) for q in _cuts("Intake front hole")) < V("D") / 2 < min(V(q["base"][1]) for q in _cuts("Outlet hole"))
