@@ -1,6 +1,7 @@
 """The airQ rework (docs/superpowers/specs/2026-12-20-airq-rework-design.md) must not change the mini's shape studies:
 their scripts' hashes, and the values `shape_layout` reads from the retired `airq_mini` / `airq_mini_check` (its layout
-sources), are pinned at the commit before the rework (49d524d)."""
+sources), are pinned at the commit before the rework (49d524d); B's script at its revision 2 on the base branch (22e6e6d),
+merged in, which this branch leaves as it is."""
 import hashlib
 import json
 
@@ -13,7 +14,7 @@ import shape_layout as SL
 
 GOLDEN = {
     "airq_mini_a": "2907388814df0706377acc6099676561161754d012eafa2e7231ed4844faa0a5",
-    "airq_mini_b": "f035183494fccd23985f2e32f210a4fe0f9a88147d7f4442e494c2bdd111e8e4",
+    "airq_mini_b": "900ba6b0b853b52c15d0c27756ba5fa0b92ecac770994555bd409402434a1856",     # revision 2 (22e6e6d)
     "airq_mini_b_joint": "f2129d7c1fa85783398b8ac5eb9608ed5200e157c18a56b6c5f66d3fad41ad68",
 }
 GOLDEN_MINI = "7a9d340e038569f94a4078f9c4a275ea2df8a5bc2de710d280bce46bb797555e"
