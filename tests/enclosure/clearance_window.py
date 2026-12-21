@@ -4,7 +4,7 @@
 
 sets `clearances.py`'s values (`clr_snap` = `clr_remove` + 0.05, the README's rule) before anything
 imports them, builds both generators' scripts as the fast tests do, and runs every rule test: each
-no-argument test of `test_airq.py`, `test_airq_mini.py` and `test_airq_mini_check.py` (the arithmetic
+no-argument test of `test_airq.py`, `test_airq_form.py` and `test_airq_hold.py` (the arithmetic
 and analytic checks, from the parameters) except those in `NOT_RULES`, which pin a default value or
 a committed file rather than a rule. Prints {test: null if it passes, else its error} as JSON.
 
@@ -21,7 +21,7 @@ import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULES = ("test_airq", "test_airq_mini", "test_airq_mini_check")
+MODULES = ("test_airq", "test_airq_form", "test_airq_hold")
 
 # The coupons' plausible results (R57): the rules should hold over all of it.
 ALIGN = (0.10, 0.20)
@@ -29,11 +29,7 @@ REMOVE = (0.15, 0.30)
 
 # Tests that are not rules: they pin a value at the defaults (the committed numbers the README
 # quotes) or read committed files, so they move with any clearance by design.
-NOT_RULES = {
-    "test_airq_mini::test_lip_18_keeps_three_slot_rows_and_the_plug_under_the_slant_at_15_5": "a counterfactual (the rejected 15.5 lip) at the defaults",
-    "test_airq_mini_check::test_stop_tolerance_keeps_the_light_checks": "slow (22 s); its arithmetic part is `test_stop_clears_the_board_at_its_thickest`",
-    "test_airq_mini_check::test_no_straight_path_between_the_guides": "slow (11 s); run by hand over the window (README)",
-}
+NOT_RULES: dict[str, str] = {}
 
 # A rule that cannot be made independent of the clearances by a local change (R57 point 3) holds
 # only over the windows given here: rectangles (clr_align low, high, clr_remove low, high), the
@@ -45,17 +41,25 @@ WINDOWS: dict[str, tuple[tuple[float, float, float, float], ...]] = {
     # outside it: set ffc_len inside `airq_face.ffc_len_window` and order that (`test_ffc_jog_takes_one_custom_length`
     # holds over the whole window)
     "test_airq::test_ffc_route_length_and_service_lift": ((0.10, 0.20, 0.16, 0.30),),
-    # the guide's delivery (>= 3 % per LED, padded): the tongue narrows with clr_align and the entry gap grows with clr_remove
-    "test_airq::test_guide_delivers_light_to_the_exit": ((0.10, 0.15, 0.15, 0.30), (0.10, 0.20, 0.15, 0.28)),
     # R13: lines from the D2 foot's tail-side face pass behind gap_stop through the gd_clr (clr_remove) slab
     "test_airq::test_ms5611_sees_no_led_or_guide_face": ((0.10, 0.20, 0.15, 0.20),),
     # stated, not a rule: led_mask's leak grows with its gd_clr gap
     "test_airq::test_led_mask_leaks_about_2_percent": ((0.10, 0.20, 0.15, 0.25),),
-    # the mini's SEN66 plug under the slant, and the intake throat (R25) at the tolerance corner
-    "test_airq_mini::test_sen66_plug_clears_the_slant": ((0.10, 0.15, 0.15, 0.30), (0.10, 0.20, 0.15, 0.28)),
-    "test_airq_mini_check::test_intake_throat_keeps_r25": ((0.10, 0.15, 0.15, 0.29), (0.10, 0.20, 0.15, 0.28)),
-    # the firm foam's bound on the mini's top seal (the soft foam specified holds everywhere)
-    "test_airq_mini_check::test_zone_wall_held_down_with_firm_foam": ((0.10, 0.20, 0.18, 0.30),),
+    # the fastener-free airQ (2026-12-20 rework), each where clr_remove eats a fixed thickness or reach:
+    # the light guide's tongue clears the zone wall's ledge by clr_remove in its print turn (gd_* sizes)
+    "test_airq::test_light_guide_prints_standing_on_its_tongue": ((0.10, 0.20, 0.15, 0.25),),
+    # R18's 154.5 mm2 of intake: past 0.25 two more side holes go blind behind the rail (behind_rail, RAIL_AIR):
+    # 149.4 at 0.30 (band_d, band_pitch)
+    "test_airq_form::test_intake_band": ((0.10, 0.20, 0.15, 0.25),),
+    # the angled plug's envelope (plug_out) plus clr_remove behind J1's mouth to the back face
+    "test_airq_form::test_straight_plug_reaches_j1": ((0.10, 0.20, 0.15, 0.25),),
+    # the side wall's foot and the base's lip both two lines (0.8) in the 1.8 wall: hood_foot_t = wall - side_lip_t
+    # - clr_remove (0.75 at 0.25)
+    "test_airq_hold::test_side_walls_located_without_springs": ((0.10, 0.20, 0.15, 0.20),),
+    # the snap holds by lock_d - clr_remove >= 0.4; a deeper catch (lock_d) strains the beam past 2 % (snap_arm)
+    "test_airq_hold::test_snap_holds_20N_and_strain_ok": ((0.10, 0.20, 0.15, 0.25),),
+    # the zone wall's spigots: play 2 clr_align <= 0.31 in their seats (the seat diameters)
+    "test_airq_hold::test_zone_wall_cannot_slide_or_lift": ((0.10, 0.15, 0.15, 0.30),),
 }
 
 
@@ -89,7 +93,7 @@ def _where(exc: BaseException, mod_name: str) -> str:
 def run(align: float, remove: float) -> dict[str, str | None]:
     sys.path[:0] = [str(HERE.parents[1] / "enclosure" / "src"), str(HERE)]
     import clearances
-    if any(m in sys.modules for m in ("enclosure_common", "layout_study", "airq", "airq_mini")):
+    if any(m in sys.modules for m in ("enclosure_common", "layout_study", "airq", "airq_form", "airq_hold")):
         raise RuntimeError("clearance_window.run must set clearances.py's values before the generators are imported")
     clearances.CLR_ALIGN, clearances.CLR_REMOVE, clearances.CLR_SNAP = align, remove, round(remove + 0.05, 6)
     out: dict[str, str | None] = {}
