@@ -1,18 +1,17 @@
 """Clean assembly views: the printed parts and the electronics references, no check probes.
 Writes enclosure/.build/<model>-assembly.sc (closed) and <model>-assembly-open.sc (shell lifted).
-    uv run --with pyyaml python enclosure/src/assembly_view.py [airq|airq-mini ...]
+    uv run --with pyyaml python enclosure/src/assembly_view.py [airq]
 """
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-import airq, airq_mini, airq_check as A, airq_mini_check as M, encbuild
+import airq, airq_check as A, encbuild
 from sclib import ENCLOSURE
 
 EPD = ["epd_panel", "epd_active_area", "epd_tail_block", "epd_tail_folded", "epd_tail_folded_stiffener",
        "epd_tail_folded_contacts", "fpc_adapter_pcb", "fpc_adapter_zif_tail", "fpc_adapter_zif_ffc"]
 MODELS = {   # stem -> (design module, check module, squeezes, bodies that ride in the shell, lift mm)
     "airq": (airq, A, A.SQUEEZES, ["shell", "orange_dot", "light_guide", "led_mask", "gap_stop", *EPD], 45),
-    "airq-mini": (airq_mini, M, M.SQUEEZES, ["shell", "orange_dot", "light_guide_co2", "light_guide_pm", "guide_stop"], 40),
 }
 
 def commands(model, lift, save):

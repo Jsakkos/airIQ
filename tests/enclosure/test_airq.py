@@ -20,38 +20,57 @@ import yaml
 import airq
 import airq_check
 import airq_face as F
+import airq_hold as H
 import board_sources as B
 import encbuild
 import layout_study as L
 import ref_epd
 import ref_sen66
-import ref_sfa40
 from sclib import ENCLOSURE, REPO, interface
 
 S = airq.build()
 V = S.v
-GROMMETS = ["grommet_zone_a", "grommet_zone_b", "grommet_j4_a", "grommet_j4_b", "grommet_tongue_a", "grommet_tongue_b"]
-BODIES = ["shell", "base_plate", "zone_wall", "sen66_top_seal", "zone_seal", "sen66_foam", "gasket_out", "gasket_in", "sen66_pad", "hcho_lid",
-          *GROMMETS, "light_guide", "crease_seal", "led_mask", "gap_stop", "orange_dot"]
-TPU = ["gasket_out", "gasket_in", *GROMMETS]
 # positions Task 3b needs (task-3-scope, M6), fixed here as parameters
 FACE = ["panel_x0", "panel_s0", "bezel", "window_xc", "pocket_x0", "pocket_x1", "led_f0", "led_h_slot", "led_len", "led_z",
         "guide_t", "adapter_x", "adapter_s", "adapter_t", "ffc_len", "j7_x0", "j7_x1", "sw_x", "sw_z", "dot_f", "dot_d",
-        "lsw_x", "lsw_z", "lsw_d", "slot_row1_z", "slot_row2_z", "row_x0", "row_x1", "lsw_gap_x0", "lsw_gap_x1",
-        "out_gx0", "out_gx1", "out_gz0", "out_gz1", "out_pitch", "out_n", "exh_x0", "exh_x1", "exh_z0", "exh_z1",
-        "usb_x", "usb_z", "usb_well", "usb_chamfer",
-        "win_x0", "win_x1", "win_s0", "win_s1", "win_chamfer",
+        "lsw_x", "lsw_z", "lsw_d", "in_z0", "in_z1", "in_f_x0", "in_f_x1", "in_s_y0", "in_s_y1",
+        "out_z0", "out_z1", "out_x0", "out_xm0", "out_xm1", "out_x1", "exh_x0", "exh_x1", "exh_z0", "exh_z1",
+        "usb_x", "usb_z", "usb_well", "usb_round", "well_x0", "well_x1", "well_z0", "well_z1", "chan_x0", "chan_x1",
+        "win_x0", "win_x1", "win_s0", "win_s1", "win_bevel", "win_r", "win_open_t",
         "ffc_w", "ffc_t", "ffc_r", "ffc_s_c3", "ffc_s_b0", "ffc_t_a", "ffc_x_m", "ffc_xc", "ffc_x_c1", "ffc_insert", "ffc_service_dz",
         "hold_s0", "hold_s1", "hold_t0", "hold_t1", "hold_x0", "hold_x1",
         "led_x0", "led_x1", "led_s0", "led_s1", "gd_t0", "gd_t1", "gd_sg", "gd_s0", "gd_y_e", "gd_l1x0", "gd_l1x1", "gd_l2x0", "gd_l2x1", "crease_y0", "crease_squeeze",
         "dot_s", "flex_s0", "flex_s1", "flex_x0", "flex_x1", "flex_stop", "y_pad", "sw_tip", "rod_y0"]
 
 
+FORBIDDEN_FEATURE = re.compile(r"screw|insert|boss|pilot|grommet|gasket|foam|seal|hcho|sfa40|key\b|finger|latch", re.I)
+FORBIDDEN_PARAM = ("sfa_", "hg_", "lid_", "pad_", "ring_", "wiper_", "grommet", "boss")
+
+
+def _feature_names(s) -> list[str]:
+    return [c["params"]["name"] for c in s.to_dict()["commands"]
+            if c["command"] != "parameters.add" and isinstance(c.get("params"), dict) and "name" in c["params"]]
+
+
+def test_one_build():
+    """The airQ rework (2026-12-20): one fastener-free build named airq, no variant switch."""
+    assert airq.build.__code__.co_argcount == 0
+    assert S.design == "airq"
+
+
+def test_bodies():
+    assert set(S.bodies) == {"shell", "dot", "base", "zone_wall", "light_guide", "led_mask", "gap_stop", "adapter_keeper"}
+
+
+def test_no_fastener_seal_or_sfa40_feature():
+    assert not [n for n in _feature_names(S) if FORBIDDEN_FEATURE.search(n)]
+    assert not [n for n in S.params if n.startswith(FORBIDDEN_PARAM)]
+
+
 def test_bodies_and_plan_parameters():
-    assert S.bodies == BODIES
     # the plan's names (Task 4 reuses them); the plan's `floor` is floor_t (SolidCraft reserves floor)
     for name in ("W", "D", "H", "tilt_deg", "wall", "floor_t", "grille_min_z", "slot_w",
-                 "clr_align", "clr_remove", "clr_snap", "lip", "gasket_squeeze"):
+                 "clr_align", "clr_remove", "clr_snap", "lip"):
         assert name in S.params, name
     for name in FACE:
         assert name in S.params, name
@@ -88,13 +107,13 @@ def test_sen66_pose_keeps_r17_and_the_zone_rule():
     assert V("board_z0") >= V("zw_z1")                         # the zone rule: electronics above
     y_slant = (V("zw_tf") + V("zone_t") + (V("sen_top") - V("lip")) * V("sin_t")) / V("cos_t")
     assert V("sen_y0") >= y_slant                              # its front top edge behind the slant
-    assert V("sen_x0") >= -V("tub_x") and V("sen_x1") <= V("hx0") - V("iwall")
+    assert V("sen_x0") >= -V("tub_x") and V("sen_x1") <= V("tub_x")
 
 
 def test_positions_are_read_from_their_sources():
     """R27: every board and reference position the design uses equals its source."""
     main, tongue = interface()["mechanical"]["main"], interface()["mechanical"]["tongue"]
-    sen, sfa, epd = ref_sen66.build().v, ref_sfa40.build().v, ref_epd.build().v
+    sen, epd = ref_sen66.build().v, ref_epd.build().v
     x0, ztop = V("board_x0"), V("board_z0") + V("board_t")
     assert V("sw_x") - x0 == main["button"]["actuator_center_x"]
     assert V("sw_z") - ztop == pytest.approx(main["button"]["actuator_center_z"])
@@ -109,7 +128,6 @@ def test_positions_are_read_from_their_sources():
     assert V("sen_top") - V("outlet_z") == pytest.approx(sen("outlet_y"))
     assert V("outlet_d") == sen("outlet_d")
     assert V("panel_x0") + V("panel_l") - V("window_xc") == pytest.approx(epd("va_far") + epd("va_w") / 2)
-    assert V("sfa_w") == sfa("board_w") and V("sfa_cap") == pytest.approx(sfa("sensor_top"))
     h = main["mounting_holes"]["centers"]
     assert (V("h1_x") - x0, V("board_y0") + V("board_d") - V("h1_y")) == pytest.approx(tuple(h[0]))
     # U2 (buck): layout.yaml placement and its footprint's courtyard (interface.yaml has no U2)
@@ -160,68 +178,28 @@ def test_generator_retypes_no_board_numbers():
 def test_distances_answered_by_the_layout():
     d = airq_check.distances(S)
     assert d["antenna_to_sen66"] >= 15 and d["antenna_to_usb_plug"] >= 15          # R12
-    assert d["antenna_to_bosses_and_screws"] >= 15 and d["antenna_to_standoff_screws"] >= 15
-    assert d["antenna_to_sfa40"] >= 15                                              # metal kept out of the 15 mm too
     assert d["tongue_to_u3"] >= 20 and d["tongue_to_u2"] >= 20                     # plan
     assert d["h1_to_usb_c_centre"] <= 8.0                                            # support boss within 8 mm
     assert d["h1_free_above_plenum"] <= 2.5                                         # M7: braced to 2.1 under the board
     assert 0 < d["antenna_end_to_rear_wall"] < 1.0
 
 
-def test_grilles_r18_and_10_mm_rule():
-    d = airq_check.distances(S)
-    assert d["outlet_grille_open_mm2"] >= 660.1                                     # R18: 2 x 330.1
-    sfa = ref_sfa40.build().v
-    assert d["hcho_grille_open_mm2"] >= 2 * sfa("opening_l") * sfa("opening_w")     # 2 x the SFA40's opening
-    assert min(d["hcho_grille_lower_edge_z"], d["outlet_grille_lower_edge_z"], V("slot_row1_z"),
-               V("lsw_z") - V("lsw_d") / 2, V("exh_z0")) >= V("grille_min_z")       # 10 mm rule
-    assert V("out_gx1") <= V("tub_x") - 2.0                                          # the grille stays in the plenum
-    assert V("exh_z0") > V("zw_z1") + 2.0                                            # the exhaust stays apart (R26)
-    # N7: the intake slots (lip's outer face, y 0) and the outlet slots (rear wall's outer face, y D)
-    assert d["intake_to_outlet_grille"] == V("D") >= 20
-
-
-def test_intake_rows_r18():
-    """R18: the intake rows' open area is at least 2 x the inlets' 77.3 (split from the grilles' test, R57: the
-    rows run between the boss pockets, which move with clr_remove; with in_n_l 4 (one bar fewer a row) it keeps
-    157.7 at the defaults and 157.2 at clr_remove 0.30)."""
-    assert airq_check.distances(S)["intake_open_mm2"] >= 154.5                       # R18: 2 x 77.3
-
-
-def test_r26_alternatives_worked():
-    """R26: the HCHO pocket's alternatives with numbers; only the chosen one keeps 660.1."""
-    rows = L.hcho_alternatives(airq.MODEL)
-    assert [r["meets"] for r in rows] == [False, False, False, False, True]
-    assert rows[-1]["open_50"] == pytest.approx(airq_check.distances(S)["outlet_grille_open_mm2"])
-    assert not rows[1]["fits"] and not rows[3]["fits"]
-    # the reason the ports turned to the rear: the front layer cannot reach 330.1 (R25)
-    assert L.front_layer(airq.MODEL, 20.0, under_ledge=True) < 330.1
-
-
 def test_air_paths_by_their_parameters():
     """R25 from the parameters (the check design measures the same on the geometry)."""
     assert V("port_gap") * (V("zw_z0") - V("floor_t")) >= 77.3                       # inlets: the gap
-    assert math.pi * V("ring_bore") ** 2 / 4 >= 330.1                                # outlet: the ring's bore
-    assert V("ring_bore") > V("outlet_d")
-    sfa = ref_sfa40.build().v
-    assert V("sfa_w") * V("hcho_air") >= sfa("opening_l") * sfa("opening_w")         # HCHO: over the cap
+    assert math.pi * V("outlet_bore_d") ** 2 / 4 >= 330.1                            # outlet: the plate's bore
+    assert V("outlet_bore_d") > V("outlet_d")
 
 
 def test_tongue_leaves_the_intake_rows_open():
-    """M4: the tongue is set back from the lip; the slots in front of it feed a channel whose
-    side exits pass at least their open area."""
-    exits = 2 * V("tongue_gap") * (V("ledge_z0") - V("lid_z0") - V("lid_t"))
-    span = V("tongue_x1") - max(V("tongue_x1") - V("tongue_w"), V("lsw_gap_x1"))
-    in_front = 2 * V("slot_w") * (span - V("slot_bar"))
-    assert exits >= in_front
+    """M4: the tongue is set back from the lip; the band's holes in front of it (and the light window) feed a channel
+    whose side exits pass at least their open area."""
+    exits = 2 * V("tongue_gap") * (V("ledge_z0") - V("tongue_z0") - V("tongue_t"))
+    x0, x1 = V("tongue_x1 - tongue_w"), V("tongue_x1")
+    n = sum(1 for u, _, _ in airq.BANDS["intake"]["holes"]["intake front"] if x0 <= u <= x1)
+    in_front = n * math.pi * V("band_d") ** 2 / 4 + math.pi * V("lsw_d") ** 2 / 4
+    assert n > 0 and exits >= in_front
     assert V("tongue_z0") + V("tongue_t") + V("tongue_parts_h") <= V("ledge_z0")     # under the ledge
-
-
-def test_shell_lowers_onto_the_base():
-    """I1, R24 (arithmetic; the check design sweeps it): the shell goes on from above along -z:
-    its floor bosses pass the zone wall's notches, clear of the board's footprint, and the rear
-    boss stays above and left of the board."""
-    assert airq_check.insertion_probe(S) == []
 
 
 def _feature(name):
@@ -231,160 +209,33 @@ def _feature(name):
 def test_shell_keeps_clr_remove_off_its_datums():
     """Review N1: the shell sits on the floor (z) and against the rear wall's front face (y); at
     the lip it keeps clr_remove: its side walls end clr_remove behind the lip's inner face, its
-    slope stops crease_gap above the lip's top (a fixed gap since R57), and the lip is recessed clr_remove round the bosses."""
+    slope stops crease_gap above the lip's top (a fixed gap since R57)."""
     lip = _feature("Lip to the base")
     y1 = V(lip["corner"][1]) + V(lip["width"])
     z1 = V(lip["corner"][2]) + V(lip["height"])
     assert y1 == pytest.approx(V("wall") + V("clr_remove")) and z1 == pytest.approx(V("lip") + V("crease_gap"))
     crease = _feature("Crease seat")
     assert V(crease["corner"][2]) + V(crease["height"]) == pytest.approx(V("lip") + V("crease_gap"))
-    rec = _feature("Boss clearance 1")
-    assert V(rec["corner"][1]) == pytest.approx(V("wall") - V("clr_remove"))           # the boss's front is at wall
-    assert V("boss_y") - V("boss_d") / 2 == pytest.approx(V("wall"))
-    assert V(rec["length"]) >= V("boss_d") + 2 * V("clr_remove") - 1e-9
     # the datums: the side walls end on the rear wall (y) and stand on the floor (z)
     assert V(_feature("Rear wall seat")["corner"][1]) == pytest.approx(V("D") - V("wall"))
     assert V(_feature("Floor seat")["height"]) - V("wall") == pytest.approx(V("floor_t"))
 
 
-def test_hcho_window_shows_only_the_rail_and_the_zone_wall():
-    """Review N2: each step of the HCHO window covers its grille slot and stops under the top of
-    what stands behind it (the right rail, which follows the zone wall's underside, then the zone
-    wall's end face), so the window does not open the electronics zone."""
-    vert = V("zone_t") / V("sin_t")                                       # the slant's height through its thickness
-    prev = V("grille_min_z")
-    for i, (y_lo, y_hi, top) in enumerate(airq.window_steps()):
-        slot_y = f"cy0 + 0.6 + {i} * hg_pitch"
-        slot_top = V(f"{airq.C.z_under(slot_y)} - hg_margin")
-        assert V(y_lo) <= V(slot_y) and V(slot_y) + V("slot_w") <= V(y_hi)            # the slot is inside its step
-        assert V(top) > slot_top > prev                                            # the slot is open, the steps rise
-        assert V(top) <= V(airq.C.z_under(y_lo)) + min(vert, V("ledge_t"))            # backed at its lowest corner
-        prev = slot_top
-
-
 def test_cables_install_with_their_plugs_on():
-    """Review I2: every cable crossing a sealed wall goes in with both plugs on.
-    - The lid's hole passes the Qwiic plug (its section, the receptacle's, + clr_remove a side):
-      the lid goes on over the SFA40's cable to the tongue.
-    - The zone wall's drawer and the HCHO pocket's J4 notch are open to an edge (the zone wall's
-      left end, the wall's top), so their cables are laid in from the side: no plug passes them
-      (the GH plug, up to 10.75 x 4.25, passes no closed opening at all).
-    - Every grommet is two halves split along its cables, so it closes round them."""
-    assert V("lid_hole_l") >= V("qw_plug_w") + 2 * V("clr_remove") - 1e-9
-    assert V("lid_hole_w") >= V("qw_plug_t") + 2 * V("clr_remove") - 1e-9
-    assert (V("qw_plug_w"), V("qw_plug_t")) == (6.0, 2.95)                          # the check design's own envelopes
+    """Review I2: the zone wall's drawer is open to its left end, so its cables are laid in from the side: no plug
+    passes a closed opening (the GH plug, up to 10.75 x 4.25, passes none at all)."""
     notch = _feature("Drawer notch")
     assert V(notch["corner"][0]) < V("-inner_x + clr_remove")                     # through the zone wall's left end
     assert V(notch["corner"][0]) + V(notch["length"]) == pytest.approx(V("pt_x1"))
-    j4 = _feature("J4 notch")
-    assert V(j4["corner"][2]) + V(j4["height"]) > V("lid_z0")                     # through the wall's top
-    assert V("j4n_w") >= V("cable_qw_d") + 1.6 - 1e-9
-    assert [n for n, *_ in airq_check.PLUG_PASSES] == ["plug_lid"]
-    for a, b in (("grommet_zone_a", "grommet_zone_b"), ("grommet_j4_a", "grommet_j4_b"), ("grommet_tongue_a", "grommet_tongue_b")):
-        assert a in S.bodies and b in S.bodies
+    assert airq_check.PLUG_PASSES == ()
 
 
-def test_grommets_squeeze_and_are_held():
-    """Review N4: each grommet is sized at contact plus gasket_squeeze on the faces it seals (the
-    check's touch run proves the contacts) and is held: the drawer halves' ribs sit in the notch's
-    grooves (clr_align round them, inside the zone wall's thickness), the J4 halves straddle the
-    wall with flanges under the lid, the lid halves have a flange over the lid and a barb under it
-    clear of the SFA40's plug."""
-    assert V("groove_d") > V("clr_align") and V("groove_w") - 2 * V("clr_align") >= 0.45
-    assert V("groove_w") < V("zone_t") - 0.8                                           # the zone wall keeps 0.5 a side
-    assert V("pt_y0") - V("groove_d") >= V(airq.C.yb("ledge_z0")) - 1e-9              # the front groove stays in the slant
-    assert V("j4_fl") > 0 and V("tg_fl") > 0 and V("tg_barb") > 0
-    # round 3, B6: the ribs stand groove_d - clr_align proud of the printed face at any squeeze
-    rib = _feature("Zone grommet a")
-    assert "drawer_squeeze + groove_d" in json.dumps(S.commands)
-    assert V("groove_d") - V("clr_align") >= 0.4 and V("bore_squeeze") > 0 and V("grommet_squeeze") <= 0.1
-    sfa_top = V("floor_t") + V("sfa_bt") + airq_check._SFA("qwiic_h")                 # the SFA40's Qwiic plugs' top
-    assert V("lid_z0") - V("tg_barb_t") > sfa_top                                       # the barbs pass over the rear plug
-    pairs = {frozenset(p) for p in airq_check.TOUCHES}
-    for g in GROMMETS:
-        assert any(g in p for p in pairs), g
-
-
-def test_gravity_parts_are_held():
-    """Review N5: nothing that seals rests by gravity alone.
-    - The zone wall sits on the standoffs' spigots and carries pads up to the board: the board's
-      M2 screws clamp it (no gap between its pads and the board's underside).
-    - The HCHO lid and the SFA40 are clamped to the base by two M2 screws from under the floor,
-      through the SFA40's front-left and rear-right holes, into the lid's posts (pilots in them).
-    - The tongue is located by its pocket in the lid and held under the zone wall's pad over its
-      VEML7700, clr_align above it."""
-    pad = _feature("Zone wall pad H1")
-    assert V(pad["base"][2]) + V(pad["height"]) == pytest.approx(V("board_z0"))
+def test_zone_wall_is_held():
+    """Review N5: the zone wall sits on the standoffs' spigots and carries pads up to the board, so the board
+    (held by the base, Task 4) keeps it down: no gap between its pads and the board's underside."""
+    assert _profile_top(S, "Zone wall pad H1") == pytest.approx(V("board_z0"))      # a frustum up to the board
     assert V(_feature("Standoff H1")["height"]) == pytest.approx(V("zw_z0 - floor_t + 0.5"))   # up to the zone wall only
-    assert V("spigot_h") > 0 and V("screw_d") > V("pilot_d")
-    for dx, dy in airq.SFA_SCREWS:
-        i = airq.SFA_HOLES.index((dx, dy)) + 1
-        assert f"SFA40 screw hole {i}" in S.features and f"SFA40 hold-down {i} pilot" in S.features
-        assert f"SFA40 pin {i}" not in S.features
-    assert V("floor_t") - V("head_depth") >= 1.6
-    assert V("lid_pilot_depth") <= V("lid_z0") - V("floor_t") - V("sfa_bt") + V("lid_t") - 0.5      # blind in the post and lid
-    hold = _feature("Tongue hold-down")
-    gap = V(hold["corner"][2]) - (V("tongue_z0") + V("tongue_t") + V("tongue_parts_h"))
-    assert gap == pytest.approx(V("clr_align"))
-    assert V(hold["corner"][1]) + V(hold["width"]) <= V(airq.C.yb("ledge_z0"))        # under the ledge
-    assert 0 < V("tongue_recess") < V("lid_t")
-    assert "Tongue pin" not in S.features                                          # the lid's top is flat: prints top down
-
-
-def test_screw_heads_leave_a_floor():
-    assert V("floor_t") - V("head_depth") >= 1.6                                   # M5: >= 1.6 under the head
-
-
-def test_gaskets_have_a_squeeze_and_seats():
-    """I3/R9: the TPU parts are sized at contact plus their squeeze; the check runs at 0."""
-    assert V("gasket_squeeze") > 0 and V("seat_d") > 0 and V("wiper_squeeze") > 0 and V("pad_squeeze") > 0
-    first = json.dumps(airq_check.check_script()["commands"][6])
-    assert all(n in first for n in airq_check.SQUEEZES)
-
-
-def test_sen66_held_over_its_depth_tolerance():
-    """I3(b): the port face rests on the outlet ring's land (ring_preload 0: the ring is the stop),
-    so the seals see the same port face at 20.8, 21.3 and 21.8 deep; the pad at the front takes the
-    tolerance between 33 and 67 % compression; a 21.8 module still clears the guide rail and the
-    zone wall's slant; and the pad's force (through the ring's axis) beats the soft inlet blade's
-    moment, so the module cannot tip or yaw off the ring."""
-    h = airq_check.sen66_hold(S)
-    assert V("ring_preload") == 0 and V("pad_y0") + V("pad_gap") == pytest.approx(V("sen_y0"))
-    comp, give = h["pad_compression"], h["pad_compression_with_give"]
-    assert 0.25 <= min(comp.values()) and max(comp.values()) <= 0.65
-    assert min(give.values()) >= 0.25 and max(give.values()) <= max(comp.values())     # the seat's give keeps it in range
-    assert h["front_clear_rail"] >= V("clr_align") - 1e-9 and h["front_clear_slant"] >= V("clr_align")
-    # round 3: the land stays loaded all round (the reaction inside the land's kern), with margin
-    ro, ri = V("ring_od") / 2, V("ring_bore") / 2
-    assert h["kern"] == pytest.approx((ro ** 2 + ri ** 2) / (4 * ro))
-    assert h["pad_force_min"] == pytest.approx(max(h["wiper_force"]) * (1 + h["arm"] / h["kern"]))
-    assert h["pad_force_spec"] == pytest.approx(airq_check.PAD_MARGIN * h["pad_force_min"])
-    assert h["pad_force_spec"] < airq_check.PAD_FORCE_MAX / 2
-    assert max(h["wiper_force"]) < 1.0
-
-
-def test_pad_seat_is_stiff_and_tied():
-    """Review round 3, B1: the pad's seat is a seat_t plate joined to the left side rail along its
-    height (not a free 1.6 rail), behind the cables' riser and run; its stiffness (two cantilevers,
-    E of PETG) keeps its give under 0.25 at PAD_FORCE_MAX and its root stress across the layers
-    under 8 MPa (creep). B4: its back edge has a 45 deg lead-in that the pad's lower edge meets
-    whatever the module's depth, and its top stays under the drawer's grommet."""
-    h = airq_check.sen66_hold(S)
-    seat = _feature("Pad seat")
-    assert seat["distance"] == "plug_x0 - 1.0 + tub_x + iwall"                    # from the side rail's outer face
-    assert V("seat_t") >= 2.4 and h["seat_k"] >= 50 and h["seat_give"][1] <= 0.25 and h["seat_stress"] <= 8.0
-    assert V("seat_y0") >= V("pt_yh + cable_gh_d / 2") + V("clr_align") - 1e-9       # behind the cables' riser
-    # the lead-in: the pad's front face (free) meets the inclined top for modules up to d_lead deep (21.37 at the
-    # defaults, 21.29 ... 21.44 over the coupons' window); a deeper module puts it in front of the apex (final review I2,
-    # deferred B4): the pad then meets the seat's top first, a first-print item (README)
-    entry = [V("sen_y1") - d - V("pad_t") for d in (V("sen_d") + V("sen_d_tol"), V("sen_d") - V("sen_d_tol"))]
-    assert V("seat_apex_y") < max(entry) < V("pad_y0")                               # the shallowest module meets it
-    d_lead = V("sen_y1 - pad_t - seat_apex_y")
-    assert V("sen_d") - 0.1 < d_lead < V("sen_d + sen_d_tol"), d_lead
-    assert V("seat_y0") < V("seat_apex_y") < V("pad_y0") and V("seat_apex_z") > V("seat_lead_z") > V("outlet_z") + V("pad_h") / 2
-    # its top stays seat_slant_clr under the zone wall's slant (and the drawer grommet's squeezed face)
-    under = V(airq.zt("seat_apex_y", "zw_tf + zone_t")) - V("seat_apex_z")
-    assert under == pytest.approx(V("seat_slant_clr")) and V("seat_slant_clr") > V("gasket_squeeze") / V("sin_t")
+    assert V("spigot_h") > 0
 
 
 def test_plug_room_at_the_deepest_module():
@@ -401,83 +252,17 @@ def test_plug_room_at_the_deepest_module():
     assert V("zone_t") - V("plug_room_d") >= 1.2
 
 
-def test_sfa40_screws_and_feet():
-    """Review round 3, B5: the SFA40's screws are M2 x 6: from the counterbore's floor their tips
-    stay in the posts' pilots (2 mm of thread or more), under the tongue's pocket; their heads stand
-    head_h - head_depth under the floor, less than the felt feet, which they do not sit under (the
-    front feet cover the shell's screws)."""
-    tip = V("head_depth") + V("sfa_screw_l")
-    pilot_top = V("floor_t + sfa_bt - 0.5 + lid_pilot_depth + 0.5")
-    assert V("floor_t + sfa_bt") + 2.0 <= tip <= pilot_top - 0.5
-    assert pilot_top + 0.5 <= V("lid_z0 + lid_t - tongue_recess")                    # material over the pilot, under the tongue
-    assert V("head_h") - V("head_depth") <= V("foot_t") - 0.5
-    feet = [(sx * V("boss_x"), V("boss_y")) for sx in (-1, 1)] + [(sx * V("foot_rx"), V("foot_ry")) for sx in (-1, 1)]
-    for dx, dy in airq.SFA_SCREWS:
-        hx = V(f"sfa_x0 + sfa_hole_in + {dx} * (sfa_w - 2 * sfa_hole_in)")
-        hy = V(f"sfa_y0 + sfa_hole_in + {dy} * (sfa_w - 2 * sfa_hole_in)")
-        assert all(math.hypot(hx - fx, hy - fy) > V("foot_d") / 2 + V("head_d") / 2 for fx, fy in feet)
-    assert V("foot_d") >= V("head_d") + 1.0                                          # the front feet cover the shell's screw heads
-    r = V("foot_d") / 2                                                              # final review I2: and stay on the bottom face
-    assert V("boss_x") + r <= V("W / 2") and V("boss_y") - r >= 0
-    assert V("foot_rx") + r <= V("W / 2") and V("foot_ry") + r <= V("D")
-
-
-def test_seal_forces_stay_small():
-    """Review round 3: the zone seal is closed-cell foam 25 % compressed (TPU 95A at 20 % would push
-    hundreds of N and bow the slotted lip); the drawer grommet's push on the zone wall's sliver is
-    small (the key on the boss pocket would carry it at <= 8 MPa, but as built it is clr_align short of
-    bearing, so the sliver takes it: final review I2); the J4 grommet's stack meets the lid at contact (it no
-    longer lifts it); the foam strip over the SEN66 pushes the zone wall a few N near H1."""
-    f = airq_check.seal_forces(S)
-    assert 0.2 <= f["zone_seal_compression"] <= 0.3 and max(f["zone_seal_n"]) <= 15
-    assert max(f["key_stress_mpa"]) <= 8 and max(f["drawer_front_n"]) <= 60
-    assert f["j4_lid_n"] == 0 and max(f["top_seal_n"]) <= 15
-    j4b = _feature("J4 grommet b")
-    assert V(j4b["corner"][2]) + V(j4b["height"]) == pytest.approx(V("lid_z0"))     # at contact with the lid
-
-
-def test_space_beside_the_ring_is_closed():
-    """Review round 3: the 0.3 gap over the SEN66 joined the space left of the inlet wiper to the
-    inlets' side round the wiper's tip (a 5 mm path). sen66_top_seal closes it across the module's
-    top at the wiper's tip, from the port face to the connector face, so that space reaches only the
-    front plenum, through slits 21 mm long, far from the inlets."""
-    tip0 = V("wiper_x1 - wiper_lean - wiper_w")
-    tip1 = V("wiper_x1 - wiper_lean")
-    assert V("top_seal_x0") <= tip0 - 1.0 + 1e-9 and V("top_seal_x1") >= tip1 + 1.0 - 1e-9
-    seal = _feature("SEN66 top seal")
-    assert V(seal["corner"][1]) == pytest.approx(V("sen_y0")) and V(seal["width"]) == pytest.approx(V("sen_d"))
-    gaps = (V("zone_gap") - 0.1, V("zone_gap") + 0.2)                              # the module's height +0.1 / -0.2
-    assert all(0.15 <= 1 - g / V("top_seal_t") <= 0.7 for g in gaps)
-
-
-def test_inlet_seal_root_and_lead_in():
-    """Review round 3, B3: the inlet seal's root is a root_w foot squeezed root_squeeze into its
-    slot's sides and back (no bypass round it, no travel to eat the preload). B4: its tip has a
-    45 deg lead-in at the top, deeper than its preload, so the module's bottom edge pushes it back."""
-    groove = _feature("Inlet seal groove")
-    assert V(groove["length"]) == pytest.approx(V("root_w")) and V(groove["width"]) == pytest.approx(V("seat_d") + 0.5)
-    assert V("root_squeeze") > 0 and V("root_w") > V("wiper_w")
-    assert V("wiper_lead") > V("wiper_squeeze") + 0.2
-    assert ("gasket_in", "base_plate") in airq_check.TOUCHES
-    assert V("outlet_z") - V("pad_h") / 2 >= V("floor_t") + V("foam") + ref_sen66.build().v("plinth_inset")   # on the plinth
-    # the blade stays out of the inlets' path (R25) and clear of H1
-    assert V("wiper_x1") <= V("inlet_x0") - 1.0 + 1e-9
-    y_h1 = V("h1_y") - V("standoff_d") / 2                                   # H1's front, standing into the gap
-    blade_left = V("wiper_x1 - wiper_w") - (V("plate_y0") - y_h1) * math.tan(math.radians(S.params["wiper_deg"].value))
-    assert blade_left > V("h1_x") + V("standoff_d") / 2
-
-
 def test_face_positions_follow_their_parts():
     assert V("dot_f") == pytest.approx(V("lip") + (V("sw_z") - V("lip")) / V("cos_t"))   # on SW1's push axis
     assert V("sw_x") - V("dot_d") / 2 > V("panel_x0") + V("panel_l") + V("clr_remove") + 1.2   # right of the pocket
-    assert V("slot_row1_z") >= V("grille_min_z")
-    assert V("slot_row2_z") + V("slot_w") <= V("ledge_z0")                           # slots under the ledge
+    zf = airq.BANDS["intake"]["holes"]["intake front"][0][1]
+    assert zf - V("band_d") / 2 >= V("grille_min_z") and zf + V("band_d") / 2 <= V("ledge_z0")   # the band's row under the ledge
     led_inner_z = V("lip") + (V("led_f0") - V("lip")) * V("cos_t") - V("wall") * V("sin_t")
     assert led_inner_z >= V("ledge_z1")                                             # LED slot above the ledge
     s_top = V("panel_s0") + V("panel_w")
     assert V("lip") + s_top * V("cos_t") - (V("bezel") + V("panel_t")) * V("sin_t") <= V("H") - V("wall")
     assert V("adapter_t") <= V("zw_tf")                                             # adapter in front of the zone wall
-    assert V("row_x0") < V("lsw_gap_x0") < V("lsw_x") < V("lsw_gap_x1") < V("row_x1")
+    assert V("in_f_x0") < V("lsw_x") < V("in_f_x1")                                   # the light window in the band
 
 
 def test_window_and_pocket_follow_the_panel():
@@ -488,7 +273,7 @@ def test_window_and_pocket_follow_the_panel():
     assert V("panel_x0") + V("panel_l") - V("win_x1") == pytest.approx(3.00)
     assert V("win_s0") - V("panel_s0") == pytest.approx(3.82) and V("panel_s0") + V("panel_w") - V("win_s1") == pytest.approx(3.82)
     assert V("win_x1") - V("win_x0") == pytest.approx(66.90) and V("win_s1") - V("win_s0") == pytest.approx(29.06)
-    assert V("win_chamfer") < V("bezel")                                    # a land is left at the panel
+    assert V("win_open_t") < V("bezel")                                     # a land is left at the panel
     assert V("pocket_x1") - (V("panel_x0") + V("panel_l")) == pytest.approx(V("clr_remove"))
     assert V("panel_x0") - V("block_out") - V("pocket_x0") == pytest.approx(V("clr_remove"))   # room for the hatched block
     assert V("pocket_x0") >= -V("inner_x") - 1e-9                           # inside the side walls
@@ -547,7 +332,6 @@ def test_ffc_route_length_and_service_lift():
     assert V("ffc_x_m") == pytest.approx(V("adapter_x") + V("ad_l") / 2)
     sv = F.ffc_service(V, g, V("ffc_service_dz"))
     assert sv["ok"] and sv["chain"] - sv["d_lift"] - V("ffc_service_margin") >= 3.0, sv   # service lift: 3 mm over the allowance
-    assert V("ffc_service_dz") <= V("zw_z1") + 1 - (V("floor_t") + V("boss_h"))     # the bosses are still in the zone wall's notches: the shell stays guided
     # the contacts side and pin 1 (hardware/interface.yaml mechanical.main.fpc.pin_order)
     out = F.ffc_pin_outcome()
     assert out == {"creases": 3, "contacts_up": True, "pin1_x": 1, "mirrored": False}
@@ -569,9 +353,12 @@ def test_ffc_jog_takes_one_custom_length():
 
 
 def test_adapter_holder_flanks_the_board():
+    """Task 7: the holder is `adapter_keeper`, a black block stuck on the panel's back by the guide's adhesive pad
+    over the adapter board's upper edge, along its whole length."""
     assert V("hold_s0") - (V("adapter_s") + V("ad_w") / 2) == pytest.approx(V("clr_remove"))      # clr_remove over the upper edge
-    assert V("hold_t0") < V("adapter_t") - V("ad_pcb_t") and V("hold_t1") < V("zw_tf")             # beside the board, short of the zone wall
-    assert V("hold_x0") <= -V("inner_x") and V("hold_x1") == pytest.approx(V("adapter_x") + V("ad_l") / 2)
+    assert V("hold_t0") == pytest.approx(V("gd_t0")) and V("hold_t1") > V("adapter_t") - V("ad_pcb_t")  # pad to past the board's front
+    assert V("hold_t1") < V("zw_tf")                                                               # short of the zone wall's depth
+    assert V("hold_x0") == pytest.approx(V("adapter_x") - V("ad_l") / 2) and V("hold_x1") == pytest.approx(V("adapter_x") + V("ad_l") / 2)
     # it must not sit in the cables' strip (airq cable_params): the arm is above its top end
     assert V("hold_s0") * V("cos_t") + V("lip") - V("hold_t1") * V("sin_t") > V("zw_z1") + 2.6      # z above the strip's top
 
@@ -723,7 +510,7 @@ def test_no_interference_with_the_references(check):
     assert inter["count"] == 0, [(p["a"], p["b"], p["volume_mm3"]) for p in inter["interferences"]]
     assert not inter["unchecked"]
     names = {b["name"] for b in check["measure"]["bodies"]}
-    assert {"ko_sen66_plug", "ko_strip", "ko_j2_plug", "ko_j4_plug", "ko_tongue_plug", "shell_up_32", "sweep_boss_1"} <= names
+    assert {"ko_sen66_plug", "ko_strip", "ko_j2_plug", "ko_j4_plug", "ko_tongue_plug", "shell_up_32"} <= names
     assert inter["checked"] > 380                                    # ref_main's 308 bodies included
 
 
@@ -735,56 +522,18 @@ def test_air_paths_are_free_sections(check):
         if need:
             assert sec[name] >= need, (name, sec[name])
     for name, (got, need) in airq_check.branches(S, sec).items():
-        assert got >= need, (name, got, need)
-
-
-def test_gaskets_touch_what_they_seal(check):
-    """I3: at gasket_squeeze 0 the TPU faces touch (interference 0); at a small squeeze each
-    overlaps its counterpart by its contact area times the squeeze, so there was no gap."""
-    vols = airq_check.touch_volumes(check["touch"])
-    q = airq_check.TOUCH_SQUEEZE
-    ring = math.pi / 4 * (V("ring_od") ** 2 - V("ring_bore") ** 2) * q
-    strip = V("wiper_w") * (V("zw_z0") - V("wiper_lead") - V("floor_t") - V("foam")) * q   # under the tip's lead-in
-    lip = 2 * V("bp_x0") * V("ledge_t") * q
-    pad = V("pad_w") * V("pad_h") * q
-    top = (V("top_seal_x1") - V("top_seal_x0")) * V("sen_d") * q
-    assert vols[("sen66_top_seal", "zone_wall")] == pytest.approx(top, rel=0.05)
-    assert vols[("gasket_in", "base_plate")] > 0                                       # B3: the root squeezed in its slot
-    assert vols[("gasket_out", "sen66_body")] == pytest.approx(ring, rel=0.05)
-    assert vols[("gasket_in", "sen66_body")] == pytest.approx(strip, rel=0.05)
-    assert vols[("zone_seal", "base_plate")] == pytest.approx(lip, rel=0.05)
-    assert vols[("sen66_pad", "sen66_body")] == pytest.approx(pad, rel=0.05)
-
-
-def test_sen66_at_its_depth_extremes(check):
-    """I3(b) on the geometry: with the port face on the ring, a 21.8 module's front (plinth and
-    block) meets nothing but the pad, which it squeezes to pad_t - 2 tol (67 %); a 20.8 module's
-    front still meets the free pad, by pad_t - pad_gap - tol."""
-    reach = airq_check.extreme_reach(check["extremes"])
-    assert set(reach) == {("ext_max_plinth", "sen66_pad"), ("ext_min_plinth", "sen66_pad")}, reach
-    # B2: the plug and the cable's bend, moved with a 21.8 module's connector face, were in the run
-    names = [c["params"]["body_name"] for c in airq_check.extremes(S)]
-    assert {"ext_max_plug", "ext_max_bend"} <= set(names)
-    assert check["extremes"]["checked"] == len(names) + len(airq_check.EXTREME_PARTS)
-    assert reach[("ext_max_plinth", "sen66_pad")] == pytest.approx(V("pad_t - pad_gap + sen_d_tol"), abs=0.01)
-    assert reach[("ext_min_plinth", "sen66_pad")] == pytest.approx(V("pad_t - pad_gap - sen_d_tol"), abs=0.01)
+        if name in airq_check.REPORTED_BRANCHES:       # past the USB-C well: reported, as the band's shortfall (decision 4)
+            assert got > 0, name
+        else:
+            assert got >= need, (name, got, need)
+    assert airq_check.effective_outlet(S, sec) >= 296                                   # well over the mini's 296
 
 
 def test_plugs_pass_their_openings(check):
-    """Review I2 on the geometry: the Qwiic plug's section swept through the lid's hole meets
-    nothing of the lid, and the open edges' ways out meet nothing of their parts."""
+    """Review I2 on the geometry: the open edges' ways out meet nothing of their parts."""
     plugs = check["plugs"]
     assert plugs["count"] == 0, [(p["a"], p["b"]) for p in plugs["interferences"]]
-    assert plugs["checked"] == len(airq_check.PLUG_PASSES) + len(airq_check.OPEN_EDGES) + 3
-
-
-def test_grommets_touch_what_they_seal(check):
-    """Review N4: at squeeze 0 the grommets' faces touch their openings (interference 0); at a
-    small squeeze each overlaps the part it seals, so there was no gap."""
-    vols = airq_check.touch_volumes(check["touch"])
-    for a, b in airq_check.TOUCHES:
-        if a.startswith("grommet_"):
-            assert vols[(a, b)] > 0, (a, b)
+    assert plugs["checked"] == len(airq_check.PLUG_PASSES) + len(airq_check.OPEN_EDGES) + 1      # and the zone wall
 
 
 def test_shell_nudged_meets_the_base_only_on_its_datums(check):
@@ -794,16 +543,6 @@ def test_shell_nudged_meets_the_base_only_on_its_datums(check):
     assert airq_check.nudge_faults(check["nudge"], S) == []
     met = {p["a"] if p["a"] in airq_check.NUDGES else p["b"] for p in check["nudge"]["interferences"]}
     assert met == set(airq_check.NUDGE_DATUMS)
-
-
-def test_hcho_window_is_backed(check):
-    """Review N2: behind every step of the HCHO window the rail and the zone wall fill the probe's
-    0.5 mm slab all but the grille slot, and the shell stays clear of the opening."""
-    need = airq_check.window_backing(S)
-    got = airq_check.window_fill(check["window"])
-    assert set(got) == set(need)
-    for k, (fill, shell) in got.items():
-        assert shell == 0 and fill == pytest.approx(need[k], rel=0.01), (k, fill, need[k])
 
 
 def test_rebuilds_over_wall_and_clearances(cli, tmp_path):
@@ -827,25 +566,39 @@ def test_rebuilds_over_wall_and_clearances(cli, tmp_path):
     for st, ins in zip(states, res[1::2]):
         bad = [f for f in ins["timeline"] if f.get("error") or f.get("warning")]
         assert not bad, (st, bad)
-        assert len(ins["bodies"]) == len(BODIES), st
+        assert len(ins["bodies"]) == len(S.bodies), st
         vols.append(sum(b["volume_mm3"] for b in ins["bodies"]))
     assert vols[1] > vols[2] > vols[0]                              # thicker walls, more material
     assert all(math.isclose(v, vols[2], rel_tol=1e-9) for v in vols[2::3])   # each back to the default
 
 
-def test_window_over_the_active_area_with_a_chamfer(check):
+def _window_growth(t: float) -> float:
+    """How far the screen window's opening reaches past the active area at depth t behind the face: the 45 deg bevel
+    win_bevel, then the round win_r on its inner edge (tangent win_r * tan 22.5 along each face), then the wall."""
+    c, r = V("win_bevel"), V("win_r")
+    k = r * math.tan(math.radians(22.5))
+    if t <= c - k / math.sqrt(2):
+        return c - t
+    if t <= c + k:
+        return r - math.sqrt(max(r * r - (t - (c + k)) ** 2, 0.0))
+    return 0.0
+
+
+def test_window_over_the_active_area_with_a_facet_and_round(check):
     """3b-1 feature 1 on the geometry: the shell is open over the whole active area, solid round
-    it (the 1 mm ring's volume is exact, so the window is the active area and no larger), and the
-    chamfer takes the volume of a 45-degree bevel off the outer edge; the pocket takes the panel's
+    it (the ring's volume past the round is exact, so the window is the active area and no larger), and
+    the plate facet and round take their volume off the outer edge; the pocket takes the panel's
     envelope plus clr_remove and the hatched block's room without touching the shell."""
     vol = airq_check.face_volumes(check["face"])
     assert ("fp_win_open", "shell") not in vol
-    a, b, c, bz = V("aa_w"), V("aa_h"), V("win_chamfer"), V("bezel")
+    a, b, ot, bz = V("aa_w"), V("aa_h"), V("win_open_t"), V("bezel")
+    assert _window_growth(ot) == pytest.approx(0.0, abs=1e-9)
     probe = (a + 2) * (b + 2)
-    assert vol[("fp_win_ring", "shell")] == pytest.approx((probe - a * b) * (bz - c - 0.05), rel=0.005)
-    n = 2000                                                              # the bevel: the opening is aa + 2 (c - t) at depth t
-    bevel = sum(probe - (a + 2 * (c - (i + .5) * c / n)) * (b + 2 * (c - (i + .5) * c / n)) for i in range(n)) * c / n
-    assert vol[("fp_win_cham", "shell")] == pytest.approx(bevel, rel=0.005)
+    assert vol[("fp_win_ring", "shell")] == pytest.approx((probe - a * b) * (bz - ot - 0.05), rel=0.005)
+    n = 4000
+    edge = sum(probe - (a + 2 * _window_growth((i + .5) * ot / n)) * (b + 2 * _window_growth((i + .5) * ot / n))
+               for i in range(n)) * ot / n
+    assert vol[("fp_win_cham", "shell")] == pytest.approx(edge, rel=0.005)
     assert ("fp_pocket", "shell") not in vol and ("fp_block", "shell") not in vol
 
 
@@ -861,14 +614,13 @@ def test_ffc_keepout_is_the_route_and_the_holder_flanks_the_adapter(check):
     assert lo[0] == pytest.approx(V("ffc_x_m"), abs=0.01) and hi[0] == pytest.approx(V("ffc_xc") + V("ffc_w") / 2, abs=0.01)
     assert check["interference"]["count"] == 0
     vol = airq_check.face_volumes(check["face"])
-    assert vol[("fp_hold", "shell")] == pytest.approx(0.05 * V("ad_l") * (V("hold_t1") - V("hold_t0")), rel=0.02)
+    assert vol[("fp_hold", "adapter_keeper")] == pytest.approx(0.05 * V("ad_l") * (V("hold_t1") - V("hold_t0")), rel=0.02)
 
 
-def test_light_guide_and_crease_seal_on_the_geometry(check):
+def test_light_guide_on_the_geometry(check):
     """3b-1 feature 3 on the geometry: the light guide is one clear part from the slot's exit tongue to the
     LED faces' top edge, gd_clr in front of the LEDs, and clear of the FFC, the panel and the shell
-    (interference 0 in the main run, including its raised copies along the shell's way down); the
-    crease seal's foam presses the shell's lower edge by exactly its squeeze at TOUCH_SQUEEZE."""
+    (interference 0 in the main run, including its raised copies along the shell's way down)."""
     bodies = {b["name"]: b for b in check["measure"]["bodies"]}
     lo, hi = bodies["light_guide"]["bbox"]["min"], bodies["light_guide"]["bbox"]["max"]
     assert hi[2] == pytest.approx(V("gd_top_z"), abs=0.01) and hi[1] == pytest.approx(V("gd_y_e"), abs=0.01)
@@ -876,15 +628,12 @@ def test_light_guide_and_crease_seal_on_the_geometry(check):
     assert lo[2] >= V("lip") + V("clr_remove") + 0.0 - 1e-6                                      # off the parting line
     assert check["interference"]["count"] == 0
     names = {b["name"] for b in check["measure"]["bodies"]}
-    assert {"guide_up_1", "guide_up_32", "mask_up_1", "mask_up_32", "stop_up_1", "stop_up_32", "ref_ffc", "crease_seal", "led_mask", "gap_stop"} <= names
+    assert {"guide_up_1", "guide_up_32", "mask_up_1", "mask_up_32", "stop_up_1", "stop_up_32", "ref_ffc", "led_mask", "gap_stop"} <= names
     mk = bodies["led_mask"]["bbox"]
     assert mk["max"][1] == pytest.approx(V("gd_y_e"), abs=0.02) and mk["min"][0] == pytest.approx(V("gd_l2x0"), abs=0.01)   # 0.2 in front of the LEDs
     gs = bodies["gap_stop"]["bbox"]
     assert gs["max"][1] == pytest.approx(V("gd_y_e"), abs=0.02) and gs["max"][2] == pytest.approx(V("gd_top_z"), abs=0.01)
     assert gs["min"][0] == pytest.approx(V("gd_la_x1 + gd_clr"), abs=0.01) and gs["max"][0] == pytest.approx(V("gd_lb_x0 - gd_clr"), abs=0.01)
-    vols = airq_check.touch_volumes(check["touch"])
-    expect = V("W") * (V("wall") - V("crease_y0")) * airq_check.TOUCH_SQUEEZE
-    assert vols[("crease_seal", "shell")] == pytest.approx(expect, rel=0.08)
 
 
 def test_flexure_beam_stop_and_pad_on_the_geometry(check):
@@ -895,9 +644,9 @@ def test_flexure_beam_stop_and_pad_on_the_geometry(check):
     assert vol[("fp_pad_end", "shell")] == pytest.approx(0.1, rel=0.02)
     assert ("fp_pad_gap", "shell") not in vol
     bodies = {b["name"]: b for b in check["measure"]["bodies"]}
-    d = bodies["orange_dot"]["bbox"]
+    d = bodies["dot"]["bbox"]
     assert (d["min"][0] + d["max"][0]) / 2 == pytest.approx(V("sw_x"), abs=0.01)
-    assert bodies["orange_dot"]["volume_mm3"] == pytest.approx(3.14159 / 4 * V("dot_d") ** 2 * V("dot_depth"), rel=0.03)
+    assert bodies["dot"]["volume_mm3"] == pytest.approx(3.14159 / 4 * V("dot_d") ** 2 * V("dot_depth"), rel=0.03)
     assert check["interference"]["count"] == 0
 
 
@@ -915,59 +664,47 @@ def _lower_edge(q):
 
 
 def test_openings_are_cut_where_the_parameters_say():
-    """3b-2: each opening is a cut in base_plate at its parameters, with its lower edge on or
-    above the 10 mm line; the slots' count and sizes follow their parameters."""
-    cuts = {k: _cuts(k) for k in ("Intake slot", "Outlet slot", "Exhaust slot", "HCHO grille slot", "Light-sensor window", "USB-C opening")}
-    assert [len(cuts[k]) for k in ("Intake slot", "Outlet slot", "Exhaust slot", "HCHO grille slot")] == \
-        [2 * int(V("in_n_l") + V("in_n_r")), int(V("out_n")), int(V("exh_n")), 5]
-    for k, qs in cuts.items():
-        assert qs, k
-        for q in qs:
-            assert q["operation"] == "cut" and q["targets"] == ["base_plate"], (k, q)
-            assert _lower_edge(q) >= V("grille_min_z") - 1e-9, (k, q)
-    # intake: both rows end to end with slot_bar bars, between row_x0 and row_x1 round the window's gap
-    for q in cuts["Intake slot"]:
-        x0, x1 = V(q["corner"][0]), V(q["corner"][0]) + V(q["length"])
-        assert (V("row_x0") - 1e-9 <= x0 and x1 <= V("lsw_gap_x0") + 1e-9) or (V("lsw_gap_x1") - 1e-9 <= x0 and x1 <= V("row_x1") + 1e-9)
-        assert V(q["corner"][2]) in (pytest.approx(V("slot_row1_z")), pytest.approx(V("slot_row2_z")))
-        assert V(q["height"]) == V("slot_w") and V(q["corner"][1]) < 0 < V("wall") < V(q["corner"][1]) + V(q["width"])   # through the lip
-    assert V("slot_row2_z") + V("slot_w") <= V("ledge_z0")                              # under the zone wall's ledge
-    assert V("in_len_l") > 5 and V("in_len_r") > 5
-    # light-sensor window: on the tongue's VEML7700 (R27), through the lip, in the rows' gap
-    q = cuts["Light-sensor window"][0]
+    """Task 8: every band hole is a cut at its layout's place (the front's and the rear's in the base, the side's in
+    the shell, the right rail drilled behind each open side hole); each opening's lower edge is on or over the 10 mm
+    line; the well and the exhaust band keep band_web apart; the intake opens to the front and the right, the outlet
+    and the exhaust to the rear."""
+    bands = airq.BANDS
+    for tag, piece, part in (("Intake front hole", "intake front", "base"), ("Intake side hole", "intake side", "shell"),
+                             ("Outlet hole", "outlet", "base"), ("Exhaust hole", "exhaust", "base")):
+        holes = next(k["holes"][piece] for k in bands.values() if piece in k["holes"])
+        cuts = _cuts(tag)
+        assert len(cuts) == len(holes) and all(q["targets"] == [part] and q["operation"] == "cut" for q in cuts), tag
+        assert min(_lower_edge(q) for q in cuts) >= V("grille_min_z") - 1e-9, tag
+    side = bands["intake"]["holes"]["intake side"]
+    assert len(_cuts("Rail hole")) == sum(1 for *_, st in side if st == "open")
+    assert all(q["targets"] == ["base"] for q in _cuts("Rail hole"))
+    q = _cuts("Light-sensor window")[0]
+    assert _lower_edge(q) >= V("grille_min_z")
     assert (V(q["base"][0]), V(q["base"][2]), V(q["diameter"])) == pytest.approx((V("lsw_x"), V("lsw_z"), V("lsw_d")))
-    assert V("lsw_gap_x0") < V("lsw_x") - V("lsw_d") / 2 and V("lsw_x") + V("lsw_d") / 2 < V("lsw_gap_x1")
-    # outlet and exhaust: whole slots in their ranges, through the rear wall, apart (R26)
-    last = cuts["Outlet slot"][-1]
-    assert V(last["corner"][0]) + V("slot_w") == pytest.approx(V("out_gx1"))
-    assert V("exh_x0") + (V("exh_n") - 1) * V("out_pitch") + V("slot_w") <= V("exh_x1")
-    assert V("out_gz1") < V("exh_z0") - 5                                              # the grilles are 9.7 apart in z, though they overlap in x
-    assert V("exh_z0") >= V("zw_z1") + 2 and V("exh_z1") <= V("H") - V("wall")
-    # USB-C: on J1's plug axis, the plug's overmold passes, 0.5 chamfer on the outer face
-    q = cuts["USB-C opening"][0]
-    assert V(q["corner"][0]) + V(q["length"]) / 2 == pytest.approx(V("usb_x"))
-    assert V(q["corner"][2]) + V(q["height"]) / 2 == pytest.approx(V("usb_z"))
-    assert V("usb_open_w") >= V("usb_plug_w") and V("usb_open_h") >= V("usb_plug_h") and V("usb_open_w") > V("usb_sw")
-    assert V(q["corner"][2]) >= V("zw_z1") - 2 * V("clr_remove")                          # at most the zone wall's slit lower
-    ch = _feature("USB-C chamfer")
-    assert V(ch["distance"]) == 0.5 and len(ch["edges"]) == 4 and all(abs(e[1] - V("D")) < 1e-6 for e in ch["edges"])
-    # the openings in the rear wall keep apart, and the intake and outlet face opposite ways
-    assert V("exh_x0") - (V("usb_x") + V("usb_open_w") / 2) >= 1.2
-    assert max(V(q["corner"][1]) for q in cuts["Intake slot"]) < V("D") / 2 < min(V(q["corner"][1]) for q in cuts["Outlet slot"] + cuts["Exhaust slot"])
+    # the rear wall: the well's opening, the exhaust band right of it, the outlet band either side of its tower
+    assert V("well_z0") >= V("grille_min_z")
+    assert V("exh_x0") - V("well_x1") >= V("band_web") - 1e-9 and V("exh_z0") >= V("zw_z1") + 2 and V("exh_z1") <= V("H") - V("wall")
+    assert V("out_z1") < V("exh_z0") - 5
+    assert V(_feature("USB-C well")["corner"][1]) > V("D") / 2
+    assert max(V(q["base"][1]) for q in _cuts("Intake front hole")) < V("D") / 2 < min(V(q["base"][1]) for q in _cuts("Outlet hole"))
+    assert min(V(q["base"][0]) for q in _cuts("Intake side hole")) > V("tub_x")
 
 
 def test_openings_measured_open_areas(check):
-    """R18 on the geometry: each opening's open area is its probe's volume less the base's
-    overlap, over the wall's thickness; it equals the parameters' area and meets 2 x its port."""
+    """R18 on the geometry: every open band hole's probe meets nothing and every blind one's meets its skin, so the
+    open counts are the layout's; the intake's open area meets 2 x its port (154.5), the outlet's stays over the mini's
+    296 (its shortfall against 660.1 reported, owner decision 4)."""
     areas = airq_check.opening_areas(S, check["openings"])
-    for name, (got, want) in areas.items():
-        assert got == pytest.approx(want, rel=2e-3), name
-    intake = areas["op_intake_l"][0] + areas["op_intake_r"][0]
-    hcho = sum(a[0] for n, a in areas.items() if n.startswith("op_hcho_"))
-    sfa = ref_sfa40.build().v
-    assert intake >= 154.5 and areas["op_outlet"][0] >= 660.1                                    # 2 x 77.3, 2 x 330.1
-    assert hcho >= 2 * sfa("opening_l") * sfa("opening_w")                                       # 2 x the SFA40's opening
-    assert areas["op_exhaust"][0] > 100 and areas["op_lsw"][0] == pytest.approx(math.pi / 4 * V("lsw_d") ** 2, rel=2e-3)
+    for band, q in areas.items():
+        assert not q["faults"], (band, q["faults"][:5])
+    b = airq.BANDS
+    intake = areas["intake front"]["area"] + areas["intake side"]["area"] + math.pi / 4 * V("lsw_d") ** 2   # and the window
+    assert areas["intake front"]["open"] + areas["intake side"]["open"] == b["intake"]["open"]
+    assert areas["intake side"]["blind"] == b["intake"]["blind"]
+    assert intake == pytest.approx(b["intake"]["open_area"]) and intake >= 154.5
+    assert areas["outlet"]["area"] == pytest.approx(b["outlet"]["area"]) and areas["outlet"]["area"] >= 296
+    assert areas["exhaust"]["area"] == pytest.approx(b["exhaust"]["area"]) and areas["exhaust"]["area"] > 100
+    assert areas["window"]["open"] == 1
 
 
 def test_nothing_opens_below_the_10_mm_line(check):
@@ -983,19 +720,17 @@ def test_nothing_opens_below_the_10_mm_line(check):
         assert got[(n, airq_check.LOW_PARTS[n])] == pytest.approx(airq_check._volume(c, S), rel=1e-6), n
 
 
-def test_usb_opening_fit_and_chamfer(check):
-    """The USB-C opening within 0.05 of J1's axis and the overmold's size, with the 0.5 chamfer:
-    the probe 0.05 under the opening meets nothing, the one 0.05 over meets the wall's ring, and
-    over the chamfer's depth the wall keeps the box less the chamfer's frustum."""
-    got = {}
+def test_usb_route_fit(check):
+    """The USB-C route on the geometry: a straight plug's overmold passes the well out of the rear wall, the angled
+    plug's envelope fits the well through the tower and the zone wall's notch, and the cable fits its channel behind
+    the lips: each probe meets nothing."""
+    names = {c["params"]["body_name"] for c in airq_check.usb_probes(S)}
+    met = {}
     for p in check["openings"]["interferences"]:
-        n = p["a"] if p["a"].startswith("usb_") else p["b"]
-        if n.startswith("usb_"):
-            got[n] = got.get(n, 0.0) + p["volume_mm3"]
-    want = airq_check.usb_expect(S)
-    assert got.get("usb_in", 0.0) == 0.0
-    assert got["usb_out"] == pytest.approx(want["usb_out"], rel=0.01)
-    assert got["usb_cham"] == pytest.approx(want["usb_cham"], rel=0.01)
+        for n in (p["a"], p["b"]):
+            if n in names:
+                met[n] = met.get(n, 0.0) + p["volume_mm3"]
+    assert names == set(airq_check.usb_expect(S)) and not met, met
 
 
 def test_the_air_in_front_of_every_opening_is_free(check):
@@ -1013,11 +748,9 @@ def test_distances_on_the_geometry(check):
     d, c = airq_check.distances(S), check["clearance"]
     assert c["antenna_to_sen66"] >= d["antenna_to_sen66"] - 1e-3 and c["antenna_to_sen66"] >= 15
     assert c["antenna_to_usb_plug"] == pytest.approx(d["antenna_to_usb_plug"], abs=0.01) and c["antenna_to_usb_plug"] >= 15
-    assert c["antenna_to_inserts"] == pytest.approx(d["antenna_to_bosses_and_screws"], abs=0.01) and c["antenna_to_inserts"] >= 15
-    assert c["antenna_to_screws"] >= 15
     assert c["tongue_to_u3"] == pytest.approx(d["tongue_to_u3"], abs=0.01) and c["tongue_to_u3"] >= 20
     assert c["tongue_to_u2"] == pytest.approx(d["tongue_to_u2"], abs=0.01) and c["tongue_to_u2"] >= 20
-    assert c["intake_to_outlet"] == pytest.approx(V("D") - 2 * V("wall"), abs=1e-3) and c["intake_to_outlet"] >= 20   # inner face to inner face
+    assert "intake_to_outlet" not in c and d["intake_to_outlet"] >= V("band_apart") - 1e-9       # the bands' holes, edge to edge
 
 
 def test_shell_openings_are_above_the_10_mm_line():
@@ -1026,3 +759,93 @@ def test_shell_openings_are_above_the_10_mm_line():
     z = lambda sv, t=0.0: V("lip") + V(sv) * V("cos_t") - t * V("sin_t")   # noqa: E731
     for name, zz in (("screen window", z("win_s0")), ("LED slot", z("led_s0", V("wall"))), ("flexure U-slot", z("flex_s0", V("wall")))):
         assert zz >= V("grille_min_z"), (name, zz)
+
+
+# --- Task 7: the face parts print without support -------------------------------------------------------------------
+
+def test_light_stops_are_printed_black():
+    """led_mask and gap_stop are black PETG prints of the foam's profiles, on the panel's back by the guide's pad
+    (LIGHT_STOP_MODE "pad"): they ride with the shell, which the FFC's layer C needs (it comes down and goes up with
+    the hood through gap_stop's place); no squeeze sets their size."""
+    assert airq.LIGHT_STOP_MODE == "pad" and set(airq.LIGHT_STOPS) == {"led_mask", "gap_stop"}
+    riders = {b for b, _ in airq_check.SHELL_RIDERS}
+    for body in airq.LIGHT_STOPS:
+        assert airq.COLOURS[body] == "black" and body in airq.PRINT_PARTS and body in riders
+        pts, x0, x1 = F.foam_stops()[body]
+        exprs = " ".join([x0, x1] + [e for p in pts for e in p])
+        assert not any(q in exprs for q in airq_check.SQUEEZES), body
+        axis = H.turned((1.0, 0.0, 0.0), airq.PRINT_PARTS[body]["turns"])             # a prism along x, on its end
+        assert abs(abs(axis[2]) - 1) < 1e-9
+
+
+def test_adapter_keeper_prints():
+    """The holder's arm hung free in the hood's face-down print; the keeper is its own black part, printed on its
+    pad face (its front, -t), so it has nothing to hang: the shell keeps no arm."""
+    assert "Holder arm" not in S.features and "Adapter keeper" in S.features
+    assert airq.COLOURS["adapter_keeper"] == "black" and "adapter_keeper" in {b for b, _ in airq_check.SHELL_RIDERS}
+    front = (0.0, -V("cos_t"), V("sin_t"))                                              # -t: the face toward the panel
+    assert H.turned(front, airq.PRINT_PARTS["adapter_keeper"]["turns"]) == pytest.approx((0.0, 0.0, -1.0))
+
+
+def test_light_guide_prints_standing_on_its_tongue():
+    """The guide stands on its low end (s up: the legs are columns, every x face a wall): the tongue's lower face
+    is square to the slope (the bed) with a 45 deg corner to the bar's bottom facet, and each foot's back ends in a
+    45 deg facet instead of the ledge that would hang."""
+    up = (0.0, V("sin_t"), V("cos_t"))
+    assert H.turned(up, airq.PRINT_PARTS["light_guide"]["turns"]) == pytest.approx((0.0, 0.0, 1.0))
+    pc = {k: [(V(a), V(b)) for a, b in pts] for k, pts in airq.guide_profile_pts().items()}
+    tongue, leg = pc["tongue"], pc["leg"]
+    s_min = min(p[0] for poly in pc.values() for p in poly)
+    assert [p for p in tongue if abs(p[0] - s_min) < 1e-9] == [tongue[0], tongue[-1]]   # one flat bed face
+    (sa, ta), (sb, tb) = tongue[-2], tongue[-1]
+    assert sa - sb == pytest.approx(ta - tb) and sa == pytest.approx(V("gd_sg"))        # the 45 deg corner
+    (s3, t3), (s4, t4) = leg[3], leg[4]
+    assert s3 - s4 == pytest.approx(t3 - t4) and t4 == pytest.approx(V("gd_t1"))        # the foot's back facet
+    lowest = min(V("lip") + sv * V("cos_t") - tv * V("sin_t") for sv, tv in tongue)
+    assert lowest - V("ledge_z1") >= V("clr_remove")                                    # over the zone wall's ledge
+
+
+def test_leak_paths_reported():
+    """Task 9: the zone's leak paths (no seals): each one's name and its section (mm2), all open (> 0)."""
+    lp = airq_check.leak_paths(S)
+    assert {"outlet collar gap", "inlet baffle gap", "drawer notch", "zone wall laps"} <= set(lp)
+    assert all(x > 0 for x in lp.values()), lp
+    # final review I1: the paths from under the 10 mm line into the rail-wall gap, the side intake's path. Each release
+    # pocket opens through the floor (release_t x release_w) into the gap either side of it; each wrap seam is clr_remove
+    # wide from the floor to the 10 mm line.
+    gap = V("inner_x - tub_x - iwall")
+    pocket = min(V("release_t * release_w"), 2 * gap * V("snap_hold_z + lock_play - floor_t"))
+    assert lp["release pockets"] == pytest.approx(len(H.SNAPS) * pocket)
+    assert lp["wrap seams"] == pytest.approx(4 * V("clr_remove * (grille_min_z - floor_t)"))
+
+
+def _doc(path):
+    return (REPO / path).read_text(encoding="utf-8")
+
+
+def _readme_airq():
+    t = _doc("enclosure/README.md")
+    return t[t.index("## airQ enclosure"):t.index("## Retired builds")]
+
+
+def test_guides_match_the_build():
+    """Final review I2-I4: the board goes in left lip first (the two V-lips grip from the left and from the rear, and
+    the pins stand over the board's underside); its front end is held by the pins' crush ribs alone, so the first print
+    checks it floor up; a straight USB-C plug still reaches J1 (test_straight_plug_reaches_j1)."""
+    guide, readme = _doc("docs/user-guide/sections/airq.md"), _readme_airq()
+    for text in (guide, readme):
+        assert "rear corners into" not in text
+        step5 = re.search(r"\n5\. \*\*Main board[^\n]*(?:\n   [^\n]*)*", text).group(0)
+        assert step5.index("left edge") < step5.index("antenna") < step5.index("H1 and H2"), step5
+        assert "crush ribs" in step5
+    assert "doesn't fit" not in guide and "A straight plug also fits" in guide
+    assert "held by its stiffness" not in readme and "crush ribs alone" in readme
+    assert re.search(r"\*\*Board hold:\*\*(?:[^\n]*\n  )*[^\n]*floor up", readme)
+    assert "crush ribs" in guide[guide.index("## Opening"):guide.index("## Bill of materials")]
+
+
+def _profile_top(s, name):
+    """The highest z of a revolved feature's profile (airq.cone draws it on XZ as (x, -z))."""
+    i = next(i for i, c in enumerate(s.commands) if c["command"] == "sketch.create" and c["params"].get("name") == f"{name} profile")
+    line = next(c for c in s.commands[i:] if c["command"] == "sketch.line")
+    return max(-s.v(p[1]) for p in line["params"]["points"])

@@ -43,7 +43,7 @@ def face_pt(s: Script, x: float, sv: float, t: float = 0.0) -> list[float]:
 
 def window_params(s: Script) -> None:
     """The screen window: the panel's active area (ref_epd aa_*), 66.90 x 29.06, 3.00 from the far
-    end and 3.82 from the long edges, with a crisp chamfer on its outer edge."""
+    end and 3.82 from the long edges (its outer edge: airq_form.window)."""
     epd = ref_epd.build().v
     p = s.param
     p("aa_w", epd("aa_w"), "panel active area along the length (ref_epd aa_w)")
@@ -54,19 +54,6 @@ def window_params(s: Script) -> None:
     p("win_x1", "win_x0 + aa_w", "screen window: far-side edge, x")
     p("win_s0", "panel_s0 + aa_edge", "screen window: lower edge, up the slope from the crease")
     p("win_s1", "win_s0 + aa_h", "screen window: upper edge")
-    p("win_chamfer", 0.5, "screen window: chamfer on the outer edge (bezel is 1.0, so 0.5 leaves a 0.5 land at the panel)")
-
-
-def window(s: Script) -> None:
-    """The screen window through the bezel over the active area, then its crisp chamfer."""
-    with s.sketch("Window outline", slope_plane(s), offset=toff("-1")) as sk:
-        sk.rect("win_x0", ys("win_s0"), "win_x1", ys("win_s1"))
-    s.extrude("Window", "Window outline", "bezel + 1 + 0.5", operation="cut", targets=["shell"], direction="negative")
-    v = s.v
-    xm, sm = (v("win_x0") + v("win_x1")) / 2, (v("win_s0") + v("win_s1")) / 2
-    picks = [face_pt(s, xm, v("win_s0")), face_pt(s, xm, v("win_s1")),
-             face_pt(s, v("win_x0"), sm), face_pt(s, v("win_x1"), sm)]
-    s.chamfer("Window chamfer", picks, "win_chamfer", body="shell")
 
 
 # --- FFC route (feature 2) -----------------------------------------------------------------------

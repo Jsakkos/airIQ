@@ -55,7 +55,7 @@ def test_the_grid_covers_the_window_and_the_defaults():
 def test_rules_hold_over_the_clearance_window(results, point):
     a, r = point
     res = results[point]
-    assert len(res) >= 70, sorted(res)                         # every rule test ran
+    assert len(res) >= 64, sorted(res)                         # every rule test ran (test_airq, _form, _hold)
     assert set(W.WINDOWS) <= set(res), set(W.WINDOWS) - set(res)
     broken = {t: msg for t, msg in res.items() if msg and W.inside(t, a, r)}
     assert not broken, json.dumps(broken, indent=1)
