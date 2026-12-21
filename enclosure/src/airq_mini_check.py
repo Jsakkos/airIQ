@@ -1,4 +1,7 @@
-"""The airQ mini check design: enclosure/airq-mini.sc with every reference part placed (Task 4a).
+"""Retired as a design (2026-12-20, docs/superpowers/specs/2026-12-20-airq-rework-design.md): kept only as the layout
+source `shape_layout` reads; not built, exported or tested. Do not change what it returns (test_shape_study_golden).
+
+The airQ mini check design: enclosure/airq-mini.sc with every reference part placed (Task 4a).
 
 The construction and the probes are the airQ's (airq_check, whose helpers this module uses); the
 places are the mini's. `check_script()` returns a command script for `solidcraft-cli run --in
@@ -31,7 +34,6 @@ import sys
 
 import airq_check as A
 import airq_mini
-import airq_mini_snap
 import airq_mini_face as MF
 import board_sources as B
 import enclosure_common as C
@@ -76,7 +78,7 @@ def nudge_faults(nudge: dict, s=None) -> list[str]:
         if not (f0 - 1e-3 <= lo[k] and hi[k] <= f1 + 1e-3):
             out.append(f"{a} meets {b} off its datum: {datum[1]} {lo[k]:.3f}..{hi[k]:.3f}")
     return out
-EXTREME_PARTS = A.EXTREME_PARTS
+EXTREME_PARTS = ("base_plate", "zone_wall", "sen66_pad", "gasket_out", "gasket_in")   # the retired airQ check's (2026-12-20)
 
 
 def placements(s=None) -> list[dict]:
@@ -457,7 +459,7 @@ def run(cli: str | None = None, variant: bool = False) -> dict:
     `variant`: on the fastener-free airq-mini-snap (enclosure/airq-mini-snap.sc)."""
     s = airq_mini.build(fastener_free=variant)
     sc = check_script(variant=variant)
-    design = ENCLOSURE / (airq_mini_snap.OUTPUT if variant else airq_mini.OUTPUT)
+    design = ENCLOSURE / ("airq-mini-snap.sc" if variant else airq_mini.OUTPUT)
     res = A.run_commands(sc["commands"], "airq-mini-snap-check" if variant else "airq-mini-check", design, cli)
     m = sc["mark"]
     out = {"inserted": res[:len(REFS)], "interference": res[m["interference"]], "measure": res[m["measure"]],
@@ -1002,7 +1004,7 @@ def light_paths(s, dx: float = 1.0, n_edge: int = 6, n_side: int = 6) -> dict:
     return out
 
 
-FOAM_KPA = A.FOAM_KPA       # closed-cell foam at 25 % compression, kPa (soft ... firm; to confirm)
+FOAM_KPA = (30.0, 100.0)       # closed-cell foam at 25 % compression, kPa (soft ... firm; to confirm)
 TOP_SEAL_KPA = (30.0, 100.0)   # the top seal's foam spec: soft (30) is the design value, firm (100) the bound
 ZW_E = 1800.0               # the zone wall's plastic (PETG, the softer of PETG/ASA), MPa
 STRIP_W = 20.0              # the zone wall's width taken as carrying the top seal's push to its holds (a strip: the plate is wider, the board ignored)
