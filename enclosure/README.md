@@ -1272,12 +1272,169 @@ the holder test shows no "floating vertical shell" in the preview. B's hood plat
 locator), and its base 0.19 g (the taller cradle). The joint test (`airq-mini-b-joint.p1s.gcode.3mf`) wasn't resliced:
 its pieces didn't change. Print the holder test first, then the joint test if you haven't yet, then B.
 
+### airq-mini-a revision 1 (hood and L-base)
+
+The owner's revision of A (`docs/superpowers/specs/2026-12-20-mini-a-revision-design.md`, built to the print lessons
+in `docs/superpowers/specs/2026-12-20-enclosure-lessons.md`). The look is still the low, wide soft block. The
+construction is B's: a hood that comes down onto an L-shaped base, fastener-free and with no supports. Same boards,
+SEN66 and tongue. Size 72.45 × 45.3 × 38.48 mm (W × D × H): 4 mm wider than the first build, for the button's flexure on the
+front's flat, and deeper and taller for a down-angle USB-C plug.
+
+![A revision 1, front](../docs/user-guide/img/study_a1.png)
+
+| | |
+|---|---|
+| Exploded: the hood raised 40 mm off the base | ![A1 exploded](../docs/user-guide/img/study_a1_exploded.png) |
+| Back: the plug well, the cable channel and notch, the outlet band, the seam | ![A1 back](../docs/user-guide/img/study_a1_back.png) |
+
+The older `study_a*.png` and `study_ab.png` above show A as first built. The "Printing", "Assembly and taking apart"
+and "Notes for the print" parts below also describe the first build of A.
+
+**What it is** (all in `airq_mini_a.py`, on `hood_base`'s hood and L-base with plain plate fillets, r_plan 6, r_top 4):
+
+- **Parts.** The hood (`shell`: front, top and side walls, a return frame round the back) with its two clear windows
+  (`window_co2`, `window_pm`) and two black label inlays (`label_co2`, `label_pm`, flush in the front, 0.6 deep); the
+  L-base (`base`: foot, floor, rim and the back wall, whose edges run in the hood's frame grooves).
+- **The front is quiet.** Two horizontal windows over the LEDs, the CO2 and PM2.5 labels under them, the flexure
+  button over SW1 and the light sensor's round hole. No vents on the front.
+- **Hole bands** (2.2 mm holes in whole hex rows): the intake on the left wall, 51 open holes, about 194 mm², beside the
+  SEN66's inlet end and the tongue; the outlet on the right wall and the base's back wall at the same rows, 86 open
+  holes, about 327 mm². Holes facing a part close behind the wall are left blind.
+- **The board is held by the base at all four corners.** Four corner guides on the floor (`_board_holding`), each
+  with a ledge at 27.45 mm under the board's bare corner, side walls up to 31.2 mm and 1 mm lead-ins. A crush bump in
+  each side wall presses the board's edge in the layer plane (interference 0.12 mm; `board_hold_specs`: the board
+  pushes in with about 10 N, up to 27 N with a hard print, and holds about 3 N new, about 0.4 N at worst once PETG has
+  relaxed, enough for the board's own weight). Two fins in the hood come down over the board's bare left corners,
+  one from the front wall (FL) and one from the roof (RL, its front 45°), so the board can't lift once the hood is on.
+- **The SEN66 stands in a tall cradle** on the floor: ribs 12 mm high at both ends of its connector face and at its
+  two ends, low ribs (2.5 mm) behind its port face, under the inlets and the outlet. It drops in from above.
+- **The tongue stands in two rigid grooves** at the left, grown from the floor, open at the top with 0.6 mm lead-ins, each
+  with a crush rib (interference 0.15 mm; `tongue_hold_specs_a`: about 10 N to push it down, up to 14 N; it holds
+  about 6.6 N new, 2.5 N at worst, at the tongue's nominal 1.6 mm). Nothing flexes. The tongue's thickness moves the
+  ribs' bite one for one, and no rib in a rigid groove covers a PCB's ±0.16 mm (a thin tongue gets no grip, a thick
+  one needs about 50 N). So measure the tongue first, with calipers on a bare strip. If it isn't 1.60 mm, set
+  `tg_rib_i` to 0.15 + 1.60 − the measured thickness before printing the holder test.
+- **USB-C with a down-angle plug.** J1's mouth is in a well in the base's back wall, deep enough that a down-angle plug
+  stands inside the back face. Its cable turns down and runs in a channel down the back, between two lips, to a
+  notch through the foot, so the case stands flat. A straight plug also fits but stands out of the back. The plug envelope (`shape_layout_a1.PLUG_A`)
+  is a guess until a real cable is measured: from the plug's mouth, the head at most 12.5 wide and 12 long, at most
+  3.5 above and 3.5 below the USB-C's centre line; the bend (the last 7.5 mm of the 12) at most 24 below the centre
+  line; the cable at most ⌀4.5.
+- **The slack bay** is the floor in front of the SEN66, 10 mm high under the board. The GH's spare (100 mm cable) and
+  the Qwiic's (50 mm cable) lie there, off the board's underside.
+- **The seam steps up round the plug.** The base's back wall rises beside and over J1's plug head (two posts a wall
+  wide) and the hood's frame has the matching notch, so the plug's well is all in the base, open at the top.
+- **Two locking snaps of different kinds**, low on the side walls behind the tongue, under the bands:
+  - **Right: B's** (`hood_base.lock_snap`). A tab on the hood's wall flexes in past the catch on the base's rim and
+    springs into its pocket. A pocket in the hood's back frame (`_lock_rooms`) keeps the frame off the tab's free end.
+  - **Left: reversed** (`_left_snap`). J2's and J4's plugs, put in from the left before the hood goes on, stand where
+    B's tab would come down. So the hood's left wall carries only a rigid catch (0.7 mm, its ramp 45°, a lead-in on
+    the wall's bottom inside edge), and the spring is in the base: its rim and floor are cut free as a beam 10 mm long
+    (a U-slit through the floor, the beam on the bed, bending in its layers). The pocket in the beam's face takes the
+    catch; its lip is a bridge.
+  - `left_snap_specs`: strain 1.22 % at full deflection (PETG's limit taken as 2 %), push about 14.3 N, hold about
+    132 N. The right tab: strain 1.22 %, push about 14.8 N, hold 144 N. Both release with B's numbers: the blade
+    pushed up its slot has to move the spring 0.56 mm to clear the 0.45 mm catch along its length, inside the 0.7 mm
+    the catch's 45° face gives it (`release_specs`).
+  - The beam bends away from the plugs (into the room between it and the board's RL guide); the check's flex probes
+    keep that room free of every part, J2's and J4's plugs and the GH and Qwiic loops included.
+
+**Holder test first.** `enclosure/print/airq-mini-a-holders.p1s.gcode.3mf` (exports
+`enclosure/export/airq-mini-a-holders-{post,tongue,cradle,snap_base,snap_hood}.{3mf,step}`, design
+`airq_mini_a_holders.py`), one plate, 33 minutes and 3.0 g, filament 1, no support. Five pieces cut from a full A built with A's own parameters and feature
+functions:
+
+- `post`: the board's rear-left corner guide, with its ledge, crush bump and lead-ins. Floor down.
+- `tongue`: the floor with both tongue grooves and their crush ribs. Floor down.
+- `cradle`: the SEN66 cradle's front-right corner at full rib height. Floor down.
+- `snap_base`: the left snap's beam, with its root, slits, pocket and release face. Floor down.
+- `snap_hood`: the strip of the hood's left wall with the rigid catch and the lead-in. Front face down, as the hood,
+  with a 5 mm brim (it stands 8.2 mm on 2.5 × 9.5).
+
+Check:
+
+1. Press the real board's rear-left corner down into the post piece. It snaps past the bump with a firm push, sits on
+   the ledge, and doesn't drop out when you turn the piece over and tap it.
+2. Slide the real tongue (Qwiic plugged in) down into the tongue piece's grooves, parts side to the right. It goes
+   down by hand to the floor, the last 2 mm with a firm push, stays when you turn the piece over, and comes out with a
+   firm pull.
+3. Drop the real SEN66 into the cradle piece. It goes down without force and doesn't rock.
+4. Stand the snap hood strip on the snap base's narrow outer ledge, its catch toward the beam, and push it straight
+   down. It clicks in with a firm push and doesn't pull up again. Push a 2–3 mm flat screwdriver up into the wide
+   end of the slit under the beam, leaning it in toward the beam: its tip rides up the beam's sloped underside, the
+   beam moves in and the strip lifts out. Pushed straight up along the slit's outer side, the blade misses the
+   slope and meets the hood's edge. Look at the beam: no whitening at its root.
+
+If a hold is too tight or too loose, report it before printing the case. `bp_rib_i` (0.12) sets the board's
+interference, `tg_rib_i` (0.15, for a 1.60 mm tongue; see above) the tongue's, `lock_d` (0.45) both catches' depth.
+
+**Assembly.** No part hangs on its cable at any step.
+
+1. Plug the GH cable into the SEN66.
+2. Drop the SEN66 into its cradle on the base's floor, ports to the back, inlet end left.
+3. Plug the Qwiic cable into the tongue.
+4. Slide the tongue down into its two grooves at the left, its light sensor to the front, until it stands on the floor.
+5. Lay the board on its four corner guides, parts up, LEDs to the front: the front corners first, under their
+   lead-ins, then press the rear corners down past the crush bumps until the board sits on all four ledges.
+6. Plug the GH's free end into J2 and the Qwiic's into J4, from the left. Put the spare cable in the slack bay, low
+   and off the board's underside.
+7. Lower the hood straight down onto the base (the base's back wall runs in the hood's back grooves) until both snaps
+   click. On the left the click is the base's beam giving.
+8. Plug the down-angle USB-C through the back into J1, then press its cable into the channel down the back to the notch
+   at the foot, so the case stands flat.
+
+**Opening.**
+
+1. Unplug the USB-C.
+2. Free both snaps together. As on B, each catch springs back into its pocket as soon as its blade comes out, so the
+   snaps can't be freed one at a time. Hold the case up, level, and push a 2–3 mm flat screwdriver up into each slot
+   in the underside, both at once (two screwdrivers; a second person helps):
+   - left: the wide end of the slit along the base's left edge, 29.4–32.6 mm from the front (1.3 × 3.2 mm). Push up
+     and lean the blade in toward the case's middle: its tip rides up the beam's sloped underside and pushes the beam
+     in off the catch;
+   - right: B's slot, 4.6–5.8 mm in from the right edge, 32.5–35.7 mm from the front (1.2 × 3.2 mm): the blade pushes
+     the hood's tab out of its pocket.
+
+   While both are in, lift the hood a millimetre or two. Past the pockets the catches ride on the beam and on the pad,
+   as they did on the way on, and the blades can come out.
+3. Lift the hood straight off.
+4. Unplug J2 and J4, lift the board out (rear corners first), pull the tongue up out of its grooves and lift the
+   SEN66 out.
+
+**Print files:**
+
+| Project | Plate | Layers | Time | Avocado (g) | Clear (g) | Black (g) |
+|---|---|---|---|---|---|---|
+| `airq-mini-a-holders.p1s.gcode.3mf` | 1, post + tongue + cradle + snap base + snap hood (with a brim) pieces | 156 | 33 min | 2.96 | | |
+| `airq-mini-a.p1s.gcode.3mf` | 1, hood + windows + labels | 226 | 1 h 52 min | 25.15 | 4.95 | 0.79 |
+| | 2, L-base | 175 | 58 min | 15.38 | | |
+| | together | | 2 h 50 min | 40.53 | 4.95 | 0.79 |
+
+Times are Bambu Studio's estimates, each with its plate's start of about 6 min. Neither project has any support. The
+hood plate prints on filaments 1, 2 and 3 (avocado, clear windows, black labels), the base and the holder test on
+filament 1. Print the holder test first, then A. The builder's page is `docs/user-guide/sections/mini-a.md`.
+
+**First-print checks:**
+
+- Both snaps click without force and the case comes up when you lift it by the hood. On the left, the beam springs
+  back and shows no whitening at its root. On the right, the tab stands free of its wall. Watch its root over the
+  first open and close cycles: it is B's tab, whose arm stands vertical in the hood's face-down print, so it bends
+  across the layers (the left beam bends within them).
+- The board stays in with the hood off and the base turned over and tapped.
+- The tongue stays in its grooves with the hood off, and its cable pull doesn't lift it.
+- The USB-C plug you bought goes into J1 with the hood on, its cable lies in the channel, and the case stands flat.
+- The windows are clear (not tinted green), the labels black, flush and crisp.
+- Inside the hood's back right corner, the frame over the right tab's pocket printed clean (its roof is 37° from flat).
+
 ### Printing
 
-A sliced, ready-to-print Bambu Studio project for model A on the P1S (0.4 nozzle, AMS) is in `enclosure/print/`:
-`airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 2 (see
-"airq-mini-b revision 1" and "airq-mini-b revision 2" above): the first build of B has no sliced project any more, nor
-does the one-plate smooth-PEI project that held both. A's project has two plates:
+This part describes A's first build. Its project has been replaced by revision 1's (see "airq-mini-a revision 1"
+above, which has the print files, settings and times).
+
+A sliced, ready-to-print Bambu Studio project for model A's first build on the P1S (0.4 nozzle, AMS) was in
+`enclosure/print/`: `airq-mini-a.p1s.gcode.3mf`, on the textured PEI plate. B's project, `airq-mini-b.p1s.gcode.3mf`, is now revision 2
+(see "airq-mini-b revision 1" and "airq-mini-b revision 2" above): the first build of B has no sliced project any more, nor does the one-plate
+smooth-PEI project that held both. A's project has two plates:
 
 - **Plate 1, the shell**, front face down, with `window_co2` and `window_pm` as parts of the same object,
   printed in place in their openings: shell on filament 1 (avocado PETG Matte), windows on filament 2 (clear
@@ -1346,7 +1503,8 @@ folder and checks the same things there; that part is skipped without Bambu Stud
 
 ### Assembly and taking apart
 
-**airq-mini-a** (the board lies flat over the SEN66 and the tongue, so everything under it goes in first)
+**airq-mini-a, first build** (revision 1's steps are in "airq-mini-a revision 1" above; the board lies flat over the
+SEN66 and the tongue, so everything under it goes in first)
 
 1. Seat the SEN66 on the base floor and plug the GH cable into it.
 2. Plug the Qwiic into the tongue, then drop the tongue into its channel at the left.
@@ -1385,6 +1543,8 @@ folder and checks the same things there; that part is skipped without Bambu Stud
 
 ### Notes for the print
 
+The notes on A here are about its first build.
+
 - A's USB opening reaches into the rear top fillet, with 1.22 mm of top wall over the plug pocket.
 - A's left intake looks onto the tongue. 20 of its 48 holes face the tongue's bare back, 2.5 mm behind the wall (the
   HDC3022 on its other face sits in the intake air), and 3 more are shaded by the Qwiic riser: 23 of 48 in all. Two more face the end of the tongue's tip rib, 0.5 mm off the
@@ -1400,6 +1560,8 @@ folder and checks the same things there; that part is skipped without Bambu Stud
   take under it.
 
 ### First-print checks
+
+A revision 1's checks are in its own section above.
 
 - B's locking tabs flex free of their side walls. Each tab stands 1.02 mm off the inside of its wall (`lock_gap`):
   check that neither fused to the wall and both still spring.

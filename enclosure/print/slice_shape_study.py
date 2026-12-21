@@ -1,10 +1,13 @@
 """Sliced Bambu Studio projects for the shape-study models on a P1S (0.4 nozzle, AMS), on the textured PEI plate.
 
-Four projects, two plates each but the holder test's one:
-  airq-mini-a.p1s.gcode.3mf        the study's model A (first build; only resliced with --model a)
-           plate 1  the shell, front face down, with window_co2 and window_pm as parts of the same object
-                    (shell = filament 1, avocado PETG Matte; windows = filament 2, clear PETG), tree supports
-           plate 2  the base, floor down (filament 1)
+Five projects, two plates each but the holder tests' one:
+  airq-mini-a.p1s.gcode.3mf        model A revision 1, no support anywhere
+           plate 1  the hood, front face down, with the windows (filament 2, clear PETG) and the label inlays
+                    (filament 3, matte black PETG) as parts of the same object (hood = filament 1, avocado PETG Matte)
+           plate 2  the L-base, floor down (filament 1)
+  airq-mini-a-holders.p1s.gcode.3mf  A revision 1's holder test, filament 1 only, no support
+           plate 1  the post, tongue, cradle and snap base pieces floor down, and the snap's hood strip front
+                    face down, with a brim
   airq-mini-b.p1s.gcode.3mf        model B revision 2, no support anywhere
            plate 1  the hood, front face down, with the windows (filament 2) and the label inlays label_co2 and
                     label_pm (filament 3, matte black PETG) as parts of the same object
@@ -23,8 +26,8 @@ the CLI leaves it empty, and Bambu Studio then reopens the file at the parent pr
 every change the presets make (found on the light-guide slice, on the unmerged branch claude/light-guide-tuning-459fda).
 Written for Bambu Studio STUDIO_VERSION: the two stages and the patch work round that version's CLI.
 
-    python enclosure/print/slice_shape_study.py                      # B, its joint test and its holder test
-    python enclosure/print/slice_shape_study.py --model b-joint      # one (a, b, b-joint or b-holders; repeatable)
+    python enclosure/print/slice_shape_study.py                      # every project
+    python enclosure/print/slice_shape_study.py --model a-holders    # one (a, a-holders, b, b-joint or b-holders; repeatable)
     python enclosure/print/slice_shape_study.py --calibrated         # first read the owner's calibrated presets
 
 Needs Bambu Studio (BAMBU_STUDIO, or its default install path) and its system presets
@@ -45,11 +48,11 @@ HERE = Path(__file__).resolve().parent
 ENC = HERE.parent
 EXPORT = ENC / "export"
 BUILD = ENC / ".build" / "print"
-JOBS = ("a", "b", "b-joint", "b-holders")
-DEFAULT_JOBS = ("b", "b-joint", "b-holders")          # A's committed project is the study's first build: resliced only on request
+JOBS = ("a", "a-holders", "b", "b-joint", "b-holders")
+DEFAULT_JOBS = JOBS
 
 DEFAULT_STUDIO = Path(r"C:\Program Files\Bambu Studio\bambu-studio.exe")
-STUDIO_VERSION = "02.09.02.65"           # the Bambu Studio (exe file version) B's projects were sliced with (A's: 02.06.00.51)
+STUDIO_VERSION = "02.09.02.65"           # the Bambu Studio (exe file version) every project was sliced with
 SYSTEM = Path(os.environ.get("APPDATA", "")) / "BambuStudio" / "system" / "BBL"
 USER = Path(os.environ.get("APPDATA", "")) / "BambuStudio" / "user"    # <user id>/filament/<preset name>.json
 
@@ -64,7 +67,6 @@ PROCESS_PARENT = "0.20mm Standard @BBL X1C"
 # Bambu's own PETG Matte profile (filament_id GFG03, the id the AMS reads off both matte spools), new in Bambu Studio
 # 02.09. Its "@BBL X1C" variant lists only the X1 printers; this one lists the P1P and the P1S with the 0.4 nozzle.
 AVOCADO_PARENT = "Bambu PETG Matte @BBL P1P 0.4 nozzle"
-A_AVOCADO_PARENT = "Bambu PETG Basic @BBL X1C"    # what A's committed project (sliced on 02.06) inherits
 CLEAR_PARENT = "Bambu PETG Translucent @BBL X1C"  # lists the P1S 0.4 nozzle itself
 BLACK_PARENT = AVOCADO_PARENT
 
@@ -91,8 +93,9 @@ PROCESS_CHANGES = {
     "support_filament": "1",              # supports in avocado: never the clear (the default picks
     "support_interface_filament": "1",    # whichever is loaded, and so put clear under the shell)
 }
-# B's (its revision 1 preset, kept for revision 2 and the joint and holder tests): the same, but no support anywhere
-# (airq_mini_b.PRINT_UNSLOPED is empty, every bridge is in PRINT_BRIDGES), so the tree-support keys go and support is off (the parent's own "0").
+# (shape_study.process.json, this process, is the study's first build of A's: no project uses it now.)
+# B's (its revision 1 preset, kept for revision 2 and the joint and holder tests, and A revision 1's): the same, but no support anywhere (airq_mini_b.PRINT_UNSLOPED is empty, every
+# bridge is in PRINT_BRIDGES), so the tree-support keys go and support is off (the parent's own "0").
 _TREE_KEYS = ("support_type", "support_on_build_plate_only", "tree_support_branch_diameter",
               "tree_support_branch_diameter_angle")
 PROCESS_B1_CHANGES = {**{k: v for k, v in PROCESS_CHANGES.items() if k not in _TREE_KEYS}, "enable_support": "0"}
@@ -115,9 +118,9 @@ FILAMENTS = {
     "black": (BLACK_NAME, BLACK_PARENT, BLACK_COLOUR, BLACK_JSON),
 }
 # per job: its process, and its filaments in AMS order (filament 1, 2, 3)
-JOB_PROCESS = {"a": "a", "b": "b1", "b-joint": "b1", "b-holders": "b1"}
-JOB_FILAMENTS = {"a": ("avocado", "clear"), "b": ("avocado", "clear", "black"), "b-joint": ("avocado",),
-                 "b-holders": ("avocado",)}
+JOB_PROCESS = {"a": "b1", "a-holders": "b1", "b": "b1", "b-joint": "b1", "b-holders": "b1"}
+JOB_FILAMENTS = {"a": ("avocado", "clear", "black"), "a-holders": ("avocado",), "b": ("avocado", "clear", "black"),
+                 "b-joint": ("avocado",), "b-holders": ("avocado",)}
 
 # Identity keys: they name the preset; they are not settings it changes.
 _IDENTITY = {"name", "inherits", "from", "instantiation", "setting_id", "print_settings_id",
@@ -331,20 +334,6 @@ def read_mesh(path: Path) -> tuple[bytes, list[float], list[float]]:
     return mesh, [min(p[i] for p in v) for i in range(3)], [max(p[i] for p in v) for i in range(3)]
 
 
-def box_mesh(lo, hi) -> bytes:
-    """A closed box, for support blockers."""
-    (x0, y0, z0), (x1, y1, z1) = lo, hi
-    pts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
-           (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    tris = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
-            (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
-    return ("<mesh>\n    <vertices>\n"
-            + "".join(f'     <vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}"/>\n' for x, y, z in pts)
-            + "    </vertices>\n    <triangles>\n"
-            + "".join(f'     <triangle v1="{a}" v2="{b}" v3="{c}"/>\n' for a, b, c in tris)
-            + "    </triangles>\n   </mesh>").encode()
-
-
 def _uuid() -> str:
     return str(uuid.uuid4())
 
@@ -357,7 +346,7 @@ def _zip_write(dest: Path, entries) -> None:
 
 
 def shell_name(model: str) -> str:
-    return "airq-mini-b hood + windows + labels" if model == "b" else f"airq-mini-{model} shell + windows"
+    return f"airq-mini-{model} hood + windows + labels"
 
 
 def base_name(model: str) -> str:
@@ -368,20 +357,29 @@ def joint_name(piece: str) -> str:
     return f"airq-mini-b-joint {piece}"
 
 
-def holders_name(piece: str) -> str:
-    return f"airq-mini-b-holders {piece}"
+def holders_name(piece: str, model: str = "b") -> str:
+    return f"airq-mini-{model}-holders {piece}"
+
+
+# the holder tests' pieces, in their plate's order (left to right)
+HOLDERS_PIECES = {"a-holders": ("post", "tongue", "cradle", "snap_base", "snap_hood"),
+                  "b-holders": ("tongue", "roof", "cradle")}
 
 
 # The joint test's hood piece: about 30 mm tall on its 1.8 mm walls, so a brim holds it down (per object).
 JOINT_HOOD_SETTINGS = {"brim_type": "outer_only", "brim_width": "5"}
 # The holder test's roof piece: about 24 mm tall on its 1.8 mm roof and right wall (its cut face on the plate): a brim
 HOLDERS_ROOF_SETTINGS = JOINT_HOOD_SETTINGS
+# A's holder test: the snap's hood strip stands 8.2 mm on a 2.5 x 9.5 mm footprint (Bambu Studio's auto brim gave it
+# one), so it gets a brim; the four floor-down pieces stand on their floors, so none
+A_SNAP_HOOD_SETTINGS = JOINT_HOOD_SETTINGS
+A_LOW_SETTINGS = {"brim_type": "no_brim"}
 
 
 def job_objects(job: str) -> list:
-    """A job's objects, (name, export stem, parts, modifier volumes, per-object settings): A's shell with both windows
-    as parts and its support blockers, and its base; B's hood (revision 2) with the windows and the labels as parts, and
-    its L-base; the joint test's three pieces; the holder test's three pieces."""
+    """A job's objects, (name, export stem, parts, modifier volumes, per-object settings): A's and B's (revision 2) hood with
+    the windows and the labels as parts, and its L-base; B's joint test's three pieces; each holder test's pieces
+    (A's snap hood strip with a brim, its four floor-down pieces without)."""
     if job == "b-joint":
         stem = "airq-mini-b-joint"
         return [(joint_name("hood"), stem, ["hood"], [], JOINT_HOOD_SETTINGS),
@@ -392,11 +390,12 @@ def job_objects(job: str) -> list:
         return [(holders_name("tongue"), stem, ["tongue"], [], {}),
                 (holders_name("roof"), stem, ["roof"], [], HOLDERS_ROOF_SETTINGS),
                 (holders_name("cradle"), stem, ["cradle"], [], {})]
-    stem = f"airq-mini-{job}"
-    if job == "b":                                   # no support, so no blockers
-        return [(shell_name(job), stem, ["shell", *WINDOWS, *LABELS], [], {}),
-                (base_name(job), stem, ["base"], [], {})]
-    return [(shell_name(job), stem, ["shell", *WINDOWS], support_blockers(job), {}),
+    if job == "a-holders":
+        stem = "airq-mini-a-holders"
+        return [(holders_name(p, "a"), stem, [p], [], A_SNAP_HOOD_SETTINGS if p == "snap_hood" else A_LOW_SETTINGS)
+                for p in HOLDERS_PIECES[job]]
+    stem = f"airq-mini-{job}"                       # a and b: no support, so no blockers
+    return [(shell_name(job), stem, ["shell", *WINDOWS, *LABELS], [], {}),
             (base_name(job), stem, ["base"], [], {})]
 
 
@@ -489,7 +488,7 @@ _STAGE1_DROP = re.compile(r"Metadata/(plate_.*|top_\d+\.png|pick_\d+\.png|slice_
 
 def model_plates(model: str) -> list:
     """A model's project: plate 1 the shell (B: the hood), plate 2 the base, each centred on its plate."""
-    return [("hood + windows + labels" if model == "b" else "shell + windows", {shell_name(model): (BED / 2, BED / 2)}),
+    return [("hood + windows + labels", {shell_name(model): (BED / 2, BED / 2)}),
             ("base", {base_name(model): (BED / 2, BED / 2)})]
 
 
@@ -507,13 +506,13 @@ def joint_plates(bbox: dict) -> list:
                                           grip: (x0 + span - bbox[grip]["width"] / 2, BED / 2)})]
 
 
-HOLDERS_GAP = 15.0      # the holder test's three pieces, side by side on its one plate
+HOLDERS_GAP = 15.0      # a holder test's pieces, side by side on its one plate
 
 
-def holders_plates(bbox: dict) -> list:
-    """The holder test: one plate, the tongue piece, the roof piece and the cradle piece side by side (x), HOLDERS_GAP
-    apart, the row centred."""
-    names = [holders_name(p) for p in ("tongue", "roof", "cradle")]
+def holders_plates(bbox: dict, job: str = "b-holders") -> list:
+    """A holder test: one plate, its pieces (HOLDERS_PIECES) side by side (x), HOLDERS_GAP apart, the row
+    centred."""
+    names = [holders_name(p, job.split("-")[0]) for p in HOLDERS_PIECES[job]]
     span = sum(bbox[n]["width"] for n in names) + HOLDERS_GAP * (len(names) - 1)
     x, centres = BED / 2 - span / 2, {}
     for n in names:
@@ -653,84 +652,6 @@ def build_stage2(stage1: Path, dest: Path, plates, keys) -> Path:
     return dest
 
 
-# ---------------------------------------------------------------- support blockers (model A only)
-#
-# B (revision 1 and 2) needs no support, so it has no blockers. A's shell prints face down with tree supports from the bed
-# only (`support_on_build_plate_only`): every tree reaches the plate through the shell's open bottom, so none stands on
-# the face, a window or a wall.
-# Two kinds of blocker volume keep the trees out of the face itself:
-
-FACE_SLAB_TOP = 2.2   # the face wall is 1.8 thick (`wall`); B's button pocket roof is at 1.76
-HOLE_PROBE_Z = 1.0    # a plane through the face wall, for finding the holes through it
-HOLE_MARGIN = 1.0     # blocker margin round a hole field
-
-
-def face_slab_blocker(lo, hi):
-    """Over the whole face, from below the bed to FACE_SLAB_TOP: no support in the debossed labels and
-    ring (0.4 and 0.3 deep: their roofs are bridged) or in B's sealed button pocket (1.0 high, bridged)."""
-    return ("blocker: face slab", "support_blocker",
-            box_mesh((lo[0] - 1, lo[1] - 1, -1.0), (hi[0] + 1, hi[1] + 1, FACE_SLAB_TOP)))
-
-
-def face_hole_fields(mesh: bytes, min_holes: int = 3) -> list[tuple[float, float, float, float]]:
-    """(x0, x1, y0, y1) of each field of airflow holes through the face: the closed loops under 3 mm
-    across in the section at HOLE_PROBE_Z, grouped when they are less than 2 mm apart."""
-    v = [tuple(float(c) for c in m.groups()) for m in _VERT.finditer(mesh)]
-    tris = [tuple(int(i) for i in m.groups()) for m in
-            re.finditer(rb'<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"', mesh)]
-    z = HOLE_PROBE_Z
-    key = lambda p: (round(p[0], 4), round(p[1], 4))
-    adj: dict = {}
-    for t in tris:
-        p = [v[i] for i in t]
-        if not (min(q[2] for q in p) < z < max(q[2] for q in p)):
-            continue
-        cut = []
-        for a, b in ((p[0], p[1]), (p[1], p[2]), (p[2], p[0])):
-            if (a[2] - z) * (b[2] - z) < 0:
-                u = (z - a[2]) / (b[2] - a[2])
-                cut.append(key((a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]))))
-        if len(cut) == 2:
-            adj.setdefault(cut[0], []).append(cut[1])
-            adj.setdefault(cut[1], []).append(cut[0])
-    seen, holes = set(), []
-    for start in adj:
-        if start in seen:
-            continue
-        loop, stack = [], [start]
-        while stack:
-            q = stack.pop()
-            if q in seen:
-                continue
-            seen.add(q)
-            loop.append(q)
-            stack.extend(adj[q])
-        xs, ys = [q[0] for q in loop], [q[1] for q in loop]
-        if max(max(xs) - min(xs), max(ys) - min(ys)) < 3.0:
-            holes.append([min(xs), max(xs), min(ys), max(ys), 1])
-    fields: list = []
-    for h in holes:
-        hit = [f for f in fields if f[0] - 2 <= h[1] and h[0] <= f[1] + 2 and f[2] - 2 <= h[3] and h[2] <= f[3] + 2]
-        for f in hit:
-            fields.remove(f)
-            h = [min(h[0], f[0]), max(h[1], f[1]), min(h[2], f[2]), max(h[3], f[3]), h[4] + f[4]]
-        fields.append(h)
-    return [tuple(f[:4]) for f in fields if f[4] >= min_holes]
-
-
-def support_blockers(model: str) -> list:
-    """The face-slab blocker, and a column over each airflow hole field in the face (the first build of B had an
-    intake there; A has none), from the bed to the top of the shell: no tree tip stands over a hole, so no tree is
-    rooted in one. A blocker only removes tips, not trunks."""
-    mesh, lo, hi = read_mesh(EXPORT / f"airq-mini-{model}-shell.3mf")
-    out = [face_slab_blocker(lo, hi)]
-    for i, (x0, x1, y0, y1) in enumerate(face_hole_fields(mesh)):
-        m = HOLE_MARGIN
-        out.append((f"blocker: face hole field {i + 1}", "support_blocker",
-                    box_mesh((x0 - m, y0 - m, -1.0), (x1 + m, y1 + m, hi[2] + 1.0))))
-    return out
-
-
 # ---------------------------------------------------------------- slice and patch
 
 def slice_project(project: Path, outdir: Path, out_name: str, studio: Path, arrange: bool, paths: list) -> dict:
@@ -807,8 +728,9 @@ def project_name(job: str) -> str:
 
 
 def slice_model(job: str, studio: Path, presets: dict, out_dir: Path = HERE, build: Path = BUILD) -> dict:
-    """One job's project on the textured plate (a, b, b-joint or b-holders), from write_presets' `presets`."""
-    plates = {"b-joint": joint_plates, "b-holders": holders_plates}.get(job) or model_plates(job)
+    """One job's project on the textured plate (a, a-holders, b, b-joint or b-holders), from write_presets' `presets`."""
+    plates = {"b-joint": joint_plates, "b-holders": holders_plates,
+              "a-holders": lambda bb: holders_plates(bb, "a-holders")}.get(job) or model_plates(job)
     return slice_job(f"airq-mini-{job}", project_name(job), job_objects(job), plates, studio,
                      job_presets(presets, job), out_dir, build)
 
@@ -833,6 +755,14 @@ def floating_log_lines(log: str) -> list[str] | None:
 # depth from the front face (the back face at z 45.3; the joint's hood piece, cut jt_d = 30 deep, has its back face at
 # z 30).
 FLOATING_ACCOUNTED = {
+    "a": [(1, 39.0, 44.0, "hood's back frame (hood_base._frame): A's side returns run in to the panel's edge, so their 45 "
+                          "deg inside slope starts lower (z 39.2-41.3) than B's, then the side and top grooves' 45 deg "
+                          "roofs (z 42.2-43.8) under the back plan and top rounds; the walls step onto the frame's sparse "
+                          "infill"),
+          (2, 1.9, 5.9, "L-base: the solid layers that start (z 2.0-2.6) and close (z 5.0-5.8) the rim (z 1.8-5.8) along "
+                        "the back and the blocks on the floor at the rear (the board's rear guides, the plug well) over "
+                        "their sparse-infill cores, and single points among them; no model face above the floor faces "
+                        "down there")],
     "b": [(1, 40.9, 43.9, "hood's back frame (hood_base._frame): its 45 deg inside slope (z 39.4-41.05) and the side and "
                           "top grooves' 45 deg roofs (z 43.1-44.6) under the back plan and top rounds; the walls step "
                           "onto the frame's sparse infill"),
@@ -890,7 +820,7 @@ def floating_shells(project: Path) -> list[tuple]:
 
 
 def unaccounted_floating(job: str, project: Path) -> list[tuple]:
-    """The floating-shell runs (floating_shells) of a B project that no FLOATING_ACCOUNTED band holds."""
+    """The floating-shell runs (floating_shells) of a project that no FLOATING_ACCOUNTED band holds."""
     bands = FLOATING_ACCOUNTED.get(job, [])
     return [r for r in floating_shells(project)
             if not any(r[0] == p and z0 <= r[1] and r[2] <= z1 for p, z0, z1, _ in bands)]
@@ -938,7 +868,7 @@ def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--model", action="append", choices=JOBS,
-                    help="the project to slice (repeatable); default b, b-joint and b-holders. a reslices A's committed project")
+                    help="the project to slice (repeatable); default every one")
     ap.add_argument("--calibrated", nargs="*", metavar="KEY=PRESET",
                     help="first fold the owner's calibrated presets (Bambu Studio user folder) into CALIBRATION; "
                          "KEY=PRESET (avocado, clear, black) names a preset other than CALIBRATED_PRESETS'")

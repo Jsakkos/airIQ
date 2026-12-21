@@ -382,46 +382,66 @@ def _top(prof, z_edge: str):
 
 # --- the hood and the L-base ------------------------------------------------------------------------
 
-def hood_and_lbase(s: Script, W, D, H) -> None:
-    """Bodies `shell` (the hood) and `base` (foot, floor, rim and back wall) for a W x D x H case."""
+PLATES = ("bevel", "fillet")
+
+
+def hood_and_lbase(s: Script, W, D, H, plate: str = "bevel") -> None:
+    """Bodies `shell` (the hood) and `base` (foot, floor, rim and back wall) for a W x D x H case. `plate`: "bevel"
+    (B: each plate-side round ends in a 45 deg facet plate_bevel high) or "fillet" (mini A revision, owner
+    2026-12-20: "no 45 deg facet, fillets alone are fine": plain quarter rounds at the plate, the front corners as
+    the back ones, the skirt's front edge and the base's bottom perimeter filleted bed_chamfer)."""
+    if plate not in PLATES:
+        raise ValueError(f"plate: {plate!r} is not one of {PLATES}")
     SS._ensure(s, "case_w", W, "mini B revision 1: case width (x), the hood's outer size")
     SS._ensure(s, "case_d", D, "mini B revision 1: case depth (y), the hood's outer size")
     SS._ensure(s, "case_h", H, "mini B revision 1: case height (z), the hood's outer size")
-    _hood(s)
+    _hood(s, plate)
     _frame(s)
-    _base(s)
+    _base(s, plate)
     s.combine("Frame join", "shell", ["frame_fill"], "join")
     _grooves(s)
     _back_wall(s)
 
 
-def _hood(s: Script) -> None:
+def _hood(s: Script, plate: str = "bevel") -> None:
     w, d, h = s.v("case_w"), s.v("case_d"), s.v("case_h")
-    # the rounded block, run on ahead of the face so its front rounds lie outside it; the front comes from the envelope
-    SS.rounded_block(s, "Shell", 0, "-(r_plan + 1)", 0, "case_w", "case_d", "case_h", "shell")
-    s.box("Hood bevel envelope", [0, 0, "-cut_over"], ["case_w", "case_d + 1", "case_h + 1"], body="hood_env")
-    cs, ct = f"plate_bevel + r_plan * (1 - {SQ2} / 2)", f"plate_bevel + r_top * (1 - {SQ2} / 2)"
-    s.chamfer("Hood plate bevel", [[0.0, 0.0, h / 2], [w, 0.0, h / 2]], cs, body="hood_env")
-    s.chamfer("Hood plate bevel top", [[w / 2, 0.0, h]], ct, body="hood_env")
-    s.fillet("Hood front plan fillet", [[0.0, s.v(cs), h / 2], [w, s.v(cs), h / 2]], "r_plan", body="hood_env")
-    s.fillet("Hood front top fillet", [[w / 2, s.v(ct), h]], "r_top", body="hood_env")
-    s.combine("Hood bevel", "shell", ["hood_env"], "intersect")
+    if plate == "fillet":
+        # plain rounds: the block from the face, its front corners as its back ones (plan rounds, then the top rounds
+        # round the whole top as one chain); no envelope and no corner blends (probe 2026-12-20: with plain rounds
+        # the envelope's front-top round meets the side-top round tangentially, nothing for a blend to round)
+        SS.rounded_block(s, "Shell", 0, 0, 0, "case_w", "case_d", "case_h", "shell")
+    else:
+        # the rounded block, run on ahead of the face so its front rounds lie outside it; the front comes from the
+        # envelope
+        SS.rounded_block(s, "Shell", 0, "-(r_plan + 1)", 0, "case_w", "case_d", "case_h", "shell")
+        s.box("Hood bevel envelope", [0, 0, "-cut_over"], ["case_w", "case_d + 1", "case_h + 1"], body="hood_env")
+        cs, ct = f"plate_bevel + r_plan * (1 - {SQ2} / 2)", f"plate_bevel + r_top * (1 - {SQ2} / 2)"
+        s.chamfer("Hood plate bevel", [[0.0, 0.0, h / 2], [w, 0.0, h / 2]], cs, body="hood_env")
+        s.chamfer("Hood plate bevel top", [[w / 2, 0.0, h]], ct, body="hood_env")
+        s.fillet("Hood front plan fillet", [[0.0, s.v(cs), h / 2], [w, s.v(cs), h / 2]], "r_plan", body="hood_env")
+        s.fillet("Hood front top fillet", [[w / 2, s.v(ct), h]], "r_top", body="hood_env")
+        rt, rp = s.v("r_top"), s.v("r_plan")
+        yc_top = s.v(ct) - rt + rt * math.sqrt(2)     # the front-top round's axis (y): its chamfer face's tangent point
+        yc_plan = s.v(cs) - rp + rp * math.sqrt(2)    # the front plan round's axis (y)
+        s.combine("Hood bevel", "shell", ["hood_env"], "intersect")
     s.shell("Shell hollow", [[w / 2, d / 2, 0.0]], "wall")
     s.box("Shell skirt trim", ["-wall", "-wall", "-wall"], ["case_w + 2 * wall", "case_d + 2 * wall", "reveal + wall"],
           operation="cut", targets=["shell"])
-    s.chamfer("Shell face chamfer", [[w / 2, 0.0, s.v("reveal")]], "bed_chamfer", body="shell")
-    _corner_blends(s, s.v(cs), s.v(ct))          # after the shell: its offset collapses on blends thinner than the wall
+    if plate == "fillet":
+        s.fillet("Shell face fillet", [[w / 2, 0.0, s.v("reveal")]], "bed_chamfer", body="shell")
+    else:
+        s.chamfer("Shell face chamfer", [[w / 2, 0.0, s.v("reveal")]], "bed_chamfer", body="shell")
+        _corner_blends(s, yc_top, yc_plan)       # after the shell: its offset collapses on blends thinner than the wall
 
 
-def _corner_blends(s: Script, cs: float, ct: float) -> None:
+def _corner_blends(s: Script, yc_top: float, yc_plan: float) -> None:
     """Soften the two ridges at each front top corner. The block's side-top round (r_top, along y) meets the
     envelope's front-top round (r_top, along x) in a mitre, and the front plan round (r_plan, along z) in a second
     ridge; their dihedral grows from 0 (tangent, at their far ends) to about 60 deg where they meet. SMLib cannot
     build the three rounds and the facets as one blend (every order fails), so each ridge gets the largest blend it
-    takes. Picks: a point on each ridge, from the rounds' axes (cs, ct: the envelope's chamfer distances)."""
+    takes. Picks: a point on each ridge, from the rounds' axes (yc_top: the front-top round's axis y, at z = h - r_top;
+    yc_plan: the front plan round's, at x = r_plan)."""
     w, h, rt, rp = s.v("case_w"), s.v("case_h"), s.v("r_top"), s.v("r_plan")
-    yc_top = ct - rt + rt * math.sqrt(2)              # the front-top round's axis (y), at z = h - rt
-    yc_plan = cs - rp + rp * math.sqrt(2)             # the front plan round's axis (y), at x = rp
     t = 1.2                                           # on the mitre: the rounds' common angle from the horizontal
     mitre = (rt - rt * math.cos(t), yc_top - rt * math.cos(t), h - rt + rt * math.sin(t))
     dz = 0.465 * rt                                   # on the second ridge, partway up the side-top round
@@ -478,9 +498,9 @@ def _frame(s: Script) -> None:
     s.combine("Frame corner cut", "frame_fill", ["frame_corner"], "cut")
 
 
-def _base(s: Script) -> None:
+def _base(s: Script, plate: str = "bevel") -> None:
     """The base's foot, floor and hollow rim (as `shape_study.shell_and_base`), its core cleared round the frame by
-    clr_snap, and its bottom perimeter bevelled."""
+    clr_snap, and its bottom perimeter bevelled (plate "fillet": filleted)."""
     w, d = s.v("case_w"), s.v("case_d")
     rv = s.v("reveal")
     ins = "wall + clr_snap"
@@ -507,8 +527,11 @@ def _base(s: Script) -> None:
     x0, x1, _, _ = panel_exprs()
     s.box("Base back bridge", [x0, f"case_d - ({ins}) - 0.1", "reveal"],
           [f"({x1}) - ({x0})", f"({ins}) + 0.1 - wall / 2", "wall + rim_h - reveal"], operation="join", targets=["base"])
-    s.chamfer("Base plate bevel", [[w / 2, rv, 0.0], [w / 2, d - rv, 0.0], [rv, d / 2, 0.0], [w - rv, d / 2, 0.0]],
-              "min(plate_bevel, bed_chamfer)", body="base")
+    edges = [[w / 2, rv, 0.0], [w / 2, d - rv, 0.0], [rv, d / 2, 0.0], [w - rv, d / 2, 0.0]]
+    if plate == "fillet":
+        s.fillet("Base plate fillet", edges, "min(bed_chamfer, reveal)", body="base")
+    else:
+        s.chamfer("Base plate bevel", edges, "min(plate_bevel, bed_chamfer)", body="base")
 
 
 def _grooves(s: Script) -> None:
