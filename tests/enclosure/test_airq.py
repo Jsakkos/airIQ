@@ -810,6 +810,38 @@ def test_leak_paths_reported():
     lp = airq_check.leak_paths(S)
     assert {"outlet collar gap", "inlet baffle gap", "drawer notch", "zone wall laps"} <= set(lp)
     assert all(x > 0 for x in lp.values()), lp
+    # final review I1: the paths from under the 10 mm line into the rail-wall gap, the side intake's path. Each release
+    # pocket opens through the floor (release_t x release_w) into the gap either side of it; each wrap seam is clr_remove
+    # wide from the floor to the 10 mm line.
+    gap = V("inner_x - tub_x - iwall")
+    pocket = min(V("release_t * release_w"), 2 * gap * V("snap_hold_z + lock_play - floor_t"))
+    assert lp["release pockets"] == pytest.approx(len(H.SNAPS) * pocket)
+    assert lp["wrap seams"] == pytest.approx(4 * V("clr_remove * (grille_min_z - floor_t)"))
+
+
+def _doc(path):
+    return (REPO / path).read_text(encoding="utf-8")
+
+
+def _readme_airq():
+    t = _doc("enclosure/README.md")
+    return t[t.index("## airQ enclosure"):t.index("## Retired builds")]
+
+
+def test_guides_match_the_build():
+    """Final review I2-I4: the board goes in left lip first (the two V-lips grip from the left and from the rear, and
+    the pins stand over the board's underside); its front end is held by the pins' crush ribs alone, so the first print
+    checks it floor up; a straight USB-C plug still reaches J1 (test_straight_plug_reaches_j1)."""
+    guide, readme = _doc("docs/user-guide/sections/airq.md"), _readme_airq()
+    for text in (guide, readme):
+        assert "rear corners into" not in text
+        step5 = re.search(r"\n5\. \*\*Main board[^\n]*(?:\n   [^\n]*)*", text).group(0)
+        assert step5.index("left edge") < step5.index("antenna") < step5.index("H1 and H2"), step5
+        assert "crush ribs" in step5
+    assert "doesn't fit" not in guide and "A straight plug also fits" in guide
+    assert "held by its stiffness" not in readme and "crush ribs alone" in readme
+    assert re.search(r"\*\*Board hold:\*\*(?:[^\n]*\n  )*[^\n]*floor up", readme)
+    assert "crush ribs" in guide[guide.index("## Opening"):guide.index("## Bill of materials")]
 
 
 def _profile_top(s, name):

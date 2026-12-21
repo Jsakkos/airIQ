@@ -1298,8 +1298,13 @@ def leak_paths(s) -> dict[str, float]:
     """The sensor zone's leak paths with no seals (Task 9), each one's section (mm2): the gap between the outlet collar's
     face and the SEN66's port face round the bore, the inlet baffle's front gap, the cable drawer's free section (the
     notch less the two cables), and the zone wall's laps (its ends at the side walls, its rear edge on the rib, its
-    ledge's front at the lip), clearance times length."""
+    ledge's front at the lip), clearance times length. The last two start under the 10 mm line, the rule's known
+    exceptions (final review I1): each release pocket opens through the floor into the clr_remove gap between the rail
+    and the side wall (the side intake's path on the right), its section the floor's slot or the gap either side of
+    it, whichever is less; each of the four wrap seams is clr_remove wide from the floor to the 10 mm line."""
     v = s.v
+    gap = v("inner_x - tub_x - iwall")
+    pocket = min(v("release_t * release_w"), 2 * gap * v("snap_hold_z + lock_play - floor_t"))
     zw_l = 2 * v("inner_x - clr_remove")
     ends = 2 * v("clr_remove") * (v("D - wall - clr_remove") - v("ledge_y0"))
     return {
@@ -1307,6 +1312,8 @@ def leak_paths(s) -> dict[str, float]:
         "inlet baffle gap": v("baffle_gap") * v("zw_z0 - floor_t"),
         "drawer notch": v("(pt_x1 + inner_x - clr_remove) * (pt_y1 - pt_y0)") - math.pi / 4 * (v("cable_gh_d") ** 2 + v("cable_qw_d") ** 2),
         "zone wall laps": ends + v("clr_remove") * zw_l + v("clr_align") * zw_l,
+        "release pockets": len(H.SNAPS) * pocket,
+        "wrap seams": 4 * v("clr_remove * (grille_min_z - floor_t)"),
     }
 
 

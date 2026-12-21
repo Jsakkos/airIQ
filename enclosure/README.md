@@ -808,8 +808,10 @@ rail and an outer lip on the base (clr_remove each side), so the joint takes rac
   port-face stops;
 - the tongue in two grooves with 45° ceilings and crush ribs;
 - the zone wall keyed by the standoffs' spigots and held down by the board over its pads;
-- the main board on two pins (H1, H2) with crush ribs, and two 45° V-lips at its rear corners. It goes in tilted, and
-  its front end is held by its stiffness and the pins. There is no sprung front hook: Task 4 found no printable one.
+- the main board on two pins (H1, H2) with crush ribs, and two 45° V-lips at its rear corners, the left one gripping
+  from the left and the rear one from behind. It goes in left lip first (assembly step 5), and its front end is held by
+  the pins' crush ribs alone: nothing rigid stops it tilting up about the V-lips' line. There is no sprung front hook:
+  Task 4 found no printable one.
 
 **Air without seals.**
 
@@ -821,7 +823,10 @@ rail and an outer lip on the base (clr_remove each side), so the joint takes rac
 - The exhaust band (29 holes, 110.2 mm²) is high on the rear wall, right of the well.
 - In place of the screwed airQ's gaskets: a collar round the outlet with a small gap to the port face, a baffle
   between the inlets and the collar, and laps at the zone wall and the crease. The check names the leak paths and their
-  areas: outlet collar gap 9.9 mm², inlet baffle gap 4.0, the drawer notch 18.7, the zone wall laps 52.3.
+  areas: outlet collar gap 9.9 mm², inlet baffle gap 4.0, the drawer notch 18.7, the zone wall laps 52.3. Two more
+  start under the 10 mm line, the rule's known exceptions: the four release pockets open through the floor into the
+  0.2 gap between the rail and the side wall, which is the side intake's path on the right (15.4), and the four wrap
+  seams are open from the floor to the line (6.4).
 
 **USB-C.** An up/down-angle plug in J1, its cable pointing down, in a well in the rear wall with a channel down to the
 shelf. The plug must fit **12.5 wide, 8 out, 4 up and 17 down from its axis, the cable at most 4.5 thick**: buying
@@ -888,7 +893,10 @@ Base on the bench, the hood off until the last step.
 3. **Cables:** the tongue's Qwiic down behind the tongue, forward under it, left along the floor and up into the zone
    wall's notch. The SEN66's GH into the same notch.
 4. **Zone wall on**, over the spigots, the cables in its notch.
-5. **Main board:** tilted, its rear corners into the two V-lips, swung down onto the pins H1 and H2. Plug in J2 and J4.
+5. **Main board**, left lip first: its right end raised about 10° and its front a little up, its left edge pushed left
+   into the left V-lip; the right end lowered until H1's hole is on its pin; turned a little about the left lip so the
+   antenna slides back under the rear V-lip; then the front swung down onto H1 and H2, whose crush ribs hold it. Plug
+   in J2 and J4.
 6. **USB-C cable into J1**, the angled plug's cable down, pressed into the rear wall's channel.
 7. **The hood's inside**, on the bench:
    - the panel taped into its pocket (0.1 mm tape), its tail into the adapter;
@@ -902,14 +910,17 @@ Base on the bench, the hood off until the last step.
 
 Upside down on a cloth, the floor up. Push a 2–3 mm flat screwdriver into one of the four floor slots (about 15 mm) to
 cam its catch off the ledge, and lift that corner a little. Do the others the same way. Lift the base at most 12 mm,
-open the adapter's ZIF through the gap, then lift the base off.
+level and without shaking it (the board hangs from its V-lips and the pins' crush ribs), open the adapter's ZIF through
+the gap, then lift the base off.
 
 ### 5. First-print checks
 
 - **The joint test** (`print/airq-joint.p1s.gcode.3mf`, 35 min, 2.7 g): the snap clicks, holds, and releases from below; H2's
   pin takes the board's hole with its crush ribs.
 - **Snaps:** the four webs break cleanly. Each snap clicks on and holds a pull, and each releases with the screwdriver.
-- **Board hold:** with the board on and the base tipped on its side, the board doesn't move.
+- **Board hold:** the board goes in by step 5's order. With the hood off, the base tipped on its side and then held
+  floor up over a cloth and shaken gently, the board and the zone wall stay put: the front end is held by H1 and H2's
+  crush ribs alone.
 - **SEN66:** it sits in its cradle without rocking, and doesn't move when you press its connector face forward.
 - **Light line:** the LED line is lit evenly through the face, with no light leaking round the guide.
 - **Outlet:** the band is 158.3 mm² short of R18's 660.1 (501.8). Watch the SEN66's readings with the case closed,

@@ -46,10 +46,15 @@ The base holds every part. Build it up on the bench, then put the hood on last.
 3. **Lay the cables.** The tongue's Qwiic cable runs down behind the tongue, forward under it, left along the floor and
    up into the zone wall's notch. The SEN66's GH cable goes up into the same notch.
 4. **Zone wall on.** Fit it over the two standoffs' spigots, the cables lying in its notch.
-5. **Main board on.** Tilt it, rear edge down, and slide its two rear corners into the V-lips (the left on a post beside
-   the board's left edge, the right on the rear wall over the radio module's antenna). Then swing its front down onto
-   the two pins (H1 and H2) until it sits on the zone wall's pads. The pins' crush ribs hold it. Plug in J2 (the SEN66's
-   GH cable) and J4 (the tongue's Qwiic cable).
+5. **Main board on.** Its two V-lips grip from different sides (the left one, on a post, over the board's left edge;
+   the rear one, on the rear wall, over the radio module's antenna from behind), and the pins stand 1.8 mm over its
+   underside, so it goes in in this order:
+   - Hold it with its right end raised about 10° and its front a little up, and push its left edge left into the left
+     V-lip.
+   - Lower the right end, the front still a little up, until H1's hole goes onto its pin.
+   - Turn it a little about the left lip, so the antenna strip at its right rear slides back under the rear V-lip.
+   - Swing its front down onto the two pins (H1 and H2) until it sits on the zone wall's pads. The pins' crush ribs
+     hold its front end. Plug in J2 (the SEN66's GH cable) and J4 (the tongue's Qwiic cable).
 6. **USB-C cable.** Plug the angled plug into J1 from behind, its cable pointing down. Press the cable into the rear
    wall's channel, down to the shelf.
 7. **The hood's inside**, on the bench, face down:
@@ -75,7 +80,8 @@ The base holds every part. Build it up on the bench, then put the hood on last.
    the catch 0.65 mm out, off its ledge.
 3. Lift that corner of the base a little, so the catch rides on the rail's face and can't catch again. Do the other
    three snaps the same way.
-4. Lift the base straight up **at most 12 mm**: the FFC still joins J7 on the board to the adapter in the hood. Reach in
+4. Lift the base straight up **at most 12 mm**, level and without shaking it: the board now hangs from its V-lips and
+   the pins' crush ribs, the zone wall on it. The FFC still joins J7 on the board to the adapter in the hood. Reach in
    through the gap, open the adapter's ZIF and pull the FFC out of it (the end you pushed in last). Then lift the base
    off.
 
@@ -88,7 +94,7 @@ What the airQ now needs that `docs/shopping-list.md` doesn't list (or lists diff
 | **Avocado PETG Matte** (Bambu PETG Matte) | about 57.3 g | The hood and the base. Replaces the warm-white shell material |
 | **Matte black PETG** (Bambu PETG Matte) | about 13.4 g | The zone wall, the light stops, the adapter keeper and the face's dot. Replaces the orange and the dark-grey filament |
 | **Clear PETG** | about 1.1 g | The light guide, printed bare |
-| **USB-C cable, up/down-angle plug, the cable pointing down** | 1 | The plug must fit within 12.5 mm wide, 8 mm out from the board, 4 mm up and 17 mm down from the plug's axis, with a cable at most 4.5 mm thick. The cable runs down the rear wall's channel to the shelf. A straight plug doesn't fit |
+| **USB-C cable, up/down-angle plug, the cable pointing down** | 1 | The plug must fit within 12.5 mm wide, 8 mm out from the board, 4 mm up and 17 mm down from the plug's axis, with a cable at most 4.5 mm thick. The cable runs down the rear wall's channel to the shelf. A straight plug also fits, standing out of the back |
 | **Qwiic cable, JST SH 4-pin, 200 mm** | 1 | The tongue to J4. The route is about 165 mm |
 | **Adhesive pad, 0.2 mm** | 4 | The light guide, the two light stops and the adapter keeper, on the panel's back (the list says 3) |
 
