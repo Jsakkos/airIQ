@@ -3,10 +3,8 @@
 Parametric SolidCraft designs for the airQ and airQ mini enclosures (Plan 3,
 `docs/superpowers/plans/2026-11-25-airq-v3-3-enclosure.md`), and the reference parts they are
 checked against. The source is Python: generators under `src/` emit SolidCraft command scripts,
-and `build.py` runs them to write the `.sc` designs. Open a `.sc` file in SolidCraft to look at it. Two save
-formats are committed: `airq.sc`, `airq-mini.sc`, `coupons.sc` and most references are `solidcraft/69`, saved by
-0.50.0; `airq-snap.sc`, `airq-mini-snap.sc`, `reference/airq-tongue.sc`, `airq-mini-a.sc` and `airq-mini-b.sc` are
-`solidcraft/74`, saved by 0.51 (see "Toolchain" below). Every size is a named parameter in its Parameters table, and each
+and `build.py` runs them to write the `.sc` designs. Open a `.sc` file in SolidCraft (0.51 or
+later: every file is format `solidcraft/74`, saved by 0.51.2) to look at it. Every size is a named parameter in its Parameters table, and each
 parameter's comment gives its source.
 
 **Start here** (the owner's path to a printed enclosure):
@@ -117,11 +115,12 @@ is fixed when the generator writes the script:
 Change them in the generator (`layout_study` models, `MODEL` in `airq.py` / `airq_mini.py`) and rebuild.
 The `clr_*`, `wall` and the other favourites rebuild in place (`test_rebuilds_over_wall_and_clearances`).
 
-**Toolchain.** Most committed designs were built with SolidCraft 0.50.0 (save format `solidcraft/69`).
-`airq-snap.sc`, `airq-mini-snap.sc` and `reference/airq-tongue.sc` were saved by SolidCraft 0.51 (format
-`solidcraft/74`), and the shape-study designs `airq-mini-a.sc` and `airq-mini-b.sc` by 0.51.2 (also
-`solidcraft/74`). The tests that compare a fresh build with the committed files assume the SolidCraft that saved
-each file: a different SolidCraft can write different bytes for the same design (R38).
+**Toolchain.** Every committed design and export is built with SolidCraft 0.51.2 (save format
+`solidcraft/74`), and the tests that compare a fresh build with the committed files assume that
+toolchain: a different SolidCraft can write different bytes for the same design (R38). The designs
+first saved by 0.50.0 (`solidcraft/69`: `airq.sc`, `airq-mini.sc`, `coupons.sc` and most references)
+were re-saved by 0.51.2 with their geometry unchanged: every body's volume, area and bounding box, in
+the designs and in the exports, measured the same before and after.
 
 An unchanged design leaves the committed file untouched. When comparing builds, the random
 identities SolidCraft gives configuration rows are ignored.
@@ -1950,8 +1949,8 @@ the intake and the outlet are 39.58 mm apart in A and 21.91 mm in B. The owner's
 the slim one, B the wider one, and the Wi-Fi RSSI of each on the shelf settles it.
 
 Files: `enclosure/airq-mini-a.sc`, `enclosure/airq-mini-b.sc` (built from `enclosure/src/airq_mini_a.py` and
-`airq_mini_b.py` with SolidCraft 0.51.2, save format `solidcraft/74`; most older designs are 0.50.0's
-`solidcraft/69`, see "Toolchain") and, per part,
+`airq_mini_b.py` with SolidCraft 0.51.2, save format `solidcraft/74`, like every
+design, see "Toolchain") and, per part,
 `enclosure/export/airq-mini-{a,b}-{shell,base,window_co2,window_pm}.{3mf,step}`. The renders come from
 `docs/user-guide/tools/shape_study_render.py`, which needs `solidcraft-cli` (on its default install path, or named in
 `SOLIDCRAFT_CLI`) to export the meshes into `enclosure/.build/render/`, and re-exports them whenever a `.sc` is newer:
