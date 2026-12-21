@@ -262,13 +262,13 @@ def test_b_fields_meet_the_open_area_minimums():
 
 # --- Task 5b: the hole fields as whole aligned blocks ----------------------------------------------------
 
-def _models():
-    import airq_mini_a as MA
-    import airq_mini_b as MB
-    return [(M, M.build()) for M in (MA, MB)]
+def _a_pieces():
+    """`shape_layout.layout_a`'s intake and outlet blocks, (kind, face, (u0, u1, z0, z1)): the first build's fields
+    (mini A revision 1 cuts shape_layout_a1's bands instead: tests/enclosure/test_shape_layout_a1.py; model B's
+    revision 1 shape_layout_b1's, test_b_bands_as_planned here)."""
+    return [(k, f, SL._face_uz(f, b)) for k, f, b in SL.layout_a().openings if k in ("intake", "outlet")]
 
 
-MODELS = _models()
 
 
 def _rows(q):
@@ -284,15 +284,13 @@ def _holes(q):
     return [(q[0] + du, q[2] + dv) for du, dv in SS.hex_grid(q[1] - q[0], q[3] - q[2], f["hole_d"], f["hole_pitch"])]
 
 
-@pytest.mark.parametrize("model", MODELS, ids=["a", "b"])
-def test_every_field_piece_is_a_whole_block(model):
+def test_every_field_piece_is_a_whole_block():
     """Task 5b: every piece is one whole symmetric hex block, at least 3 rows by 3 columns: the long rows hold C holes,
     the short rows C - 1 centred between them, no stray hole and no partial row; and the piece's box is the holes'
     extent (its probe and its neighbours stay tight)."""
-    M, s = model
     f = SL._form()
     d, p, rp = f["hole_d"], f["hole_pitch"], f["hole_pitch"] * SS.ROW_K
-    for kind, face, q in M._field_pieces(s):
+    for kind, face, q in _a_pieces():
         rows = _rows(q)
         n = [len(r) for r in rows]
         c = n[0]
@@ -303,15 +301,11 @@ def test_every_field_piece_is_a_whole_block(model):
         assert 0.0 <= (q[3] - q[2]) - (d + (len(n) - 1) * rp) < 0.01
 
 
-@pytest.mark.parametrize("model", MODELS, ids=["a", "b"])
-def test_field_pieces_clear_every_label_by_web(model):
-    """Task 5b: the labels are keep-outs of the layout (its label boxes are the model's), and no piece comes within WEB
-    of one."""
-    M, s = model
-    labels = M.face_features(s)["front"][3:5]
-    kos = SL.keepouts(M.LAYOUT)
-    assert [SL._face_uz("front", kos[f"face_label_{k}"]) for k in ("co2", "pm")] == [pytest.approx(o, abs=1e-3) for o in labels]
-    for kind, face, q in M._field_pieces(s):
+def test_field_pieces_clear_every_label_by_web():
+    """Task 5b: the labels are keep-outs of the layout, and no piece comes within WEB of one."""
+    kos = SL.keepouts(SL.layout_a())
+    labels = [SL._face_uz("front", kos[f"face_label_{k}"]) for k in ("co2", "pm")]
+    for kind, face, q in _a_pieces():
         if face != "front":
             continue
         for o in labels:
@@ -319,15 +313,13 @@ def test_field_pieces_clear_every_label_by_web(model):
                     or q[3] <= o[2] - SL.WEB + 1e-9 or o[3] + SL.WEB <= q[2] + 1e-9), (kind, q, o)
 
 
-@pytest.mark.parametrize("model", MODELS, ids=["a", "b"])
-def test_pieces_on_a_face_share_the_lattice_and_their_top_row(model):
+def test_pieces_on_a_face_share_the_lattice_and_their_top_row():
     """Task 5b: the pieces of a field on one face sit on one hex lattice (the same pitch phase: any two holes a lattice
     vector apart) and side by side share their top row."""
-    M, s = model
     f = SL._form()
     p, rp = f["hole_pitch"], f["hole_pitch"] * SS.ROW_K
     by_face = {}
-    for kind, face, q in M._field_pieces(s):
+    for kind, face, q in _a_pieces():
         by_face.setdefault((kind, face), []).append(q)
     for (kind, face), qs in by_face.items():
         holes = [h for q in qs for h in _holes(q)]
@@ -354,20 +346,20 @@ def test_a_intake_on_the_left_wall_and_a_quiet_front():
     assert min(b[2] for b in ins + outs) >= SL.OPEN_MIN
 
 
-def test_b_blocks_as_planned():
-    """Task 5b (controller ruling): B's intake 8 x 4 and 6 x 3 on the front, its outlet 6 x 6 and 3 x 3 on the left wall
-    and 6 x 7 on the rear (rows x long-row holes)."""
+def test_b_bands_as_planned():
+    """Mini B revision 1 (Task 4; was Task 5b's blocks): B cuts Task 1's bands, one piece per face: the intake on the
+    front (30 holes) and the right wall (26), the outlet on the left wall (51) and the base's back wall (45)."""
     import airq_mini_b as MB
+    import shape_layout_b1 as L1
     s = MB.build()
-    got = sorted((k, f, len(_rows(q)), len(_rows(q)[0])) for k, f, q in MB._field_pieces(s))
-    assert got == sorted([("intake", "front", 8, 4), ("intake", "front", 6, 3), ("outlet", "left", 6, 6),
-                          ("outlet", "left", 3, 3), ("outlet", "rear", 6, 7)])
+    lay = L1.layout_b1()
+    assert [(k, f, q) for k, f, q in MB._field_pieces(s)] == [(k, f, q) for k, ps in L1.bands(lay).items() for f, q in ps]
+    got = sorted((k, f, len(hs)) for k, ps in L1.band_centres(lay).items() for f, hs in ps)
+    assert got == sorted([("intake", "front", 30), ("intake", "right", 26), ("outlet", "left", 51), ("outlet", "rear", 45)])
 
 
 def test_a_blocks_as_planned():
     """Task 5b (controller ruling): A's intake 5 x 10 on the left wall, its outlet 7 x 7 on the rear and 7 x 10 on the
     right wall (rows x long-row holes), as the README's table gives them."""
-    import airq_mini_a as MA
-    s = MA.build()
-    got = sorted((k, f, len(_rows(q)), len(_rows(q)[0])) for k, f, q in MA._field_pieces(s))
+    got = sorted((k, f, len(_rows(q)), len(_rows(q)[0])) for k, f, q in _a_pieces())
     assert got == sorted([("intake", "left", 5, 10), ("outlet", "rear", 7, 7), ("outlet", "right", 7, 10)])

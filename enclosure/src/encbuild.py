@@ -47,11 +47,12 @@ DESIGNS = {
     "airq-tongue": "ref_pcb_tongue",
     "coupons": "coupons",
     "airq": "airq",
-    "airq-mini": "airq_mini",
-    "airq-snap": "airq_snap",
-    "airq-mini-snap": "airq_mini_snap",
+    "airq-joint": "airq_joint",
     "airq-mini-a": "airq_mini_a",
     "airq-mini-b": "airq_mini_b",
+    "airq-mini-b-joint": "airq_mini_b_joint",
+    "airq-mini-b-holders": "airq_mini_b_holders",
+    "airq-mini-a-holders": "airq_mini_a_holders",
 }
 
 

@@ -17,7 +17,7 @@ from sclib import ENCLOSURE
 EXPORT = ENCLOSURE / "export"
 PRINTED = list(airq.PRINT_PARTS)
 # Bodies of airq.sc that are bought (cut or stuck on), not printed
-BOUGHT = ["sen66_foam", "sen66_pad", "zone_seal", "sen66_top_seal", "crease_seal", "led_mask", "gap_stop"]
+BOUGHT: list[str] = []                    # Task 7 prints the light stops black
 LIMIT = 5 * 1024 * 1024
 TOL = 0.05
 
@@ -34,8 +34,7 @@ def mesh_box(path):
 def test_exports_are_registered_per_part():
     assert encbuild.exports_of("airq") == [f"export/airq-{p}.{e}" for p in PRINTED for e in ("3mf", "step")]
     assert not set(PRINTED) & set(BOUGHT)
-    assert not any("led_mask" in e or "gap_stop" in e or "seal" in e or "foam" in e or "pad" in e
-                   for e in encbuild.exports_of("airq"))
+    assert not any("seal" in e or "foam" in e or "pad" in e for e in encbuild.exports_of("airq"))
 
 
 def mesh_areas(path, tol=0.05, steep=-0.72):
@@ -63,24 +62,17 @@ def mesh_areas(path, tol=0.05, steep=-0.72):
     return zmin, bed, over
 
 
-# Per part: the least flat area (mm2) that must rest on the bed, and the most down-facing area above
-# it steeper than 45 deg (what the slicer must bridge or support). Measured on the committed meshes;
-# the second number carries the documented exceptions (README "Print and assembly guide", section 2).
+# Per part: the least flat area (mm2) that must rest on the bed, measured on the committed meshes. What hangs over the
+# bed is print_rules' (test_no_unnamed_overhang, Task 9): every overhang is a named bridge, level hole or cone.
 BED_CONTACT = {
-    "shell": (1500, 400),            # one support (the adapter arm, 62); chamfer, top-wall strip, wall strips accepted
-    "orange_dot": (10, 1),
-    "base_plate": (4500, 700),       # bridges: slots, grilles, the USB-C ceiling (12.9 mm)
-    "zone_wall": (80, 25),           # one small support at the boss notch's ledge
-    "hcho_lid": (600, 300),          # the tongue pocket's 13.3 mm bridge
-    "light_guide": (9, 75),          # on its +x end (R54): 67.5 mm2 over the bed, all on the two feet's +x end faces
-    "gasket_out": (90, 1),
-    "gasket_in": (6, 1),             # 7.1 mm2 of contact on a 27.9 tall post: brim
-    "grommet_zone_a": (28, 40),
-    "grommet_zone_b": (28, 48),
-    "grommet_j4_a": (7, 8),
-    "grommet_j4_b": (7, 8),
-    "grommet_tongue_a": (3, 8),      # 3.3 mm2: brim
-    "grommet_tongue_b": (3, 8),
+    "shell": 1500,
+    "dot": 10,
+    "base": 4500,
+    "zone_wall": 80,
+    "light_guide": 50,               # Task 7: on its tongue's lower face, s up
+    "led_mask": 5,                   # on its +x end: its profile
+    "gap_stop": 10,
+    "adapter_keeper": 30,            # on its pad face
 }
 
 
@@ -108,13 +100,8 @@ def down_faces(path, tol=0.05, steep=-0.72):
     return groups
 
 
-# R54: the guide stands on its +x end face; its only down-facing faces over the bed are the two feet's +x
-# end faces (33.7 mm2 each, one TIR face each, about 35-38 % of the delivered rays). Normals and z are
-# the world's after the print turn; z is the face's lowest point.
-GUIDE_SUPPORTED = {
-    "D1 foot +x end face": ((0.0, 0.0, -1.0, 16.9), 33.7),
-    "D2 foot +x end face": ((0.0, 0.0, -1.0, 11.8), 33.7),
-}
+# Task 7: the guide stands on its tongue (s up) and hangs nothing (R54's two supported foot end faces are gone).
+GUIDE_SUPPORTED: dict = {}
 
 
 def test_light_guide_hangs_only_the_named_faces():
@@ -125,7 +112,7 @@ def test_light_guide_hangs_only_the_named_faces():
         match = [k for k in named if all(abs(x - y) < 0.1 for x, y in zip(key[:3], k[:3])) and abs(key[3] - k[3]) < 0.15]
         assert match, f"light_guide hangs {area:.1f} mm2 over the bed on an unnamed face {key}"
         assert area <= named[match[0]] * 1.1
-    assert sum(got.values()) <= 75
+    assert sum(got.values()) <= 0
 
 
 def test_every_printed_part_has_a_bed_contact_budget():
@@ -140,11 +127,9 @@ def test_committed_files_are_small_and_rest_on_the_bed(part):
         assert f.stat().st_size <= LIMIT, f"{f.name} over the R8 limit"
     n, lo, _ = mesh_box(EXPORT / f"airq-{part}.3mf")
     assert n == 1
-    zmin, bed, over = mesh_areas(EXPORT / f"airq-{part}.3mf")
+    zmin, bed, _ = mesh_areas(EXPORT / f"airq-{part}.3mf")
     assert abs(zmin) < TOL
-    least, most = BED_CONTACT[part]
-    assert bed >= least, f"{part} rests on only {bed:.1f} mm2 of flat bed contact (needs {least})"
-    assert over <= most, f"{part} hangs {over:.1f} mm2 of steep overhang over the bed (budget {most})"
+    assert bed >= BED_CONTACT[part], f"{part} rests on only {bed:.1f} mm2 of flat bed contact (needs {BED_CONTACT[part]})"
 
 
 @pytest.fixture(scope="module")
@@ -200,6 +185,105 @@ def test_build_writes_the_committed_exports(cli):
 
 
 def test_file_prefix_comes_from_the_design():
-    import airq_mini
+    import airq_mini_a
     assert encbuild.part_of(airq, "export/airq-shell.3mf") == "shell"
-    assert encbuild.part_of(airq_mini, "export/airq-mini-shell.3mf") == "shell"
+    assert encbuild.part_of(airq_mini_a, "export/airq-mini-a-shell.3mf") == "shell"
+
+
+# --- Task 9: no unsupported overhang in any export (print_rules), every bridge, level hole and cone named -------------
+
+import numpy as np                                                          # noqa: E402
+
+import print_rules as P                                                     # noqa: E402
+
+S9 = airq.build()
+V9 = S9.v
+NAMED = airq.print_named(V9)
+TOL_NAMED = 0.3
+# a group smaller than this is a mesh sliver, not an area the printer lays (a quarter of a 0.4 line's square)
+SLIVER_MM2 = 0.04
+# per part, a design-frame fact that fixes its bed lift (the move along z after its turns): component, extreme, value
+ANCHOR = {"base": (2, "min", "0"), "shell": (2, "max", "H"), "dot": None, "zone_wall": (0, "max", "inner_x - clr_remove")}
+
+
+def _turns(part):
+    r = np.eye(3)
+    for axis, deg in airq.PRINT_PARTS[part]["turns"]:
+        a = math.radians(deg)
+        c, s_ = math.cos(a), math.sin(a)
+        m = {"x": [[1, 0, 0], [0, c, -s_], [0, s_, c]], "y": [[c, 0, s_], [0, 1, 0], [-s_, 0, c]],
+             "z": [[c, -s_, 0], [s_, c, 0], [0, 0, 1]]}[axis]
+        r = np.array(m) @ r
+    return r
+
+
+def _lift(part):
+    """The part's bed lift L (print = R design + L z), from its job's anchor on the committed mesh."""
+    job = airq.PRINT_PARTS[part].get("ref", part)
+    k, ext, expr = ANCHOR[job]
+    r = _turns(job)
+    vv, _ = P.read_3mf(EXPORT / f"airq-{job}.3mf")
+    proj = vv @ r[:, k]
+    return ((proj.max() if ext == "max" else proj.min()) - V9(expr)) / r[2, k]
+
+
+def _to_design(part, pts):
+    return (np.asarray(pts) - [0.0, 0.0, _lift(part)]) @ _turns(part)
+
+
+def _slopes(vv, tt, tris):
+    nz, _ = P._normals(vv, tt)
+    return np.degrees(np.arccos(np.clip(-nz[tris], -1, 1)))      # from straight down: 90 - the face's slope
+
+
+def _kind_ok(name, g, vv, tt):
+    dx, dy, dz = (g["max"][i] - g["min"][i] for i in range(3))
+    if name in airq.PRINT_BRIDGES:
+        span = V9(airq.PRINT_BRIDGES[name])
+        rnd = V9(airq.PRINT_BRIDGE_ROUNDS[name]) if name in airq.PRINT_BRIDGE_ROUNDS else 0.0
+        return span <= 10.0 and min(dx, dy) <= span + TOL_NAMED and (g["flat"] or dz <= rnd + 0.05)
+    if name in airq.PRINT_HOLES:
+        d = V9(airq.PRINT_HOLES[name])
+        return d <= airq.HOLE_LEVEL_MAX and dz <= d / 2 + 0.05 and min(dx, dy) <= d + 0.05
+    if name in airq.PRINT_CONES:                  # a 45 deg cone: its facets within the tessellation's few degrees
+        return 90.0 - _slopes(vv, tt, g["triangles"]).max() >= 45.0 - airq.CONE_TESSELLATION_DEG
+    raise KeyError(name)
+
+
+def test_every_named_print_feature_has_its_place():
+    names = set(airq.PRINT_BRIDGES) | set(airq.PRINT_HOLES) | set(airq.PRINT_CONES)
+    placed = {n for part in NAMED.values() for n, boxes in part.items() if boxes}
+    assert names == placed
+    assert all(V9(span) <= 10.0 for span in airq.PRINT_BRIDGES.values())
+    assert all(V9(d) <= airq.HOLE_LEVEL_MAX for d in airq.PRINT_HOLES.values())
+
+
+@pytest.mark.parametrize("part", PRINTED)
+def test_no_unnamed_overhang(part):
+    """Spec 'nothing needs support': every group of down-facing faces flatter than 45 deg in a part's print lies in a
+    named bridge (flat, its span <= 10), a round hole on its side (its diameter <= HOLE_LEVEL_MAX) or a 45 deg cone."""
+    vv, tt = P.read_3mf(EXPORT / f"airq-{part}.3mf")
+    bad = []
+    for g in P.overhangs(vv, tt):
+        if g["area"] < SLIVER_MM2:
+            continue
+        d = _to_design(part, vv[tt[g["triangles"]]].reshape(-1, 3))
+        lo, hi = d.min(axis=0), d.max(axis=0)
+        hits = [n for n, boxes in NAMED.get(part, {}).items()
+                if any(np.all(lo >= np.array(b[0]) - TOL_NAMED) and np.all(hi <= np.array(b[1]) + TOL_NAMED) for b in boxes)]
+        if not any(_kind_ok(n, g, vv, tt) for n in hits):
+            bad.append((round(g["area"], 2), [round(c, 2) for c in lo], [round(c, 2) for c in hi], g["flat"], hits))
+    assert not bad, bad[:12]
+
+
+def test_print_unsloped_is_empty():
+    assert airq.PRINT_UNSLOPED == {}
+
+
+def test_the_lift_anchors_fit_the_meshes():
+    """The anchors' lifts put each mesh back where the design has it: the shell's top at H, its front at y 0 (the
+    face's lip edge, rounded), the zone wall's left end at -(inner_x - clr_remove)."""
+    d = _to_design("shell", P.read_3mf(EXPORT / "airq-shell.3mf")[0])
+    assert d[:, 2].max() == pytest.approx(V9("H"), abs=0.01) and d[:, 2].min() == pytest.approx(V9("floor_t"), abs=0.01)
+    d = _to_design("zone_wall", P.read_3mf(EXPORT / "airq-zone_wall.3mf")[0])
+    assert d[:, 0].min() == pytest.approx(-V9("inner_x - clr_remove"), abs=0.01)

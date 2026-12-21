@@ -1,4 +1,7 @@
-"""airq_mini_face: the airQ mini's face (Plan 3 Task 4b): the split light band, its labels, the dot.
+"""Retired as a design (2026-12-20, docs/superpowers/specs/2026-12-20-airq-rework-design.md): kept only as the layout
+source `shape_layout` reads; not built, exported or tested. Do not change what it returns (test_shape_study_golden).
+
+airq_mini_face: the airQ mini's face (Plan 3 Task 4b): the split light band, its labels, the dot.
 
 Everything here is a shell feature or a part that rides in the shell. Positions are the face
 parameters `airq_mini.face_params` fixed in 4a (band_*, d1_x ... d4_x, led_z, label_*, sw_*,

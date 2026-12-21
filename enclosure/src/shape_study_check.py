@@ -9,24 +9,33 @@ on `enclosure/<mod.OUTPUT>` and returns:
 - `shell_base`: the shell's overlaps with the base at rest (they may only touch: the seat, the snap);
 - `windows`: {overlap_mm3: the clear windows' overlap with the shell at rest (they fill their recesses),
   nudged_mm3: the overlap once moved NUDGE along x (> 0: they touch it)};
-- `sweep`: the shell's way on, the shell and its windows raised along +z by `sweep_dz` (every 1.0 up to case_h,
-  then the plan's larger steps beyond it): what they meet but each other
+- `labels` (a model with inlays among SHELL_PARTS, B's labels): {inlay: {overlap_mm3, nudged_mm3}}, as `windows`
+  per inlay;
+- `sweep`: the shell's way on, SHELL_PARTS (the shell, its windows, B's labels) raised along +z by `sweep_dz` (every
+  1.0 up to case_h, then the plan's larger steps beyond it): what they meet but each other
   (the USB-C plug goes in after closing; the ridges riding over the pads, or the walls over the base tabs' ridges,
-  in the snap strips are `snap_engage`);
-- `flex_room`: with base tabs, what is in the air each tab flexes into (snap_bump + clr_snap inward of it);
+  in the snap strips, or B's catches over their pads, are `snap_engage`);
+- `flex_room`: what is in the air each snap tab flexes into (base tabs: snap_bump + clr_snap inward of it; B: its
+  locking tabs' rooms);
 - `board_in`: the board's outline from where it rests up out of the case (less its holes) against the base, the
   SEN66 and the tongue;
+- `board_grip` (a model with `board_bites`, B): the board's designed bites into the base's grip, going in
+  (`board_in`) and at rest (`ref_main`), each in its region and within its bound (not faults);
+- `rider_grip` (a model with `rider_bites`, B revision 2): the shell's designed bites into a part that rides with it
+  (the tongue's crush ribs), at rest, inside the box round the bites' regions and within their bound (not faults);
+- `rest_grip` (a model with `rest_bites`, A revision 1): the base's designed bites into a part at rest (A's tongue
+  ribs), inside the part's region and within its bound (not faults);
 - `extremes`: the SEN66 20.8 and 21.8 deep (port face the datum) and its plug, against everything but the SEN66;
 - `low`: the wall slabs under the 10 mm rule that are not all material (an opening there);
-- `open_mm2`: each opening's open area, (probe volume - its overlap with the shell) / the probe's depth, per kind
-  and per probe;
+- `open_mm2`: each opening's open area, (probe volume - its overlap with the parts it is in, OPENINGS_IN) / the
+  probe's depth, per kind and per probe;
 - `apart_mm`: the least distance between the intake and outlet probes (through the walls);
 - `antenna_mm`: the antenna strip to the SEN66's body;
 - `open_expect`: {probe: expected open area} where the model gives one (USB-C, light window);
 - `unchecked`: pairs any run could not evaluate; `pairs`: the main run's counts (candidate, intersected, ...).
 
 A run takes at most EXCLUDE_MAX excluded pairs (solidcraft-cli's limit). A tall case's sweep (model B: 75 raises of
-three bodies) passes it, so its raises are then checked in chunks: the first chunk in the main run, each further one
+six copies, SHELL_PARTS and the tongue) passes it, so its raises are then checked in chunks: the first chunk in the main run, each further one
 in a run of its own after the last chunk's copies are deleted, with every pair the main run checked left out; their
 overlaps join the main run's and `pairs` sums the runs. Under the limit (model A) the check is one main run.
 
@@ -36,8 +45,8 @@ because nothing was measured.
 The model contract (`contract_faults(mod)` lists what a module misses):
 
 - `DESIGN`, `OUTPUT` (the committed design `run` opens), `LAYOUT` (a `shape_layout.Layout`: `snap_sides`,
-  `snap_tab`), `build()` -> Script with the bodies PARTS ("shell", "base", "window_co2", "window_pm") and the
-  parameters `wall`, `case_h`, `snap_len`, `snap_bump`;
+  `snap_tab`), `build()` -> Script with the bodies PARTS (by default "shell", "base", "window_co2", "window_pm") and
+  the parameters `wall`, `case_h`, `snap_len`, `snap_bump`;
 - `REFS`: the component names its placements make ("ref_sen66", "ref_tongue", "ref_main": the SEN66's body is
   `sen66_body`); `placements(s)`: one insert_design step {path, matrix} per REFS entry;
 - `keepouts(s)`: `ko_*` boxes, among them `ko_usb_plug` (it goes in after closing), `ko_plug_sen66` and `ko_gh_1`
@@ -48,10 +57,30 @@ The model contract (`contract_faults(mod)` lists what a module misses):
   expression) for a slab with one opening the model accounts for (B: the button shroud's rod hole; `open_mm2` and
   `open_expect` report it, `low` faults it when more is open); `board_column(s)`: the body `board_in` (and cuts of
   it); `extremes(s)`: `ext_*` boxes; `antenna_probe(s)`: the box `cl_antenna`;
-- optional `RIDES_WITH_SHELL`: REFS entries the shell carries (B: the tongue in its clip), with `rider_box(s, ref)`
+- optional `RIDES_WITH_SHELL`: REFS entries the shell carries (B: the tongue in its grooves), with `rider_box(s, ref)`
   (x0, y0, z0, x1, y1, z1 expressions, the part's envelope): the sweep raises that box with the shell
   (`ride_<ref>_up_<dz>`) and checks it like the shell's copies; the shell's copies and the riders skip the rider at
   rest and the plug rooms that mate it.
+
+Optional hooks, each read with a default, so a model that defines none (A) gets the check unchanged (mini B revision 1
+defines them all):
+
+- `PARTS`, `SHELL_PARTS`: the bodies, and those that come down together (default PARTS above and the shell with its
+  windows); SHELL_PARTS besides the shell and the windows are inlays (B's labels): swept with the shell, nudged as
+  the windows, reported in `labels`;
+- `flex_probes(s)`: the `flex_<side>` boxes of the air the snap tabs flex into (default: the base tabs' from the
+  layout);
+- `snap_rides(s)`: ([(x0, y0, z0, x1, y1, z1)] numbers, bound mm3): where a raised shell may overlap the base as the
+  snaps ride over and how much at most (default: the layout's snap strips and their ridges' bound);
+- `board_bites(s)`: ([regions], bound per bite): where the board may bite into the base by design (B's grip bump),
+  going in and at rest; the hits there within the bound go to `board_grip` (default: none, every hit a fault);
+- `rider_bites(s)`: ([regions], bound for them all): where the shell may bite into a rider (RIDES_WITH_SHELL) at rest
+  by design (B's tongue ribs); the run reports one box for the shell and the rider's body, so a hit inside the box
+  round the regions and within the bound goes to `rider_grip` (default: none, every hit a fault);
+- `rest_bites(s)`: {ref: ([regions], bound)}: where the base may bite a reference at rest by design (A's tongue
+  ribs); the run reports one box for the base and the reference, so a hit inside one region and within the bound
+  goes to `rest_grip` (default: none, every hit a fault);
+- `OPENINGS_IN`: the parts the openings and the low slabs are cut in (default ("shell",); B: the hood and the base).
 """
 from __future__ import annotations
 
@@ -70,6 +99,30 @@ RIDE_MARGIN = 1.02                     # the ride bound's allowance for the bool
 NUDGE = 0.05                # the windows moved this far along x (less than any clearance)
 PARTS = ("shell", "base", "window_co2", "window_pm")
 SHELL_PARTS = ("shell", "window_co2", "window_pm")      # what comes down together
+# a model may name its own (mini B revision 1: the label inlays): `_parts(mod)`, `_shell_parts(mod)` read them
+
+
+def _parts(mod) -> tuple:
+    return tuple(getattr(mod, "PARTS", PARTS)) if mod is not None else PARTS
+
+
+def _shell_parts(mod) -> tuple:
+    return tuple(getattr(mod, "SHELL_PARTS", SHELL_PARTS)) if mod is not None else SHELL_PARTS
+
+
+TAGS = {"shell": "shell", "window_co2": "wco2", "window_pm": "wpm"}     # a copy's name: `<tag>_up_<dz>`, `<tag>_nx`
+WINDOWS = ("window_co2", "window_pm")
+
+
+def _tag(body: str) -> str:
+    return TAGS.get(body, body)
+
+
+def _inlays(mod) -> tuple:
+    """What comes down with the shell besides it and the windows, filling recesses in it (B: the label inlays)."""
+    return tuple(b for b in _shell_parts(mod) if b != "shell" and b not in WINDOWS)
+
+
 VOL_EPS = 1e-3              # mm3: an overlap under this is a touch
 LOW_EPS = 0.05              # mm3: a low slab missing less than this is all material (one hole is 6.8)
 EXCLUDE_MAX = 10000         # solidcraft-cli: one interference run's exclude_pairs at most
@@ -106,16 +159,21 @@ def sweep_dz(case_h: float) -> list[int]:
     return [*range(1, int(math.floor(case_h / SWEEP_STEP)) + 1), *(d for d in PLAN_DZ if d > case_h)]
 
 
+def _openings_in(mod) -> tuple:
+    """The parts the openings and the low slabs are in (B: the hood's and the base's back wall)."""
+    return tuple(getattr(mod, "OPENINGS_IN", ("shell",)))
+
+
 def _riders(mod) -> tuple:
     return tuple(getattr(mod, "RIDES_WITH_SHELL", ()) or ()) if mod is not None else ()
 
 
 def sweeps(s, mod=None) -> list[dict]:
-    """Per raise: the shell and its windows moved up, and each part that rides with the shell (its envelope box)."""
+    """Per raise: the shell and what comes down with it (SHELL_PARTS: its windows, B's labels) moved up, and each part
+    that rides with the shell (its envelope box)."""
     out = []
     for dz in sweep_dz(s.v("case_h")):
-        out += [_moved(f"{tag}_up_{dz}", body, (0, 0, dz))
-                for body, tag in (("shell", "shell"), ("window_co2", "wco2"), ("window_pm", "wpm"))]
+        out += [_moved(f"{_tag(body)}_up_{dz}", body, (0, 0, dz)) for body in _shell_parts(mod)]
         for ref in _riders(mod):
             x0, y0, z0, x1, y1, z1 = mod.rider_box(s, ref)
             up = [z + dz if _num(z) else f"({z}) + {dz}" for z in (z0, z1)]
@@ -124,7 +182,10 @@ def sweeps(s, mod=None) -> list[dict]:
 
 
 def flex_probes(mod, s) -> list[dict]:
-    """tab_on "base": the air each base tab flexes into (shape_study.snap_flex_room), as `flex_<side>` boxes."""
+    """The air each snap tab flexes into, as `flex_<side>` boxes: the model's own `flex_probes(s)` where it gives them
+    (B: its locking tabs), else with tab_on "base" each base tab's (shape_study.snap_flex_room)."""
+    if hasattr(mod, "flex_probes"):
+        return mod.flex_probes(s)
     if getattr(mod.LAYOUT, "snap_tab", "shell") != "base":
         return []
     return [box(f"flex_{side}", *SS.snap_flex_room(s, side)) for side in mod.LAYOUT.snap_sides]
@@ -140,13 +201,13 @@ def exclusions(mod, s) -> list[list[str]]:
     """The main run's pairs that are not checked. Every probe group is checked only against what it is for."""
     g = _groups(mod, s)
     refs = [f"{r}:1" for r in mod.REFS]
-    everything = [*PARTS, *refs, *g["ko"], *g["sweep"], *g["board_in"], *g["ext"], *g["flex"]]
+    everything = [*_parts(mod), *refs, *g["ko"], *g["sweep"], *g["board_in"], *g["ext"], *g["flex"]]
     out = [[r, r] for r in refs]
     out += _pairs(g["ko"])
     out += [[k, f"{r}:1"] for k, r in mod.PLUG_REFS.items()]
     # the shell's copies: not with each other nor with what comes down with them, nor the plug that goes in after
     out += _pairs(g["sweep"])
-    out += [[a, p] for a in g["sweep"] for p in SHELL_PARTS + ("ko_usb_plug",)]
+    out += [[a, p] for a in g["sweep"] for p in _shell_parts(mod) + ("ko_usb_plug",)]
     # what rides with the shell: not with the shell's copies nor its own raised envelope, at rest (it comes down with them)
     for ref in _riders(mod):
         rest = [f"{ref}:1", *(k for k, r in mod.PLUG_REFS.items() if r == ref)]
@@ -175,9 +236,9 @@ def sweep_chunks(mod, s) -> tuple[list[list[dict]], list[list[list[str]]]]:
     if len(excl) <= EXCLUDE_MAX:
         return [sw], [excl]
     g = _groups(mod, s)
-    static = [*PARTS, *(f"{r}:1" for r in mod.REFS), *g["ko"], *g["board_in"], *g["ext"], *g["flex"]]
+    static = [*_parts(mod), *(f"{r}:1" for r in mod.REFS), *g["ko"], *g["board_in"], *g["ext"], *g["flex"]]
     done = [[r, r] for r in (f"{r}:1" for r in mod.REFS)] + _pairs(static)
-    per = 3 + len(_riders(mod))                                # copies per raise (the shell, both windows, the riders)
+    per = len(_shell_parts(mod)) + len(_riders(mod))           # copies per raise (SHELL_PARTS, the riders)
     for k in range(2, len(sw) // per + 1):
         n = -(-len(sw) // per // k) * per
         chunks = [sw[i:i + n] for i in range(0, len(sw), n)]
@@ -211,20 +272,20 @@ def check_script(mod, save: Path | None = None, budget_s: float = 900) -> dict:
         steps += ch
         mark.setdefault("sweep_more", []).append(len(steps))
         steps.append({"command": "inspect.interference", "params": {"budget_s": budget_s, "exclude_pairs": excl}})
-    # the windows nudged along x: they must meet the shell (they fill their recesses exactly)
-    nudged = [_moved(f"{tag}_nx", body, (NUDGE, 0, 0)) for body, tag in (("window_co2", "wco2"), ("window_pm", "wpm"))]
+    # the windows (and the inlays) nudged along x: they must meet the shell (they fill their recesses exactly)
+    nudged = [_moved(f"{_tag(body)}_nx", body, (NUDGE, 0, 0)) for body in (*WINDOWS, *_inlays(mod))]
     steps += nudged
     mark["nudge"] = len(steps)
     steps.append({"command": "inspect.interference", "params": {"budget_s": 120, "bodies": [*_names(nudged), "shell"],
                                                                 "exclude_pairs": _pairs(_names(nudged))}})
-    # the openings' areas and the low slabs (probes that overlap the shell by design)
+    # the openings' areas and the low slabs (probes that overlap the walls they are in by design)
     ops = [c for c, *_ in mod.opening_probes(s)]
     lows = [_low_box(c) for c in mod.low_probes(s)]
     steps += ops + lows
     mark["openings"] = len(steps)
-    names_o = _names(ops + lows)
-    steps.append({"command": "inspect.interference", "params": {"budget_s": 300, "bodies": [*names_o, "shell"],
-                                                                "exclude_pairs": _pairs(names_o)}})
+    names_o, walls = _names(ops + lows), _openings_in(mod)
+    steps.append({"command": "inspect.interference", "params": {"budget_s": 300, "bodies": [*names_o, *walls],
+                                                                "exclude_pairs": _pairs(names_o) + _pairs(list(walls))}})
     # distances: intake to outlet (through the walls), the antenna strip to the SEN66
     ins = [n for n in _names(ops) if n.startswith("op_intake_")]
     outs = [n for n in _names(ops) if n.startswith("op_outlet_")]
@@ -254,16 +315,46 @@ def _inside(bb: dict, region, tol: float = 0.05) -> bool:
     return all(region[i] - tol <= bb["min"][i] and bb["max"][i] <= region[i + 3] + tol for i in range(3))
 
 
-def classify(mod, s, res: dict) -> dict:
-    """Sort the main run's overlaps into the faults of each check."""
-    g = _groups(mod, s)
+def _rides(mod, s) -> tuple[list, float]:
+    """(regions, bound): where a raised shell may overlap the base as its snaps ride over, and how much at most. The
+    model's own `snap_rides(s)` where it gives them (B: its locking catches over their pads), else the layout's snap
+    strips: per side the ridge's part past the face it rides on (the pad's, or with tab_on "base" the wall's), a
+    triangle snap_bump deep and 2 snap_bump high, along snap_len."""
+    if hasattr(mod, "snap_rides"):
+        regions, bound = mod.snap_rides(s)
+        return list(regions), bound * RIDE_MARGIN + VOL_EPS
     strips = list(SL.snap_strips(mod.LAYOUT).values())
-    # the most a raised shell may overlap the base in the snap strips: per side the ridge's part past the face it
-    # rides on (the pad's, or with tab_on "base" the wall's), a triangle snap_bump deep and 2 snap_bump high, along snap_len
-    ride = len(strips) * s.v("snap_len * snap_bump * snap_bump") * RIDE_MARGIN + VOL_EPS
+    return strips, len(strips) * s.v("snap_len * snap_bump * snap_bump") * RIDE_MARGIN + VOL_EPS
+
+
+def _bitten(p: dict, bites) -> bool:
+    """An overlap of the board with the base that is a designed bite (`board_bites`): inside one bite's region and no
+    more than its bound."""
+    regions, bound = bites
+    return any(_inside(p["bbox"], r) for r in regions) and p["volume_mm3"] <= bound * RIDE_MARGIN + VOL_EPS
+
+
+def classify(mod, s, res: dict) -> dict:
+    """Sort the main run's overlaps into the faults of each check. A model with `board_bites` (B: the grip's bump) gets
+    `board_grip`, the board's designed bites (going in, and ref_main at rest); with inlays (B's labels) `labels_mm3`,
+    each inlay's overlap with the shell at rest."""
+    g = _groups(mod, s)
+    regions, ride = _rides(mod, s)
+    bites = mod.board_bites(s) if hasattr(mod, "board_bites") else None
+    rider = mod.rider_bites(s) if hasattr(mod, "rider_bites") else None
+    rest = mod.rest_bites(s) if hasattr(mod, "rest_bites") else None
+    inlays = _inlays(mod)
     sweep = set(g["sweep"])
     out = {"interference": [], "shell_base": [], "sweep": [], "board_in": [], "extremes": [], "flex_room": [],
            "snap_engage": False, "windows_mm3": 0.0}
+    if bites is not None:
+        out["board_grip"] = []
+    if rider is not None:
+        out["rider_grip"] = []
+    if rest is not None:
+        out["rest_grip"] = []
+    if inlays:
+        out["labels_mm3"] = dict.fromkeys(inlays, 0.0)
     for p in res["interferences"]:
         a, b = _who(p, "a"), _who(p, "b")
         pair, vol = {a, b}, p["volume_mm3"]
@@ -273,13 +364,14 @@ def classify(mod, s, res: dict) -> dict:
                 out["flex_room"].append(_txt(p))
         elif pair & sweep:
             up = next(iter(pair & sweep))
-            if up.startswith("shell_up_") and pair == {up, "base"} and _snap_ride(p, strips, ride):
+            if up.startswith("shell_up_") and pair == {up, "base"} and _snap_ride(p, regions, ride):
                 out["snap_engage"] = True
             elif vol > VOL_EPS:
                 out["sweep"].append(_txt(p))
         elif "board_in" in pair:
             if vol > VOL_EPS:
-                out["board_in"].append(_txt(p))
+                bite = bites is not None and pair == {"board_in", "base"} and _bitten(p, bites)
+                out["board_grip" if bite else "board_in"].append(_txt(p))
         elif pair & set(g["ext"]):
             if vol > VOL_EPS:
                 out["extremes"].append(_txt(p))
@@ -288,14 +380,30 @@ def classify(mod, s, res: dict) -> dict:
                 out["shell_base"].append(_txt(p))
         elif win and pair <= {"shell", "window_co2", "window_pm"} and len(win) == 1:
             out["windows_mm3"] += vol
+        elif len(pair) == 2 and "shell" in pair and pair & set(inlays):
+            out["labels_mm3"][next(iter(pair & set(inlays)))] += vol
+        elif bites is not None and pair == {"base", "ref_main"} and vol > VOL_EPS and _bitten(p, bites):
+            out["board_grip"].append(_txt(p))
+        elif (rest is not None and vol > VOL_EPS and len(pair) == 2 and "base" in pair and (pair - {"base"}) <= set(rest)
+              and _bitten(p, rest[next(iter(pair - {"base"}))])):
+            out["rest_grip"].append(_txt(p))
+        elif (rider is not None and vol > VOL_EPS and len(pair) == 2 and "shell" in pair and pair & set(_riders(mod))
+              and _inside(p["bbox"], _hull(rider[0])) and vol <= rider[1] * RIDE_MARGIN + VOL_EPS):
+            out["rider_grip"].append(_txt(p))
         elif vol > VOL_EPS:
             out["interference"].append(_txt(p))
     return out
 
 
+def _hull(regions) -> tuple:
+    """The box round boxes (x0, y0, z0, x1, y1, z1)."""
+    return (*(min(b[i] for b in regions) for i in range(3)), *(max(b[i + 3] for b in regions) for i in range(3)))
+
+
 def _snap_ride(p: dict, strips: list, ride: float) -> bool:
-    """A raised shell's overlap with the base that is the ridges riding over the pads: within the snap strips' extent
-    (the run reports one box for a pair, round both sides), each end of it in a strip, and no more than `ride`."""
+    """A raised shell's overlap with the base that is the ridges riding over the pads: within the snap strips' (or the
+    model's ride regions') extent (the run reports one box for a pair, round both sides), each end of it in one, and
+    no more than `ride`."""
     lo = [min(b[i] for b in strips) for i in range(3)]
     hi = [max(b[i + 3] for b in strips) for i in range(3)]
     bb = p["bbox"]
@@ -305,7 +413,7 @@ def _snap_ride(p: dict, strips: list, ride: float) -> bool:
 
 def open_areas(mod, s, res: dict) -> tuple[dict, dict, list[str]]:
     """({kind: mm2, probe: mm2}, {probe: expected mm2}, low faults) from the openings run: each probe's open area is
-    (its volume - its overlap with the shell) / its own depth."""
+    (its volume - its overlap with the parts it is in, OPENINGS_IN) / its own depth."""
     got = {}
     for p in res["interferences"]:
         n = p["a"] if p["a"].startswith(("op_", "low_")) else p["b"]
@@ -363,7 +471,14 @@ def run(mod, cli: str | None = None) -> dict:
     nudge = _finished(res[m["nudge"]], "windows nudge")
     opening = _finished(res[m["openings"]], "openings")
     out = classify(mod, s, {"interferences": [p for r in (main, *more) for p in r["interferences"]]})
-    out["windows"] = {"overlap_mm3": out.pop("windows_mm3"), "nudged_mm3": sum(p["volume_mm3"] for p in nudge["interferences"])}
+    nudged = {}                               # per nudged body: its overlap with the shell
+    for p in nudge["interferences"]:
+        n = p["b"] if p["a"] == "shell" else p["a"]
+        nudged[n] = nudged.get(n, 0.0) + p["volume_mm3"]
+    wins = {f"{_tag(w)}_nx" for w in WINDOWS}
+    out["windows"] = {"overlap_mm3": out.pop("windows_mm3"), "nudged_mm3": sum(v for n, v in nudged.items() if n in wins)}
+    if "labels_mm3" in out:
+        out["labels"] = {b: {"overlap_mm3": v, "nudged_mm3": nudged.get(f"{_tag(b)}_nx", 0.0)} for b, v in out.pop("labels_mm3").items()}
     out["open_mm2"], out["open_expect"], out["low"] = open_areas(mod, s, opening)
     out["apart_mm"] = _distance(res[m["clearance"]], "intake to outlet")
     out["antenna_mm"] = _distance(res[m["clearance"] + 1], "antenna to SEN66")
@@ -392,8 +507,9 @@ def contract_faults(mod) -> list[str]:
         return miss
     out = []
     s = mod.build()
-    if [b for b in PARTS if b not in s.bodies]:
-        out.append(f"bodies {s.bodies} lack {[b for b in PARTS if b not in s.bodies]}")
+    parts = _parts(mod)
+    if [b for b in parts if b not in s.bodies]:
+        out.append(f"bodies {s.bodies} lack {[b for b in parts if b not in s.bodies]}")
     out += [f"parameter {n} missing" for n in CONTRACT_PARAMS if n not in s.params]
     if not hasattr(mod.LAYOUT, "snap_sides") or not hasattr(mod.LAYOUT, "snap_tab"):
         out.append("LAYOUT is not a shape_layout.Layout (snap_sides, snap_tab)")
