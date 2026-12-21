@@ -77,14 +77,15 @@ tr:nth-child(even) td { background: #fafafa; }
   </div>
   <div class="imgs">
     <div><img src="img/hero_airq.jpg"><div class="cap"><b>airQ</b> &mdash; 95 &times; 55 &times; 51 mm, 2.9&Prime; e-ink screen</div></div>
-    <div><img src="img/hero_mini.jpg"><div class="cap"><b>airQ mini</b> &mdash; 69.5 &times; 50 &times; 42 mm, split CO&#8322; / PM2.5 light</div></div>
+    <div><img src="img/study_b1.png"><div class="cap"><b>airQ mini</b> (case B shown) &mdash; 51.1 &times; 45.3 &times; 75.6 mm, split CO&#8322; / PM2.5 light</div></div>
   </div>
   <p>Both models share one main board (ESP32-C6), one sense tongue (HDC3022 temperature/humidity + VEML7700 light), the
   Sensirion SEN66 sensor module (PM, CO&#8322;, VOC, NOx, T, RH), and one ESPHome firmware code base. They differ only in the case,
   the light and the display.</p>
   <div class="callout warn"><b>Prototype status (read this first)</b>
-  This guide is compiled from the design files in the repository as of December 2026. <b>No enclosure has been printed and no board
-  has been assembled yet.</b> Steps marked <span class="red">&#9888; to confirm</span> depend on the first test print or a pending
+  This guide is compiled from the design files in the repository as of 20 December 2026. Every enclosure is <b>fastener-free</b>.
+  Mini B's revision 1 has been printed and assembled, and revision 2 (in this guide) fixes what that print showed. The airQ and mini A
+  are being reworked with the same lessons, and their chapters will change. Steps marked <span class="red">&#9888; to confirm</span> depend on the first test print or a pending
   hardware revision. When this guide and a source file disagree, the source file wins:
   <code>docs/shopping-list.md</code>, <code>hardware/README.md</code>, <code>enclosure/README.md</code>, <code>firmware/README.md</code>.</div>
   <div class="foot">airQ v3 &middot; hardware and enclosure CC-BY-SA 4.0 &middot; firmware and tools MIT &middot; Renders are generated from
@@ -99,26 +100,27 @@ tr:nth-child(even) td { background: #fafafa; }
   <div><span>2</span>Bill of materials</div>
   <div><span>3</span>Ordering the PCBs (JLCPCB)</div>
   <div><span>4</span>Receiving and depanelling the boards</div>
-  <div><span>5</span>Printing: coupons first</div>
+  <div><span>5</span>Printing the airQ's coupons</div>
   <div><span>6</span>Printing the enclosure parts</div>
-  <div><span>7</span>Cutting the foams</div>
+  <div><span>7</span>Cutting the foams (airQ)</div>
   <div><span>8</span>Assembling the airQ</div>
-  <div><span>9</span>Assembling the airQ mini</div>
-  <div><span>10</span>Firmware: configure and flash</div>
-  <div><span>11</span>First power-on, calibration and checks</div>
-  <div><span>12</span>Troubleshooting and open items</div>
+  <div><span>9</span>Assembling the airQ mini B</div>
+  <div><span>10</span>Assembling the airQ mini A</div>
+  <div><span>11</span>Firmware: configure and flash</div>
+  <div><span>12</span>First power-on, calibration and checks</div>
+  <div><span>13</span>Troubleshooting and open items</div>
 </div>
 
 <h2>How to use this guide</h2>
 <ul>
-  <li><b>Read the whole chapter before starting it.</b> Several steps can only be done in order (for example, the mini's tongue must go on before the SEN66).</li>
+  <li><b>Read the whole chapter before starting it.</b> Several steps can only be done in order (for example, mini B's cables plug into the SEN66 and the tongue before the board goes in).</li>
   <li>In assembly pictures the part being added in that step is shown in <span class="red">red</span>; parts fitted earlier keep their real colours.</li>
   <li>Dimensions are in millimetres. &ldquo;Front&rdquo; is the face the user looks at (screen or light band); &ldquo;left&rdquo; and &ldquo;right&rdquo; are as seen from the front.</li>
   <li>Part names in <code>code</code> font are the names used in the design files and 3MF exports (for example <code>gasket_in</code>), so you can match a part on the printer bed to a step here.</li>
 </ul>
 <div class="legend">
-  <span><i class="sw" style="background:#efe9dc"></i>shell material (warm white)</span>
-  <span><i class="sw" style="background:#3a3a3d"></i>opaque black/dark print</span>
+  <span><i class="sw" style="background:#8a9a3b"></i>avocado PETG Matte</span>
+  <span><i class="sw" style="background:#3a3a3d"></i>matte black PETG</span>
   <span><i class="sw" style="background:#1d1d1f"></i>TPU 95A</span>
   <span><i class="sw" style="background:#bfe6f5"></i>clear PETG</span>
   <span><i class="sw" style="background:#d9c27a"></i>PU foam</span>
@@ -137,31 +139,31 @@ tr:nth-child(even) td { background: #fafafa; }
 <div class="flow">
   <div class="box"><b>1. Order long-lead parts</b>SEN66 (up to 17 weeks), e-ink, cables</div><div class="arr">&rarr;</div>
   <div class="box"><b>2. Order PCBs</b>JLCPCB panel, PCB + Economic assembly</div><div class="arr">&rarr;</div>
-  <div class="box"><b>3. Print coupons</b>set clearances, insert hole, slot width</div><div class="arr">&rarr;</div>
+  <div class="box"><b>3. Print test pieces</b>mini B: holders, joint. airQ: coupons</div><div class="arr">&rarr;</div>
   <div class="box"><b>4. Print enclosure</b>then air it for several days</div><div class="arr">&rarr;</div>
-  <div class="box"><b>5. Assemble</b>no soldering needed</div><div class="arr">&rarr;</div>
+  <div class="box"><b>5. Assemble</b>no screws, no soldering</div><div class="arr">&rarr;</div>
   <div class="box"><b>6. Flash and calibrate</b>ESPHome over USB-C</div>
 </div>
 
 <div class="grid2">
-  <div><img src="img/explode_airq.jpg"><div class="cap">airQ, exploded: shell with screen and light guide (top), main board, zone wall, base with SEN66 and tongue</div></div>
-  <div><img src="img/explode_mini.jpg"><div class="cap">airQ mini, exploded: shell with two light guides, main board, zone wall, base with SEN66</div></div>
+  <div><img src="img/explode_airq.jpg"><div class="cap">airQ, exploded: shell with screen and light guide (top), main board, zone wall, base with SEN66 and tongue (pending its rework)</div></div>
+  <div><img src="img/study_b1_exploded.png"><div class="cap">airQ mini B, exploded: the hood (with the windows, labels and tongue) over the L-base (SEN66, board on edge, USB-C plug)</div></div>
 </div>
 
 <h3>What is inside</h3>
 <table>
 <tr><th style="width:24%">Assembly</th><th>Role</th><th style="width:22%">Where</th></tr>
-<tr><td><b>Main board</b> 60 &times; 30 mm</td><td>ESP32-C6 module (Wi-Fi), 5 V &rarr; 3.3 V buck, USB-C, MS5611 pressure sensor, four side-emitting RGB LEDs, side push-button, e-ink driver and FPC connector J7</td><td>Horizontal, under the shell's top, above the zone wall</td></tr>
-<tr><td><b>Sense tongue</b> 22 &times; 13 mm</td><td>HDC3022 temperature/humidity (on a thermally isolated island) and VEML7700 ambient light; cabled to the main board's J4 by a Qwiic cable</td><td>airQ: in a pocket under the lid by the intake. Mini: on a pin beside the SEN66</td></tr>
-<tr><td><b>Sensirion SEN66</b></td><td>PM1/2.5/4/10, CO&#8322;, VOC, NOx, T, RH; its fan draws air through the case. Cable to J2 (JST GH 6-pin)</td><td>Lying in a cradle in the base, outlet sealed against the rear grille</td></tr>
-<tr><td><b>Zone wall</b></td><td>Opaque printed divider: keeps the board's heat and the LEDs' light out of the sensor zone; holds the cable grommets</td><td>Between the base's sensor zone and the board</td></tr>
+<tr><td><b>Main board</b> 60 &times; 30 mm</td><td>ESP32-C6 module (Wi-Fi), 5 V &rarr; 3.3 V buck, USB-C, MS5611 pressure sensor, four side-emitting RGB LEDs, side push-button, e-ink driver and FPC connector J7</td><td>airQ: horizontal, above the zone wall. Mini A: flat on top. Mini B: on edge in the base</td></tr>
+<tr><td><b>Sense tongue</b> 22 &times; 13 mm</td><td>HDC3022 temperature/humidity (on a thermally isolated island) and VEML7700 ambient light; cabled to the main board's J4 by a Qwiic cable</td><td>airQ: in a pocket under the lid by the intake. Mini A: in a channel at the left. Mini B: in grooves inside the hood's front</td></tr>
+<tr><td><b>Sensirion SEN66</b></td><td>PM1/2.5/4/10, CO&#8322;, VOC, NOx, T, RH; its fan draws air through the case. Cable to J2 (JST GH 6-pin)</td><td>In a printed cradle in the base. airQ: outlet sealed against the rear grille</td></tr>
+<tr><td><b>Zone wall</b> (airQ only)</td><td>Opaque printed divider: keeps the board's heat and the LEDs' light out of the sensor zone; holds the cable grommets</td><td>Between the base's sensor zone and the board</td></tr>
 <tr><td><b>E-ink panel</b> (airQ only)</td><td>GoodDisplay GDEY029T94 2.9&Prime;, connected through an FPC adapter + a 73 mm FFC to J7</td><td>Taped into the shell's front bezel</td></tr>
-<tr><td><b>Light guide(s)</b></td><td>Clear PETG bar(s) carrying the LED light to the face: one line (airQ) or two halves CO&#8322; / PM2.5 (mini)</td><td>Inside the face, just above the LEDs</td></tr>
+<tr><td><b>Light guide / windows</b></td><td>Clear PETG carrying the LED light to the face: one line (airQ) or two windows, CO&#8322; and PM2.5 (minis)</td><td>airQ: inside the face, above the LEDs. Minis: printed in place in the front</td></tr>
 </table>
 
 <div class="grid2">
   <div><img src="img/rear_airq.jpg"><div class="cap">Rear of the airQ: outlet grille, exhaust slots and USB-C opening</div></div>
-  <div><img src="img/rear_mini.jpg"><div class="cap">Rear of the mini: the same layout, smaller</div></div>
+  <div><img src="img/study_b1_back.png"><div class="cap">Rear of mini B: the plug well, the cable channel and the outlet band</div></div>
 </div>
 
 <h3>Connections</h3>
@@ -188,29 +190,30 @@ tr:nth-child(even) td { background: #fafafa; }
 <section class="chapter">
 <div class="kicker">Chapter 2</div>
 <h1>Bill of materials</h1>
-<p>Quantities are for the <b>prototype round: one airQ and one airQ mini</b>, with the full 5 + 5 run alongside. Prices are estimates
-(LCSC, checked 2026-11-25, or the design spec). <b>Recheck every price and stock level on the day you order.</b></p>
+<p>Quantities are for the <b>prototype round: one airQ (with the screen) and one airQ mini</b>, with the full 5 + 5 run alongside. Every enclosure is <b>fastener-free</b>: no screws, no heat-set inserts, no soldering. The mini has two cases, <b>A</b> (the soft block) and <b>B</b> (the upright slab), on the same boards, SEN66 and tongue: print both and pick. Prices are estimates (LCSC, checked 2026-11-25, or the design spec). <b>Recheck every price and stock level on the day you order.</b> The source list is <code>docs/shopping-list.md</code>.</p>
+<div class="callout info"><b>The airQ's rows are pending its rework</b>The airQ is moving to the mini's construction. Rows marked <i>airQ (pending)</i> describe its fastener-free build today (<code>airq-snap</code>) and may change.</div>
 
 <h3>Order of purchase</h3>
 <table>
 <tr><th style="width:22%">When</th><th>What</th><th style="width:34%">Why then</th></tr>
 <tr><td><b>Now</b></td><td>A. Long-lead parts (SEN66 or SEN69C, e-ink, cables, adapter)</td><td>The SEN66 can take up to 17 weeks</td></tr>
 <tr><td><b>Now</b></td><td>B. JLCPCB boards (after the checklist in Chapter 3)</td><td>1&ndash;3 weeks fab + assembly + shipping</td></tr>
-<tr><td><b>Now</b></td><td>C. Filament and D. hardware, foams, tapes</td><td>Needed for the coupons and the first print</td></tr>
-<tr><td><b>After the coupons pass</b></td><td>E. The 73 mm FFC (airQ only)</td><td>Its length depends on the coupon results</td></tr>
+<tr><td><b>Now</b></td><td>C. Filament</td><td>Needed for the test prints and the cases</td></tr>
+<tr><td><b>When the airQ rework lands</b></td><td>D. The airQ's foams and tapes, E. its FFC</td><td>Both depend on the airQ's final construction</td></tr>
 <tr><td><b>After the prototypes are validated</b></td><td>Production boards and the remaining SEN66s</td><td>See &ldquo;Full run&rdquo; at the end of this chapter</td></tr>
 </table>
 
 <h3>A. Sensor module, display and cables</h3>
 <table>
 <tr><th>Part</th><th>Proto</th><th>5 + 5</th><th>Used in</th><th>Est. unit</th><th>Notes</th></tr>
-<tr><td><b>Sensirion SEN66</b></td><td>2</td><td>11</td><td>both</td><td>$47&ndash;61</td><td>Order first. 55.2 &times; 25.6 &times; 21.3 mm &plusmn; 0.5</td></tr>
-<tr><td>Sensirion SEN69C <i>(optional)</i></td><td>0&ndash;1</td><td>0&ndash;10</td><td>both</td><td>&mdash;</td><td>Replaces one SEN66 one-for-one; adds formaldehyde, weaker CO&#8322; (&plusmn;100 ppm + 10 %). Firmware: <code>hcho.yaml</code></td></tr>
-<tr><td>SEN6x cable, JST GH 6-pin</td><td>2</td><td>11</td><td>both</td><td>&mdash;</td><td>Only if not supplied with the module. Mini route &asymp; 85 mm: no slack</td></tr>
+<tr><td><b>Sensirion SEN66</b></td><td>2</td><td>11</td><td>all</td><td>$47&ndash;61</td><td>Order first. 55.2 &times; 25.6 &times; 21.3 mm &plusmn; 0.5</td></tr>
+<tr><td>Sensirion SEN69C <i>(optional)</i></td><td>0&ndash;1</td><td>0&ndash;10</td><td>all</td><td>&mdash;</td><td>Replaces one SEN66 one-for-one; adds formaldehyde, weaker CO&#8322; (&plusmn;100 ppm + 10 %). Firmware: <code>hcho.yaml</code></td></tr>
+<tr><td>SEN6x cable, JST GH 6-pin</td><td>2</td><td>11</td><td>all</td><td>&mdash;</td><td>Only if not supplied with the module. <b>Minis: 100 mm</b>; the spare goes in the case's slack bay</td></tr>
 <tr><td><b>GoodDisplay GDEY029T94</b> 2.9&Prime; e-ink</td><td>1&ndash;2</td><td>5 (+1)</td><td>airQ</td><td>&asymp; $8.30</td><td>Optional: 1&ndash;2 Waveshare 2.9&Prime; V2 bare panels for evaluation</td></tr>
 <tr><td>24-pin 0.5 mm FPC adapter</td><td>1 (+1)</td><td>5</td><td>airQ</td><td>&mdash;</td><td>Both ZIFs on the panel side, pins 1:1. Modelled as 12 &times; 20 mm (placeholder): check against the holder</td></tr>
-<tr><td>Qwiic cable, JST SH 4-pin</td><td>2</td><td>10</td><td>both</td><td>&mdash;</td><td>Tongue &rarr; J4</td></tr>
-<tr><td>USB-C cable + 5 V / &ge; 1 A supply</td><td>2</td><td>10</td><td>both</td><td>&mdash;</td><td>A thin or long cable that sags at 1 A browns the board out</td></tr>
+<tr><td>Qwiic cable, JST SH 4-pin</td><td>2 (+1 to build both mini cases at once)</td><td>10</td><td>all</td><td>&mdash;</td><td>Tongue &rarr; J4. <b>Mini A: 50 mm. Mini B: 100 mm.</b> airQ (pending): route to confirm</td></tr>
+<tr><td>USB-C cable + 5 V / &ge; 1 A supply</td><td>2</td><td>10</td><td>all</td><td>&mdash;</td><td>A thin or long cable that sags at 1 A browns the board out</td></tr>
+<tr><td><b>Side-angle USB-C cable</b> (&ldquo;left&rdquo; or &ldquo;right angle&rdquo;, not up/down angle)</td><td>1</td><td>5 if B</td><td>mini B</td><td>&mdash;</td><td>Plug body <b>&le; 7.5 thick, &le; 12 long</b> from J1's mouth, &le; 7 above and &le; 24 below J1's centre line; cable <b>&le; &oslash;4.5</b>, leaving the body's underside <b>about 9.5&ndash;10 mm from the mouth</b> (a body close to 12 mm long, cable at its far end). A straight cable works meanwhile but sticks out of the back</td></tr>
 </table>
 
 <div class="keep"><h3>B. Printed circuit boards (JLCPCB, PCB + Economic assembly)</h3>
@@ -242,64 +245,52 @@ tr:nth-child(even) td { background: #fafafa; }
 </table>
 
 <h3>C. Filament</h3>
+<p class="small">Four spools, for a Bambu P1S with the AMS and the textured PEI plate. No white, no orange.</p>
 <table>
 <tr><th>Filament</th><th style="width:18%">Prototype amount</th><th>Used for</th></tr>
-<tr><td><b>Warm-white matte</b>: ASA if the printer is enclosed, PETG otherwise</td><td>1 spool</td><td>Both shells and bases, the mini's <code>tongue_mount</code>, the coupons. Use the <b>same</b> filament and slicer settings for coupons and enclosures</td></tr>
-<tr><td><b>Orange</b> (AMS colour region)</td><td>a few grams</td><td><code>orange_dot</code>, both models</td></tr>
-<tr><td><b>Opaque black or dark grey</b> (same kind as the shell)</td><td>small spool</td><td>Both <code>zone_wall</code>s and the airQ <code>hcho_lid</code>. They are light barriers, so they must be opaque</td></tr>
-<tr><td><b>Clear or natural PETG</b></td><td>small spool</td><td>Light guides and the coupon's three bars. Print bare: no paint or coating</td></tr>
-<tr><td><b>TPU 95A, black</b></td><td>small spool</td><td>Gaskets and grommets. Dry it before printing</td></tr>
+<tr><td><b>Avocado PETG Matte</b> (Bambu)</td><td>1 spool</td><td>Every case body: mini B 52 g, mini A 38 g, the airQ's shell and base, and the test prints (B's holder test 8 g, joint test 5 g)</td></tr>
+<tr><td><b>Clear PETG</b> (Bambu PETG Translucent)</td><td>partial</td><td>The minis' light windows (5 g a case) and the airQ's <code>light_guide</code>. Print bare: no paint or coating</td></tr>
+<tr><td><b>Matte black PETG</b> (Bambu PETG Matte)</td><td>partial</td><td>Mini B's label inlays (&lt; 1 g). airQ (pending): <code>zone_wall</code> and <code>hcho_lid</code>, light barriers that must be opaque</td></tr>
+<tr><td><b>TPU 95A, black</b></td><td>partial</td><td>airQ (pending): gaskets and grommets. Dry it before printing. The minis use none</td></tr>
 </table>
-<p class="small">The printer needs a <b>textured PEI</b> plate (shell faces, grille coupon) and a <b>smooth plate</b> (light guides).</p>
 
-<h3>D. Fasteners and feet</h3>
+<h3>D. Foams, tapes and feet</h3>
+<p><b>The minis need none of these.</b> Their SEN66 sits in a printed cradle and their boards in printed slots.</p>
 <table>
-<tr><th>Part</th><th>airQ</th><th>mini</th><th>Prototype total</th><th>Notes</th></tr>
-<tr><td>M2 heat-set insert, 4.0 deep</td><td>3</td><td>3</td><td><b>6</b> + 3 for the coupon + spares</td><td>Hole 3.1/3.2/3.3 mm: the insert coupon decides. Note brand and length</td></tr>
-<tr><td>M2 &times; 5 machine screw, pan head, head &oslash; &le; 4.4</td><td>3</td><td>3</td><td><b>6</b></td><td>Shell to base. Use M2 &times; 4 if the rear one bottoms out <span class="red">&#9888; to confirm</span></td></tr>
-<tr><td>M2 &times; 6 self-tapping screw, pan head</td><td>4</td><td>1</td><td><b>5</b></td><td>airQ: 2 clamp board + zone wall, 2 hold the lid. Mini: H1</td></tr>
-<tr><td><b>M2 &times; 3</b> self-tapping screw, pan head</td><td>&mdash;</td><td>1</td><td><b>1</b></td><td>Mini H2 only. <b>Nothing longer</b>: an M2 &times; 4 reaches the SEN66</td></tr>
-<tr><td>Felt feet, &oslash; 7.5, &ge; 2.0 thick</td><td>4</td><td>4</td><td><b>8</b></td><td>The front two cover the screw heads</td></tr>
+<tr><th>Name</th><th>Size (mm)</th><th>airQ (pending)</th><th>Material / spec</th></tr>
+<tr><td><code>sen66_foam</code></td><td>55.2 &times; 21.3 &times; 1</td><td>1</td><td>PU foam, adhesive-backed. Under the SEN66</td></tr>
+<tr><td><code>sen66_pad</code></td><td>10 &times; 10 &times; 3.2</td><td>1</td><td>PU, adhesive, medium microcellular: <b>&ge; 4.7 N at 26 % and &le; 15 N at 60 %</b> (47&ndash;150 kPa)</td></tr>
+<tr><td><code>zone_seal</code></td><td>77.8 &times; 1.6 &times; 1.2</td><td>1</td><td>Closed-cell, black, adhesive, 30&ndash;100 kPa at 25 %</td></tr>
+<tr><td><code>sen66_top_seal</code></td><td>3.4 &times; 21.3 &times; 0.6</td><td>1</td><td>Closed-cell, black, adhesive, 30&ndash;100 kPa</td></tr>
+<tr><td><code>crease_seal</code></td><td>95 &times; 1.7 &times; 0.3</td><td>1</td><td>Black closed-cell foam tape, 0.3 thick</td></tr>
+<tr><td><code>led_mask</code></td><td>9.5 &times; 2.9 &times; 4.1</td><td>1</td><td>Black closed-cell foam</td></tr>
+<tr><td><code>gap_stop</code></td><td>1.3 &times; 5.0 &times; 5.6</td><td>1</td><td>Black closed-cell foam</td></tr>
+<tr><td>Double-sided tape, 0.1 mm</td><td>roll</td><td>1</td><td>Panel into its bezel pocket</td></tr>
+<tr><td>Adhesive pad, 0.2 mm</td><td>&mdash;</td><td>3</td><td>Light guide to panel, <code>led_mask</code>, <code>gap_stop</code></td></tr>
+<tr><td>Felt feet, &oslash; 7.5, &ge; 2 thick <i>(optional, all)</i></td><td>&mdash;</td><td>4 per unit</td><td>Keep them off the release openings in the floor: the airQ's two front windows, mini B's two slots under the side walls</td></tr>
 </table>
-<p class="small">Small assortment packs (inserts, M2 screws 3&ndash;8 mm) are cheaper than exact counts and cover the lengths still to confirm.</p>
+<p class="small"><b>One buy covers the airQ's foams:</b> 1 mm adhesive PU foam sheet; 3.2 mm medium microcellular adhesive PU foam (checked against the force spec); black closed-cell adhesive foam &asymp; 30 kPa in 0.6, 1.2 and &asymp; 4&ndash;6 mm; 0.3 mm black foam tape.</p>
 
-<h3>D. Foams, tapes and adhesives</h3>
-<table>
-<tr><th>Name</th><th>Size (mm)</th><th>airQ</th><th>mini</th><th>Material / spec</th></tr>
-<tr><td><code>sen66_foam</code></td><td>55.2 &times; 21.3 &times; 1</td><td>1</td><td>1</td><td>PU foam, adhesive-backed. Under the SEN66</td></tr>
-<tr><td><code>sen66_pad</code></td><td>10 &times; 10 &times; 3.2</td><td>1</td><td>1</td><td>PU, adhesive, medium microcellular: <b>&ge; 4.7 N at 26 % and &le; 15 N at 60 %</b> (47&ndash;150 kPa)</td></tr>
-<tr><td><code>zone_seal</code></td><td>airQ 77.8 &times; 1.6 &times; 1.2<br>mini 52.3 &times; 1.6 &times; 1.2</td><td>1</td><td>1</td><td>Closed-cell, black, adhesive, 30&ndash;100 kPa at 25 %</td></tr>
-<tr><td><code>sen66_top_seal</code></td><td>3.4 &times; 21.3 &times; 0.6</td><td>1</td><td>1</td><td>Closed-cell, black, adhesive. airQ 30&ndash;100 kPa; <b>mini &le; 30 kPa</b>. One 30 kPa stock meets both</td></tr>
-<tr><td><code>crease_seal</code></td><td>95 &times; 1.7 &times; 0.3</td><td>1</td><td>&mdash;</td><td>Black closed-cell foam tape, 0.3 thick</td></tr>
-<tr><td><code>led_mask</code></td><td>9.5 &times; 2.9 &times; 4.1</td><td>1</td><td>&mdash;</td><td>Black closed-cell foam</td></tr>
-<tr><td><code>gap_stop</code></td><td>1.3 &times; 5.0 &times; 5.6</td><td>1</td><td>&mdash;</td><td>Black closed-cell foam</td></tr>
-<tr><td><code>guide_stop</code></td><td>50.2 &times; 5.07, 4 windows 3.5 &times; 1.9</td><td>&mdash;</td><td>1</td><td>Black closed-cell, adhesive, die-cut, <b>1.2 thick incl. adhesive, +0.1/&minus;0</b></td></tr>
-<tr><td>Double-sided tape, 0.1 mm</td><td>roll</td><td>1</td><td>&mdash;</td><td>Panel into its bezel pocket</td></tr>
-<tr><td>Adhesive pad, 0.2 mm</td><td>&mdash;</td><td>3</td><td>&mdash;</td><td>Light guide to panel, <code>led_mask</code>, <code>gap_stop</code></td></tr>
-</table>
-<p class="small"><b>One buy covers the foams:</b> 1 mm adhesive PU foam sheet; 3.2 mm medium microcellular adhesive PU foam (checked against the force spec); black closed-cell adhesive foam &asymp; 30 kPa in 0.6, 1.2 and &asymp; 4&ndash;6 mm; 0.3 mm black foam tape.</p>
-
-<h3>E. After the coupons pass (airQ only)</h3>
+<h3>E. After the coupons pass (airQ only, pending)</h3>
 <table>
 <tr><th>Part</th><th>Proto</th><th>5 + 5</th><th>Notes</th></tr>
-<tr><td><b>FFC, 24-pin 0.5 mm, Type A</b> (contacts same side both ends), 12.5 wide, 0.3 thick, foldable, <b>73 mm &plusmn; 1 mm custom</b></td><td>1&ndash;2</td><td>5 (+spares)</td><td>Order only after the coupon results are entered in <code>enclosure/src/clearances.py</code> and <code>test_ffc_route_length_and_service_lift</code> passes. No stock length fits</td></tr>
+<tr><td><b>FFC, 24-pin 0.5 mm, Type A</b> (contacts same side both ends), 12.5 wide, 0.3 thick, foldable, <b>73 mm &plusmn; 1 mm custom</b></td><td>1&ndash;2</td><td>5 (+spares)</td><td>Order only after the coupon results are entered in <code>enclosure/src/clearances.py</code> and <code>test_ffc_route_length_and_service_lift</code> passes. No stock length fits. The rework may change the length</td></tr>
 </table>
 
 <h3>Tools</h3>
 <table>
 <tr><th>Tool</th><th>For</th></tr>
-<tr><td>Soldering iron with a heat-set insert tip</td><td>The M2 inserts (the only &ldquo;soldering&rdquo; in the build)</td></tr>
-<tr><td>Multimeter (continuity)</td><td>All 24 FFC conductors after folding; FPC pin 1 &rarr; J7 pin 1 before power</td></tr>
-<tr><td>Fold jig (a printed or metal straight edge)</td><td>The FFC's three 45&deg; folds, made once</td></tr>
-<tr><td>0.05 mm feeler gauge</td><td>The mini's zone-wall pad check</td></tr>
-<tr><td>Smoke source (incense)</td><td>Checking the outlet-ring seal with the SEN66 running</td></tr>
-<tr><td>Flush cutters, small file, sharp knife, steel rule</td><td>Depanelling, cleaning tab scallops, cutting foams</td></tr>
-<tr><td>Screwdriver for M2 pan heads; tweezers</td><td>Assembly</td></tr>
+<tr><td>Two 2&ndash;3 mm flat screwdrivers</td><td>Opening mini B: both snaps are freed at once through the floor slots</td></tr>
+<tr><td>The printed <code>release_key</code></td><td>Opening the airQ: it frees both front latches</td></tr>
+<tr><td>Multimeter (continuity)</td><td>airQ: all 24 FFC conductors after folding; FPC pin 1 &rarr; J7 pin 1 before power</td></tr>
+<tr><td>Fold jig (a printed or metal straight edge)</td><td>airQ: the FFC's three 45&deg; folds, made once</td></tr>
+<tr><td>Smoke source (incense)</td><td>airQ: checking the outlet-ring seal with the SEN66 running</td></tr>
+<tr><td>Flush cutters, small file, sharp knife, steel rule, tweezers</td><td>Depanelling, cleaning tab scallops, cutting the airQ's foams, assembly</td></tr>
 </table>
 
 <h3>Full run and cost targets</h3>
-<p>After the prototypes pass validation (<code>docs/validation/results-template.md</code>) and the airQ prototype shows clean e-ink refreshes through the adapter + FFC with pin 1 arriving at J7 pin 1: order 10 fabricated / 8 assembled boards, 9 more SEN66s and cables, and the panels, adapters, FFCs, Qwiic cables, hardware and foams for the remaining units.</p>
-<div class="callout info"><b>Cost targets per unit (production order)</b>airQ &asymp; $91, airQ mini &asymp; $82. A SEN69C instead of the SEN66 adds the price difference between the modules. The prototype round is a one-off development cost outside the &lt; $100 cap. Recompute from real invoices before the production order.</div>
+<p>After the prototypes pass validation (<code>docs/validation/results-template.md</code>) and the airQ prototype shows clean e-ink refreshes through the adapter + FFC with pin 1 arriving at J7 pin 1: order 10 fabricated / 8 assembled boards, 9 more SEN66s and cables, the panels, adapters, FFCs and Qwiic cables for 4 more airQs, side-angle USB-C cables if B is the chosen mini, and the airQ's foams.</p>
+<div class="callout info"><b>Cost targets per unit (production order)</b>airQ &asymp; $91, airQ mini &asymp; $82. The fastener-free cases drop the inserts and screws, and the minis every foam. A SEN69C instead of the SEN66 adds the price difference between the modules. The prototype round is a one-off development cost outside the &lt; $100 cap. Recompute from real invoices before the production order.</div>
 </section>
 
 <!-- ============================== 3 PCB ORDER ============================== -->
@@ -354,18 +345,18 @@ One prototype airQ must show, with the real adapter and FFC, that FPC pin 1 reac
 <!-- ============================== 5 COUPONS ============================== -->
 <section class="chapter">
 <div class="kicker">Chapter 5</div>
-<h1>Printing: coupons first</h1>
-<p>The coupons measure how <i>your</i> printer and filament handle the fits the enclosure needs. Their results set the clearances (<code>clr_align</code>, <code>clr_remove</code>, <code>clr_snap</code>), the slot width, the insert-hole size and the button flexure. Until you print them, the defaults are <code>clr_align</code> 0.15, <code>clr_remove</code> 0.20, <code>clr_snap</code> 0.25.</p>
+<h1>Printing the airQ's coupons</h1>
+<div class="callout info"><b>airQ only</b>The minis have their own test prints (Chapter 6). The coupons belong to the airQ, pending its rework. Skip the insert coupon: nothing is screwed any more.</div>
+<p>The coupons measure how <i>your</i> printer and filament handle the fits the enclosure needs. Their results set the clearances (<code>clr_align</code>, <code>clr_remove</code>, <code>clr_snap</code>), the slot width and the button flexure, and the FFC length. Until you print them, the defaults are <code>clr_align</code> 0.15, <code>clr_remove</code> 0.20, <code>clr_snap</code> 0.25.</p>
 
 <div class="callout info"><b>Print settings for coupons and enclosure (keep them identical)</b>
-ASA if the printer is enclosed, PETG otherwise &middot; 0.4 mm nozzle, 0.2 mm layers assumed &middot; textured PEI &middot; no supports, brim or raft for the coupons &middot; same walls and XY compensation you will use for the enclosure. Change nothing between the coupons and the enclosure, or the results do not carry over.</div>
+Avocado PETG Matte &middot; 0.4 mm nozzle, 0.2 mm layers assumed &middot; textured PEI &middot; no supports, brim or raft for the coupons &middot; same walls and XY compensation you will use for the enclosure. Change nothing between the coupons and the enclosure, or the results do not carry over.</div>
 
 <div class="step"><div class="num">1</div><div class="body"><h4>Load <code>enclosure/export/coupons.3mf</code></h4>
-<p>Nine parts laid out on a 124 &times; 116.5 mm sheet (&asymp; 25 g). Assign the three bars (<code>coupon_lg_bar_*</code>) to clear PETG and everything else to the warm-white shell filament. On a single-material printer print the bars as a second job.</p>
+<p>Nine parts laid out on a 124 &times; 116.5 mm sheet (&asymp; 25 g). Assign the three bars (<code>coupon_lg_bar_*</code>) to clear PETG and everything else to avocado PETG Matte. On a single-material printer print the bars as a second job.</p>
 <table><tr><th>Part</th><th>Orientation</th></tr>
 <tr><td><code>coupon_clr_pegs</code>, <code>coupon_clr_holes</code></td><td>Plate on the bed, as laid out</td></tr>
 <tr><td><code>coupon_grille</code></td><td><b>Face down</b> on textured PEI</td></tr>
-<tr><td><code>coupon_insert</code></td><td>Plate on the bed, bosses up</td></tr>
 <tr><td><code>coupon_flexure</code></td><td>Standing, beams vertical; perimeters only</td></tr>
 <tr><td><code>coupon_lg_body</code> + 3 bars</td><td>Slots up; bars lying on their 3 mm face</td></tr></table></div></div>
 
@@ -373,7 +364,6 @@ ASA if the printer is enclosed, PETG otherwise &middot; 0.4 mm nozzle, 0.2 mm la
 <table><tr><th style="width:24%">Coupon</th><th>Do</th><th style="width:30%">Record</th></tr>
 <tr><td>Clearance plates (0.10&ndash;0.30 per side, left to right)</td><td>Push peg <i>n</i> into hole <i>n</i> and tab <i>n</i> into slot <i>n</i>. Round and rectangular fits are separate tests</td><td>For each: won't enter / needs force / holds by hand without play / slides freely / rattles</td></tr>
 <tr><td>Grille (1.0, 1.2, 1.5 mm; back row &ldquo;L&rdquo; = 45&deg; louvres)</td><td>Look through against a light; probe with a 1 mm feeler or drill</td><td>Which widths print clean and open; whether louvres droop</td></tr>
-<tr><td>Insert bosses (3.1, 3.2, 3.3 mm)</td><td>Heat an M2 insert into each with your iron; screw in and out; try to pull it</td><td>Which seats flush, doesn't spin or pull out, no cracking. Note insert brand and length</td></tr>
 <tr><td>Button flexure A (with switch stand-in) / B (free)</td><td>Press the pad's outer face 50 times</td><td>Returns fully, no cracks, hits the hard stop; feel and force</td></tr>
 <tr><td>Light guide</td><td>Drop in the bars (lit in the middle), shine an LED or phone torch into the pocket in a dim room</td><td>Does the lit bar glow evenly; do the dark bars stay dark (1.2 mm side vs 2.0 mm side)</td></tr></table></div></div>
 
@@ -388,45 +378,63 @@ uv run --with pytest --with pyyaml pytest tests/enclosure</pre></div></div>
 <section class="chapter">
 <div class="kicker">Chapter 6</div>
 <h1>Printing the enclosure parts</h1>
-<p>Every part is exported in its <b>print orientation, already sitting on the bed</b>: drop the 3MF files from <code>enclosure/export/</code> straight into Bambu Studio (or your slicer). <code>shell</code> and <code>orange_dot</code> are <b>one job</b>: import both and keep their relative position; the dot is an AMS colour region flush with the face. Layer height, walls and infill are your choice. TPU: dry the filament and print slowly.</p>
+<p>Every enclosure prints on a <b>Bambu P1S with a 0.4 nozzle and the AMS</b>, on the <b>textured PEI plate</b>, from four spools: avocado PETG Matte, clear PETG, matte black PETG and (airQ only) TPU 95A. The minis come as <b>sliced Bambu Studio projects</b> in <code>enclosure/print/</code>: open one, check it, print it.</p>
 
-<h3>airQ &mdash; files <code>export/airq-&lt;part&gt;.3mf</code></h3>
-<table>
-<tr><th style="width:28mm">As printed</th><th style="width:22%">Part</th><th style="width:20%">Material</th><th>Orientation and supports</th></tr>
-<tr><td><img class="thumb" src="img/print_airq_shell.jpg"></td><td><code>shell</code> + <code>orange_dot</code></td><td>Warm white + orange (AMS)</td><td><b>Face down</b> on textured PEI (95 &times; 69 &times; 52.6). <b>One support</b> under the adapter holder's arm. Other small overhangs are accepted: check the slicer preview</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_base_plate.jpg"></td><td><code>base_plate</code></td><td>Warm white</td><td>Floor down. No supports, but it bridges: use bridge settings. The 12.9 mm USB-C opening ceiling is the longest bridge</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_zone_wall.jpg"></td><td><code>zone_wall</code></td><td><b>Opaque</b> black/dark</td><td>Standing on its right end (18 &times; 50 &times; 91). One small support under the right boss notch's ledge</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_hcho_lid.jpg"></td><td><code>hcho_lid</code></td><td>Opaque</td><td>Top face down, posts up. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_light_guide.jpg"></td><td><code>light_guide</code></td><td><b>Clear PETG</b>, bare</td><td>Standing on its +x end on a <b>smooth plate</b>. Supports <b>only</b> under the two feet's end faces. Use a brim or mouse ears; print slow and cool. <span class="red">&#9888; Also try it entry-plane down and keep the brighter one</span></td></tr>
-<tr><td><img class="thumb" src="img/print_airq_gasket_out.jpg"></td><td><code>gasket_out</code></td><td>TPU 95A black</td><td>On its seat end. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_gasket_in.jpg"></td><td><code>gasket_in</code></td><td>TPU 95A</td><td>Standing on its floor end (27.9 tall). <b>Brim or mouse ears</b>: only 7.1 mm&sup2; on the bed. (Printing it on its side, as for the mini, is worth trying)</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_grommet_zone_a.jpg"></td><td><code>grommet_zone_a</code>, <code>_b</code></td><td>TPU 95A</td><td>On the large slanted end face. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_grommet_j4_a.jpg"></td><td><code>grommet_j4_a</code>, <code>_b</code></td><td>TPU 95A</td><td>Split face on the bed. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_airq_grommet_tongue_a.jpg"></td><td><code>grommet_tongue_a</code>, <code>_b</code></td><td>TPU 95A</td><td>Split face on the bed. <b>Brim or mouse ears</b> (3.3 mm&sup2; contact)</td></tr>
-</table>
+<h3>Before any project</h3>
+<ol>
+<li>Open the project in Bambu Studio (File &gt; Open Project). It opens sliced; don't reslice unless you change something.</li>
+<li>Fit the <b>textured PEI plate</b>.</li>
+<li>In the print dialog, map the AMS slots by colour: <b>avocado to filament 1, clear to filament 2, matte black to filament 3</b>. The AMS reads both matte spools as Bambu PETG Matte, so go by colour.</li>
+<li><b>Flow dynamics (K).</b> The P1S uses the K value stored for each AMS slot, not the one in the preset. Check that the avocado's slot shows <b>0.030</b> (Bambu Studio's Device tab, or the printer), and that the print dialog's flow-dynamics calibration doesn't replace it.</li>
+<li>Bambu Studio warns that the textured plate's 70 &deg;C is above PETG's softening temperature: this is its usual PETG warning. Print with the door open or the top glass off.</li>
+</ol>
 
-<h3>airQ mini &mdash; files <code>export/airq-mini-&lt;part&gt;.3mf</code></h3>
+<h3>airQ mini B &mdash; test prints first</h3>
 <table>
-<tr><th style="width:28mm">As printed</th><th style="width:22%">Part</th><th style="width:20%">Material</th><th>Orientation and supports</th></tr>
-<tr><td><img class="thumb" src="img/print_mini_shell.jpg"></td><td><code>shell</code> + <code>orange_dot</code></td><td>Warm white + orange (AMS)</td><td><b>Face down</b> on textured PEI (the 24&deg; face). No supports planned; small overhangs accepted. If the side walls' lower front ends droop, add a support under each</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_base_plate.jpg"></td><td><code>base_plate</code></td><td>Warm white</td><td>Floor down. Bridges (intake rows, grilles, USB-C opening): use bridge settings</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_zone_wall.jpg"></td><td><code>zone_wall</code></td><td><b>Opaque</b> black/dark</td><td>On its slanted face. No supports. Check the flatness of its top and underside at the first print</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_light_guide_co2.jpg"></td><td><code>light_guide_co2</code>, <code>light_guide_pm</code></td><td><b>Clear PETG</b>, bare</td><td><b>Exit face down</b> on a smooth plate. Supports only under the two flange fronts (they carry no light). If it lifts, mouse ears on the bar's ends, <b>not</b> a brim</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_gasket_out.jpg"></td><td><code>gasket_out</code></td><td>TPU 95A black</td><td>On its seat end. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_gasket_in.jpg"></td><td><code>gasket_in</code></td><td>TPU 95A</td><td>On its side, wiper flat. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_grommet_zone_b.jpg"></td><td><code>grommet_zone_a</code>, <code>_b</code>, <code>_c</code></td><td>TPU 95A</td><td>Flat as designed. No supports</td></tr>
-<tr><td><img class="thumb" src="img/print_mini_tongue_mount.jpg"></td><td><code>tongue_mount</code></td><td>Warm white</td><td>Standing on the spigot end (2.8 mm&sup2;): <b>brim or mouse ears</b>. Print 3 &mdash; it is tiny</td></tr>
+<tr><th style="width:36%">Project</th><th>Plate</th><th style="width:13%">Time</th><th style="width:22%">Filament</th></tr>
+<tr><td><b>1.</b> <code>airq-mini-b-holders.p1s.gcode.3mf</code></td><td>The holder test: the tongue's grooves, the board's rear locator, the SEN66 cradle</td><td>37 min</td><td>8.1 g avocado</td></tr>
+<tr><td><b>2.</b> <code>airq-mini-b-joint.p1s.gcode.3mf</code></td><td>The snap joint and the board grip (two plates; skip if you printed it for revision 1)</td><td>1 h 8 min</td><td>5.4 g avocado</td></tr>
+<tr><td rowspan="2"><b>3.</b> <code>airq-mini-b.p1s.gcode.3mf</code></td><td>Plate 1: the hood, front face down, with the windows and labels printed in place</td><td>2 h 3 min</td><td>36.1 g avocado, 5.0 g clear, 0.8 g black</td></tr>
+<tr><td>Plate 2: the L-base, floor down</td><td>1 h 34 min</td><td>15.9 g avocado</td></tr>
 </table>
+<p class="small">Times are Bambu Studio's estimates, each with about 6 min of plate start. No project has any support. The hood's windows print in its first 14 layers and its labels in the first 3, with 18 filament changes and a prime tower.</p>
+
+<div class="step"><div class="num">1</div><div class="body"><h4>Check the holder test</h4>
+<ol>
+<li>Slide the real tongue (Qwiic plugged in) into the <code>tongue</code> piece from its open back, front edge first. It slides freely for about 13 mm, needs a firm push for the last 1 mm, and stops on the two small stops on the front wall. Turn the piece over and shake it: the tongue stays put. Pull gently on the Qwiic cable (about 100 g): it doesn't move. Pull the tongue out by hand: it comes, with a firm pull.</li>
+<li>Look at the tongue: no part touched the ledges, the stops or the rib, and the rib's flat land left a flat mark on the tongue's right end.</li>
+<li>Hold the real board upright, parts face toward the arm, and lower the <code>roof</code> piece over its top rear corner, as the hood goes down. The arm's lead-in finds the parts face and the arm slides down beside it, 0.15 mm off. The board's top end stops 0.15 mm above the arm's top. No part, J2, J4 or a plug, touches the arm or the fin. The piece holds only the parts face (the base's back-wall guide holds the other face, and it isn't in this test), so the board can still move away from the arm here.</li>
+<li>Drop the real SEN66 into the <code>cradle</code> piece from above, port side under the low ribs: it goes in by hand and doesn't rock.</li>
+</ol>
+<p class="small">If the tongue is loose or won't go in, report it before changing anything: <code>tg_rib_i</code> (0.20 mm) sets the crush rib's bite. Any value from 0.17 to 0.23 passes the tests: at 0.17 the hold is at least 2.1 N at worst and the push up to 18 N; at 0.23, 2.9 N and up to 25 N. Each 0.01 mm changes the push by about 1 N.</p></div></div>
+
+<div class="step"><div class="num">2</div><div class="body"><h4>Check the joint test (if you print it)</h4>
+<ol>
+<li>Slide the hood piece onto the base piece: the snap clicks and holds when you pull them apart.</li>
+<li>Push a 2&ndash;3 mm flat screwdriver up into the slot in the base piece's floor and lift the hood piece a little while the blade is in: the snap lets go.</li>
+<li>Push the real board into the grip coupon by its lower end, parts face against the rigid wall: a firm push, and it stays in when you turn the coupon over and tap it.</li>
+</ol></div></div>
+
+<h3>airQ mini A</h3>
+<table>
+<tr><th style="width:36%">Project</th><th>Plate</th><th style="width:13%">Time</th><th style="width:22%">Filament</th></tr>
+<tr><td rowspan="2"><code>airq-mini-a.p1s.gcode.3mf</code></td><td>Plate 1: the shell, front face down, with the two windows printed in place</td><td>2 h 3 min</td><td>29.6 g avocado, 5.0 g clear</td></tr>
+<tr><td>Plate 2: the base, floor down</td><td>34 min</td><td>8.0 g avocado</td></tr>
+</table>
+<p class="small">Mini A's project still uses tree supports inside the shell (8.2 g, out through the open bottom). Its rework removes them. Until then, after switching a filament profile, set the flushing volumes back (avocado to clear 450, clear to avocado 200) before reslicing.</p>
+
+<h3>airQ (with the screen) &mdash; pending its rework</h3>
+<div class="callout warn"><b>The airQ is being reworked</b>
+The airQ is moving to the mini's construction: no supports, no springs that bend across the layer lines, and a fresh look at its foams. Until that lands it has no sliced project. Its fastener-free parts are <code>enclosure/export/airq-snap-&lt;part&gt;.3mf</code>, each in its print orientation, sitting on the bed. Print the case parts in avocado, <code>zone_wall</code> and <code>hcho_lid</code> in matte black (they must be opaque), <code>light_guide</code> in clear PETG on a smooth plate, and the gaskets and grommets in dry TPU 95A. The shell still needs a support under the adapter holder's arm and the zone wall one under its boss notch. Print the coupons (Chapter 5) first.</div>
 
 <div class="callout warn"><b>Air the prints before trusting VOC readings</b>
-New prints give off VOCs that the SEN66 reads as poor air. Air the finished shell, base, zone wall (and lid) for <b>several days</b> in a ventilated room, out of the sun. Expect the first days of readings after closing the case to be high.</div>
+New prints give off VOCs that the SEN66 reads as poor air. Air the finished parts for <b>several days</b> in a ventilated room, out of the sun. Expect the first days of readings after closing the case to be high.</div>
 
-<div class="keep"><h2>Chapter 7 &mdash; Cutting the foams</h2>
-<p>Cut each foam with a sharp knife and steel rule to the sizes in the table in Chapter 2. Keep the backing on until the assembly step that sticks it. Label them with a marker on the backing.</p>
+<div class="keep"><h2>Chapter 7 &mdash; Cutting the foams (airQ only)</h2>
+<p>The minis use no foam. For the airQ, cut each foam with a sharp knife and steel rule to the sizes in the table in Chapter 2. Keep the backing on until the assembly step that sticks it, and label each one on its backing.</p>
 <ul>
-<li><b>Two different top seals:</b> the mini's <code>sen66_top_seal</code> must be soft (&le; 30 kPa); the airQ's may be firmer (30&ndash;100 kPa). A single 30 kPa stock suits both. Never use a firmer stock in the mini.</li>
-<li><b><code>guide_stop</code> (mini)</b> is 1.2 mm thick <i>including</i> adhesive (+0.1/&minus;0), outline 50.2 &times; 5.07 with four 3.5 &times; 1.9 windows (web 1.6 above and between). Window x-positions from the left end of the strip: 7.35, 12.45, 34.65 and 39.75 mm (left edges). Have it die-cut, or cut it from the 1.2 mm stock.</li>
 <li><b><code>sen66_pad</code></b>: confirm your foam against the force spec (&ge; 4.7 N at 26 %, &le; 15 N at 60 % compression); it holds the SEN66 against the outlet ring.</li>
+<li><b><code>sen66_top_seal</code></b>: 30&ndash;100 kPa closed-cell; a 30 kPa stock is fine.</li>
 </ul></div>
 </section>
 
@@ -434,18 +442,18 @@ New prints give off VOCs that the SEN66 reads as poor air. Air the finished shel
 <section class="chapter">
 <div class="kicker">Chapter 8</div>
 <h1>Assembling the airQ</h1>
+<div class="callout warn"><b>The airQ is being reworked</b>These steps build its fastener-free design as it is today (<code>airq-snap</code>): printed latches and pins, no screws or inserts. Its rework (in progress) moves it to the mini's construction and will replace this chapter. The pictures still show the screwed build's bosses and screws: ignore those.</div>
 <p>Keep the base and the shell <b>separate until step 11</b>. Work on a clean, static-safe mat. Pictures look into the base from the front-left; the part added in each step is <span class="red">red</span>.</p>
 <div class="callout warn"><b>Pending revision: the SFA40 is gone</b>
 The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now comes from fitting a SEN69C instead of the SEN66). The airQ enclosure still has its pocket and <code>hcho_lid</code>, which also holds the sense tongue. Until the enclosure revision lands, build the airQ as below <b>without the SFA40</b>, with the tongue's Qwiic cable running directly to J4. <span class="red">&#9888; This cable route has not been confirmed on a print.</span> A later hardware revision moves the HDC3022 and VEML7700 onto the main board and removes the tongue.</div>
 
-<div class="step"><div class="num">1</div><div class="body"><h4>Heat-set the three M2 inserts into the shell</h4>
-<div class="parts">Parts: <b>shell</b>, 3 &times; M2 heat-set insert (4.0 deep) &middot; Tool: iron with insert tip</div>
-<p>Turn the shell upside down. Heat each insert into its boss (two at the front corners, one at the rear) until flush. Keep the iron vertical to the boss axis, not to the bench: the bosses lean with the face.</p></div>
-<div class="pic"><img src="img/a01_inserts.jpg"><div class="cap">Shell from below: the three bosses</div></div></div>
+<div class="step"><div class="num">1</div><div class="body"><h4>Check the shell's springs</h4>
+<div class="parts">Parts: <b>shell</b></div>
+<p>Turn the shell upside down. Its two <b>front latches</b> (beams with a barb at the foot), the <b>rear latch</b> on the rear wall and the two <b>spring fingers</b> under the top wall must each move freely when pressed with a fingertip: nothing fused to a wall, no strings in their windows.</p></div></div>
 
 <div class="step"><div class="num">2</div><div class="body"><h4>Check the base</h4>
 <div class="parts">Parts: <b>base_plate</b></div>
-<p>Clear any strings from the intake slots in the front lip, the outlet grille and exhaust slots in the rear wall, the pockets and the standoffs' 1.7 mm pilot holes. The USB-C opening is the long bridge: trim any sag.</p></div>
+<p>Clear any strings from the intake slots in the front lip, the outlet grille and exhaust slots in the rear wall, the pockets, the two catches at the front, the dimple in the rear wall and the pins on the standoffs. The USB-C opening is the long bridge: trim any sag.</p></div>
 <div class="pic"><img src="img/a02_base.jpg"><div class="cap">The base: intake lip at the front, grilles and USB-C at the rear</div></div></div>
 
 <div class="step"><div class="num">3</div><div class="body"><h4>Fit the two gaskets</h4>
@@ -455,10 +463,10 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 <div class="pic"><img src="img/a03_gaskets.jpg"><div class="cap">gasket_in (wiper) and gasket_out (outlet ring)</div></div></div>
 
 <div class="step"><div class="num">4</div><div class="body"><h4>Lid and J4 grommets</h4>
-<div class="parts">Parts: <b>hcho_lid</b>, <b>grommet_j4_a / _b</b>, Qwiic cable, 2 &times; M2 &times; 6 self-tapping</div>
+<div class="parts">Parts: <b>hcho_lid</b>, <b>grommet_j4_a / _b</b>, Qwiic cable</div>
 <ul><li>Lay the Qwiic cable in the wall's notch on <code>grommet_j4_a</code> and add <code>grommet_j4_b</code> on top.</li>
 <li>Put on <code>hcho_lid</code> with the tongue end of the cable through its hole.</li>
-<li>Drive the two M2 &times; 6 screws from under the floor (not &times; 8).</li></ul>
+<li>Push the lid straight down until both of its pins are home in their sockets in the floor (a press fit: four crush ribs on each).</li></ul>
 <p class="small"><span class="red">&#9888;</span> With the SFA40 omitted, the pocket under the lid stays empty.</p></div>
 <div class="pic"><img src="img/a04_lid.jpg"><div class="cap">hcho_lid and the J4 grommet pair</div></div></div>
 
@@ -485,9 +493,8 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 <div class="pic"><img src="img/a07_zonewall.jpg"><div class="cap">Zone wall over the sensor zone</div></div></div>
 
 <div class="step"><div class="num">8</div><div class="body"><h4>Main board and FFC</h4>
-<div class="parts">Parts: <b>main board</b>, 2 &times; M2 &times; 6 self-tapping, 73 mm FFC</div>
-<ul><li>Set the board on the standoffs and plug the cables in: SEN66 &rarr; <b>J2</b>, Qwiic &rarr; <b>J4</b>.</li>
-<li>Drive the board's two M2 &times; 6 screws; they also clamp the zone wall.</li>
+<div class="parts">Parts: <b>main board</b>, 73 mm FFC</div>
+<ul><li>Lay the board on the pins (they pass through H1, H2 and the zone wall's holes) and plug the cables in: SEN66 &rarr; <b>J2</b>, Qwiic &rarr; <b>J4</b>. Nothing holds the board yet: the shell's spring fingers will.</li>
 <li>Insert the FFC into <b>J7, contacts up</b>, and close the latch. J7 is open from above while the shell is off.</li></ul></div>
 <div class="pic"><img src="img/a08_main.jpg"><div class="cap">Main board on the zone wall</div></div></div>
 
@@ -504,16 +511,16 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 <div class="pic"><img src="img/a10_shellsub.jpg"><div class="cap">Inside the shell: panel, adapter, light guide and foams</div></div></div>
 
 <div class="step"><div class="num">11</div><div class="body"><h4>Close the case</h4>
-<div class="parts">Parts: 3 &times; M2 &times; 5 pan head &middot; Tool: fold jig</div>
+<div class="parts">Tool: fold jig</div>
 <ol><li>Hold the shell about <b>12 mm above</b> the base and push the FFC's free end into the adapter's ZIF; close the latch.</li>
 <li>Make the FFC's <b>three 45&deg; folds once</b>, over the fold jig. Never flex them again.</li>
 <li>Lower the shell straight down, centred left-right, until it stands on the floor and its sides end against the rear wall. The zone wall's chamfered ends guide an off-centre shell home.</li>
-<li>Drive the three M2 screws: two up through the floor at the front, one through the rear wall. <span class="red">&#9888; Use M2 &times; 4 at the rear if &times; 5 bottoms out.</span></li></ol></div>
+<li>Press the shell down at the front until <b>both front latches click</b>, then at the rear until the <b>rear latch clicks</b>.</li></ol></div>
 <div class="pic"><img src="img/a11_close.jpg"><div class="cap">Lower the shell (with its riders) onto the base</div></div></div>
 
 <div class="step"><div class="num">12</div><div class="body"><h4>Feet</h4>
-<div class="parts">Parts: 4 &times; felt foot &oslash; 7.5</div>
-<p>Stick the four felt feet on the underside, the front two over the screw heads, two at the rear corners.</p></div>
+<div class="parts">Parts: 4 &times; felt foot &oslash; 7.5 (optional)</div>
+<p>If you fit feet, keep the front two <b>inboard of the two release windows</b> in the floor's front corners (the picture shows the screwed build's places, over the screw heads), and two at the rear corners.</p></div>
 <div class="pic"><img src="img/a12_feet.jpg" style="max-height:40mm"><div class="cap">Underside</div></div></div>
 
 <div class="callout ok"><b>Before first power (airQ)</b>
@@ -521,81 +528,112 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 <li>FPC pin 1 arrives at J7 pin 1.</li>
 <li>The SEN66 does not move when you press its connector face toward the front.</li>
 <li>J2 and J4 are fully seated.</li></ul></div>
+
+<h3>Opening the airQ</h3>
+<ol>
+<li>Lay the enclosure on its back (rear wall down).</li>
+<li>Push the printed <code>release_key</code>'s prongs into the two front windows in the floor until its bar lies flat on the floor: both front latches are now off their ledges.</li>
+<li>Holding the key in, ease the shell's front away from the floor, <b>no more than 12 mm</b> until the FFC is out of the adapter's ZIF.</li>
+<li>Pull the shell away at the rear too: the rear latch lets go with a firm pull.</li>
+<li>Pull the lid straight up.</li>
+</ol>
 </section>
 
-<!-- ============================== 9 MINI ASSEMBLY ============================== -->
+<!-- ============================== 9 MINI B ASSEMBLY ============================== -->
 <section class="chapter">
 <div class="kicker">Chapter 9</div>
-<h1>Assembling the airQ mini</h1>
-<p>Keep the base and the shell <b>separate until step 9</b>. The mini has no screen, FFC, adapter, lid, <code>crease_seal</code>, <code>led_mask</code> or adhesive pads: every light-guide face stays bare.</p>
+<h1>Assembling the airQ mini B (the upright slab)</h1>
+<p>Mini B is two printed parts. The <b>L-base</b> is the floor and the back: it holds the SEN66, the board standing on edge, and the USB-C plug. The <b>hood</b> is the front, top and sides, with the light windows, the labels and the sense tongue. It slides down over the base and two snaps hold it. There are no screws, foams or tapes. This is <b>revision 2</b>: the tongue slides into rigid grooves, and the board is located at both top corners.</p>
+<div class="grid2">
+  <div><img src="img/study_b1.png"><div class="cap">Mini B, front: 51.1 &times; 45.3 &times; 75.6 mm</div></div>
+  <div><img src="img/study_b1_exploded.png"><div class="cap">The hood raised 40 mm off the L-base</div></div>
+</div>
 
-<div class="step"><div class="num">1</div><div class="body"><h4>Heat-set the three M2 inserts into the shell</h4>
-<div class="parts">Parts: <b>shell</b>, 3 &times; M2 heat-set insert</div>
-<p>Two at the front, one at the rear, as on the airQ.</p></div>
-<div class="pic"><img src="img/m01_inserts.jpg"><div class="cap">Shell from below</div></div></div>
+<div class="step"><div class="num">1</div><div class="body"><h4>Plug the cables into the parts first</h4>
+<div class="parts">Parts: <b>SEN66</b>, GH 6-pin cable (100 mm), <b>tongue</b> board, Qwiic cable (100 mm)</div>
+<p>Plug the GH cable into the SEN66 and the Qwiic cable into the tongue now. Once the board is in, its bare face is only about 3.6 mm from the SEN66's plug: too little room to plug it.</p></div></div>
 
-<div class="step"><div class="num">2</div><div class="body"><h4>Check the base; fit the tongue pin</h4>
-<div class="parts">Parts: <b>base_plate</b>, <b>tongue_mount</b></div>
-<p>Clean the intake and outlet slots, the pockets, the standoff's pilot and the tongue pin's blind hole in the left rail. Press <code>tongue_mount</code>'s spigot into that hole (1.0 deep). It can slide out up to 0.8 mm until the SEN66 holds it.</p></div>
-<div class="pic"><img src="img/m02_base.jpg"><div class="cap">tongue_mount in the left rail</div></div></div>
+<div class="step"><div class="num">2</div><div class="body"><h4>Seat the SEN66 in the base</h4>
+<div class="parts">Parts: <b>L-base</b>, SEN66</div>
+<p>Drop the module into its cradle from above, its port side under the low ribs (4 mm, under the outlet). The front, rear and connector-side ribs stand 12 mm over its bottom. It goes in by hand and must not rock.</p></div></div>
 
-<div class="step"><div class="num">3</div><div class="body"><h4>Fit the two gaskets</h4>
-<div class="parts">Parts: <b>gasket_in</b>, <b>gasket_out</b></div>
-<p><code>gasket_in</code> down its slot, root first. <code>gasket_out</code> into its seat in the plenum plate.</p></div>
-<div class="pic"><img src="img/m03_gaskets.jpg"><div class="cap">Wiper and outlet ring</div></div></div>
+<div class="step"><div class="num">3</div><div class="body"><h4>Stand the board in the base</h4>
+<div class="parts">Parts: <b>main board</b></div>
+<p>Lower it on edge into the base: its edges into the floor slots, its lower end into the grip, its back against the guide on the back wall. The grip holds it by friction: a firm push.</p></div></div>
 
-<div class="step"><div class="num">4</div><div class="body"><h4>Tongue &mdash; before the SEN66</h4>
-<div class="parts">Parts: <b>tongue</b> board, Qwiic cable</div>
-<p>The pin is 7.7 long and the passage between the rail and the module only 6.9, so <b>the tongue cannot go on after the module</b>. Plug its Qwiic cable in, then slide the tongue onto the pin by its mounting hole: parts toward where the module's end will be, the VEML7700 forward.</p></div>
-<div class="pic"><img src="img/m04_tongue.jpg"><div class="cap">Tongue standing on its pin</div></div></div>
+<div class="step"><div class="num">4</div><div class="body"><h4>GH cable to J2</h4>
+<p>Plug the GH's other end into <b>J2</b>, at the board's top end. Its spare, about 37 mm (100 mm cable, 63 mm route), goes in the slack bay over the board's top end, round J2's and J4's plugs. <b>Let the loops rest on the board's top edge; don't push them down onto it</b>: the cables must not press on the boards.</p></div></div>
 
-<div class="step"><div class="num">5</div><div class="body"><h4>SEN66 and its foams</h4>
-<div class="parts">Parts: <b>SEN66</b>, GH cable, <b>sen66_foam</b>, <b>sen66_pad</b>, soft <b>sen66_top_seal</b> (&le; 30 kPa)</div>
-<ul><li>Stick on the three foams as for the airQ (under it; on the connector face on the outlet's axis; across the top at the wiper tip).</li>
-<li>Plug in the GH cable, then lower the module, pressed back against the ring, past the lead-ins.</li>
-<li>Lay both cables toward the drawer, the SEN66 cable over the tongue.</li></ul></div>
-<div class="pic"><img src="img/m05_sen66.jpg"><div class="cap">SEN66 in its cradle</div></div></div>
+<div class="step"><div class="num">5</div><div class="body"><h4>Slide the tongue into the hood</h4>
+<div class="parts">Parts: <b>hood</b>, tongue (Qwiic already plugged)</div>
+<p>Hold the hood front face down. Slide the tongue in from the hood's open back, <b>front edge first, parts down</b>, with its two ends in the grooves. The back opening's frame covers the hood's left 6.75 mm, so the tongue can't go straight in: put it in about 5 mm right of its place, push it in until its front edge is about 28 mm in from the back face (just short of the grooves' mouths), slide it left against the left wall, then push it home. It slides freely, then needs a firm push for the last 1 mm (the crush rib in the right groove), and stops on two small stops on the front wall. Its Qwiic cable leaves through the open back.</p>
+<p class="small">Nothing on the tongue flexes: revision 1's clip snapped on the first print because it bent across the layer lines.</p></div></div>
 
-<div class="step"><div class="num">6</div><div class="body"><h4>Zone wall and three-piece grommet</h4>
-<div class="parts">Parts: <b>zone_wall</b>, <b>zone_seal</b>, <b>grommet_zone_a / _b / _c</b></div>
-<ol><li>Stick <code>zone_seal</code> on the ledge's front face; set the zone wall on H1's standoff spigot (the only locator).</li>
-<li><b>Outside the notch</b>, close the grommet stack round the cables: <code>_a</code> in front of the SEN66 cable, <code>_b</code> between the cables, <code>_c</code> behind the Qwiic.</li>
-<li>Slide the closed stack and cables in together from the open end over the left rail until it touches the notch's closed end.</li></ol>
-<p class="small">Do not lay the cables in the notch first: it is 7.8 wide and the stack needs 8.9, so no order of pieces gets past them.</p></div>
-<div class="pic"><img src="img/m06_zonewall.jpg"><div class="cap">Zone wall with grommet stack</div></div></div>
+<div class="step"><div class="num">6</div><div class="body"><h4>Qwiic cable to J4</h4>
+<p>Hold the hood over the base and plug the Qwiic's other end into <b>J4</b>, beside J2. Its spare, about 47 mm (100 mm cable, 53 mm route), goes in the slack bay with the GH's loop, resting the same way.</p></div></div>
 
-<div class="step"><div class="num">7</div><div class="body"><h4>Main board</h4>
-<div class="parts">Parts: <b>main board</b>, M2 &times; 6 (H1), <b>M2 &times; 3</b> (H2)</div>
-<ul><li>Plug in SEN66 &rarr; <b>J2</b>, Qwiic &rarr; <b>J4</b>.</li>
-<li><b>H1: M2 &times; 6</b> (also clamps the zone wall). <b>H2: M2 &times; 3 only</b> &mdash; a longer screw reaches the SEN66's housing.</li></ul></div>
-<div class="pic"><img src="img/m07_main.jpg"><div class="cap">Board on the zone wall</div></div></div>
+<div class="step"><div class="num">7</div><div class="body"><h4>Close the case</h4>
+<p>Hold the board upright and slide the hood straight down over the base until <b>both snaps click</b>. Both of the board's top corners find their locators on the way down: the front one in the front locator's slot, the rear one against the rear locator's arm, each with a 0.5 mm lead-in. <b>If the hood stops short or the snaps don't click, lift it and straighten the board; don't force it.</b></p></div></div>
 
-<div class="step"><div class="num">8</div><div class="body"><h4>Shell sub-assembly (face down)</h4>
-<div class="parts">Parts: <b>light_guide_co2</b>, <b>light_guide_pm</b>, <b>guide_stop</b></div>
-<ul><li>Drop each bare guide into its slot from inside, tongue first: <code>light_guide_co2</code> on the left, <code>light_guide_pm</code> on the right (same shape).</li>
-<li>Press <code>guide_stop</code> onto the three ribs' back faces over the guides' feet (windows 0.15 clear of each foot).</li>
-<li>Check the orange dot and its flexure move freely.</li></ul></div>
-<div class="pic"><img src="img/m08_shellsub.jpg"><div class="cap">Guides and guide_stop inside the shell</div></div></div>
+<div class="step"><div class="num">8</div><div class="body"><h4>USB-C</h4>
+<div class="parts">Parts: <b>side-angle USB-C cable</b> (see the BOM for what fits)</div>
+<p>Plug it into J1 through the well in the back, turned so its cable points down, and press the cable into the channel down to the notch at the bottom of the back. A straight cable also works for now: its overmold reaches J1 through the well, and it sticks out of the back.</p></div>
+<div class="pic"><img src="img/study_b1_back.png"><div class="cap">The back: plug well, cable channel and notch, outlet band</div></div></div>
 
-<div class="step"><div class="num">9</div><div class="body"><h4>Close the case</h4>
-<div class="parts">Parts: 3 &times; M2 &times; 5 &middot; Tool: 0.05 mm feeler</div>
-<ol><li>Lower the shell straight down, centred; it squares the zone wall and board. The guides' entry faces stop 0.3 in front of the LEDs and the four pads touch the zone wall's top.</li>
-<li>With the screws loose the shell must sit on the floor. If the pads hold it off, sand their faces.</li>
-<li>Drive the three M2 screws. Check with the 0.05 feeler that the pads bear and the zone wall's laps stay shut (right rail and rear rib included).</li></ol></div>
-<div class="pic"><img src="img/m09_close.jpg"><div class="cap">Lower the shell onto the base</div></div></div>
+<h3>Opening mini B</h3>
+<ol>
+<li>Unplug the USB-C cable.</li>
+<li><b>Free both snaps at once.</b> Each catch springs back as soon as its blade comes out, so they can't be freed one at a time. Push a 2&ndash;3 mm flat screwdriver up into the slot in the floor under each side wall, both together (a second person helps), and while both are in, lift the hood a millimetre or two. The blades can then come out.</li>
+<li>Lift the hood straight off. The tongue comes with it and stays in its grooves, still on its Qwiic cable to J4: unplug the Qwiic at J4.</li>
+<li>To take the tongue out of the hood, pull it straight back out of the grooves (about 11 N), <b>holding the tongue, not the cable</b>.</li>
+</ol>
 
-<div class="step"><div class="num">10</div><div class="body"><h4>Feet</h4>
-<p>Four felt feet &oslash; 7.5: the front two over the screw heads, two at the rear corners.</p></div>
-<div class="pic"><img src="img/m10_feet.jpg" style="max-height:40mm"><div class="cap">Underside</div></div></div>
+<div class="callout ok"><b>Before first power (mini B)</b>
+<ul class="check" style="margin:0"><li>Both snaps clicked; the hood sits down on the base all round.</li>
+<li>The SEN66 doesn't rock in its cradle; the board doesn't rattle when you shake the closed unit gently.</li>
+<li>J2 and J4 are fully seated; no loop presses on the board.</li></ul></div>
+</section>
 
-<div class="callout ok"><b>Before first power (mini)</b>
-<ul class="check" style="margin:0"><li>The SEN66 does not move when you press its connector face toward the front.</li>
-<li>J2 and J4 are seated; the GH cable is not pinched in the passage.</li></ul></div>
+<!-- ============================== 10 MINI A ASSEMBLY ============================== -->
+<section class="chapter">
+<div class="kicker">Chapter 10</div>
+<h1>Assembling the airQ mini A (the soft block)</h1>
+<div class="callout warn"><b>Mini A is being reworked</b>
+Mini A is getting the lessons from mini B's first print (no supports, springs that flex within the layers, rounded edges). The steps below are for today's design, and this chapter will be updated when the rework lands.</div>
+<p>Mini A lies flat: the board sits on top, over the SEN66 and the tongue, so everything under it goes in first. Two printed parts: the <b>shell</b> (front, top, sides and back, with the two light windows) and the <b>base</b>. It has no screws, foams or tapes.</p>
+<div class="grid2">
+  <div><img src="img/study_a.png"><div class="cap">Mini A, front: 68.5 &times; 41.1 &times; 35.5 mm</div></div>
+  <div><img src="img/study_a_rear.png"><div class="cap">The rear: outlet field and USB-C</div></div>
+</div>
+
+<div class="step"><div class="num">1</div><div class="body"><h4>SEN66</h4>
+<div class="parts">Parts: <b>base</b>, <b>SEN66</b>, GH 6-pin cable (100 mm)</div>
+<p>Seat the SEN66 on the base floor and plug the GH cable into it.</p></div></div>
+
+<div class="step"><div class="num">2</div><div class="body"><h4>Tongue</h4>
+<div class="parts">Parts: <b>tongue</b> board, Qwiic cable (50 mm)</div>
+<p>Plug the Qwiic into the tongue, then drop the tongue into its channel at the left.</p></div></div>
+
+<div class="step"><div class="num">3</div><div class="body"><h4>Lay the cables</h4>
+<p>The GH runs up beside the SEN66's plug, left over the tongue and under where the board will be, then up the left side to J2. The Qwiic runs up the left of the tongue to J4. Their spare length goes in the <b>slack bay</b>: the floor in front of the SEN66, between the base's front tab and the cradle's front ribs, 10 mm high. That is about 28 mm of GH (100 mm cable, 72 mm route) and about 9 mm of Qwiic (50 mm cable, 41 mm route). Keep the loops under 10 mm, out of the tongue's passage and off the board's underside.</p></div></div>
+
+<div class="step"><div class="num">4</div><div class="body"><h4>Main board</h4>
+<p>Set the board on the H2 pin, over the SEN66. Its H1 corner may rest on the SEN66's top (a 0.2 gap): that is support, not a defect. Plug <b>J2</b> and <b>J4</b> from the left, which is open while the shell is off.</p></div></div>
+
+<div class="step"><div class="num">5</div><div class="body"><h4>Close the case</h4>
+<p>Lower the shell straight down onto the base. Its H1 clamp rib and the tongue's tip rib find the board and the tongue, and the base's front and rear tabs click into the shell's grooves.</p></div></div>
+
+<h3>Opening mini A</h3>
+<p>Pull the shell straight up and off, unplug J2 and J4, then lift the board. Lift the tongue out of its channel with its Qwiic still in it, unplug the GH from the SEN66, and lift the SEN66 out of its cradle.</p>
+
+<div class="callout ok"><b>Before first power (mini A)</b>
+<ul class="check" style="margin:0"><li>Both tabs clicked; the board doesn't rattle at H2 when you shake the closed unit gently.</li>
+<li>J2 and J4 are seated; no loop is pinched under the board or in the tongue's passage.</li></ul></div>
 </section>
 
 <!-- ============================== 10 FIRMWARE ============================== -->
 <section class="chapter">
-<div class="kicker">Chapter 10</div>
+<div class="kicker">Chapter 11</div>
 <h1>Firmware: configure and flash</h1>
 <p>The firmware is ESPHome 2026.11.1. Both models share one code base; each physical unit gets its own small device file in <code>firmware/esphome/</code>. It runs locally with Home Assistant; there is no cloud dependency.</p>
 
@@ -603,19 +641,20 @@ The SFA40 formaldehyde breakout was dropped on 2026-11-29 (formaldehyde now come
 <p>Install Python and ESPHome 2026.11.1 (<code>pip install esphome==2026.11.1</code>). On Windows run ESPHome from <b>PowerShell</b>: Git Bash breaks the ESP-IDF install.</p></div></div>
 
 <div class="step"><div class="num">2</div><div class="body"><h4>Create your secrets</h4>
-<p>Copy <code>secrets.example.yaml</code> to <code>secrets.yaml</code> next to the device files (it is gitignored) and fill in your Wi-Fi. <b>Generate your own <code>api_key</code> and passwords</b>; the example key is deliberately invalid so the build fails until you replace it.</p>
+<p>Copy <code>secrets.example.yaml</code> to <code>secrets.yaml</code> next to the device files (it is gitignored) and fill in your Wi-Fi. <b>Every unit gets its own API key and OTA password</b>, so one unit's flash, read out over USB, can't unlock another. Add a pair per device, named after it (for <code>kitchen.yaml</code>: <code>kitchen_api_key</code> and <code>kitchen_ota_password</code>), each freshly generated. The example keys are deliberately invalid, so a build fails until you replace them.</p>
 <pre>python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())"   # api_key
 python -c "import secrets;print(secrets.token_urlsafe(12))"                      # ap_password / ota_password</pre></div></div>
 
 <div class="step"><div class="num">3</div><div class="body"><h4>Create the device file</h4>
-<p>Copy <code>airq-example.yaml</code> (screen) or <code>airq-mini-example.yaml</code> (no screen), e.g. to <code>kitchen.yaml</code>. Set <code>name</code> and set <code>friendly_name</code> to the room (&ldquo;Kitchen&rdquo;): Home Assistant then names entities <code>sensor.kitchen_co2</code> and so on.</p>
+<p>Copy <code>airq-example.yaml</code> (screen) or <code>airq-mini-example.yaml</code> (no screen), e.g. to <code>kitchen.yaml</code>. Set <code>name</code> and set <code>friendly_name</code> to the room (&ldquo;Kitchen&rdquo;): Home Assistant then names entities <code>sensor.kitchen_co2</code> and so on. Point its <code>api_key</code> and <code>ota_password</code> substitutions at the device's own secrets (<code>!secret kitchen_api_key</code>, <code>!secret kitchen_ota_password</code>).</p>
 <ul><li><b>GDEY029T94 panel:</b> set <code>epd_model: goodisplay-gdey029t94-2.9</code> under <code>substitutions:</code> (the default is the Waveshare 2.9&Prime; V2).</li>
 <li><b>SEN69C fitted:</b> uncomment <code>hcho: !include packages/hcho.yaml</code> (after the <code>model:</code> line).</li></ul></div></div>
 
 <div class="step"><div class="num">4</div><div class="body"><h4>Flash over USB-C</h4>
 <pre>cd firmware/esphome
 esphome run kitchen.yaml</pre>
-<p>Later updates go over the air. If the unit will not enter flashing mode, <b>hold the button while plugging in USB</b> (GPIO9 / BOOT download mode).</p></div></div>
+<p>Later updates go over the air. If the unit will not enter flashing mode, <b>hold the button while plugging in USB</b> (GPIO9 / BOOT download mode).</p>
+<p>In Home Assistant, add the device (it is usually discovered) and paste <b>that device's</b> <code>api_key</code> from <code>secrets.yaml</code> when asked for the encryption key. To change a unit's keys later, flash it over USB (no password needed) or use <code>packages/ota-rekey.yaml</code> over the air (<code>firmware/README.md</code>).</p></div></div>
 
 <h3>Useful substitutions</h3>
 <table>
@@ -639,43 +678,45 @@ esphome run kitchen.yaml</pre>
 
 <!-- ============================== 11 FIRST POWER ============================== -->
 <section class="chapter">
-<div class="kicker">Chapter 11</div>
+<div class="kicker">Chapter 12</div>
 <h1>First power-on, calibration and checks</h1>
 <div class="step"><div class="num">1</div><div class="body"><h4>Power up</h4><p>Use a 5 V supply good for &ge; 1 A and a decent cable. Watch the ESPHome log: the SEN66, HDC3022, VEML7700 and MS5611 should all report within a minute. On the airQ the e-ink should do a full refresh.</p></div></div>
 <div class="step"><div class="num">2</div><div class="body"><h4>Check the display (airQ)</h4><p>Confirm that &ldquo;40000&rdquo; and the &#8322; &micro; &sup3; glyphs render. If the image is rotated, set the display rotation to 90 or 270.</p></div></div>
-<div class="step"><div class="num">3</div><div class="body"><h4>Check the seal with smoke</h4><p>With the SEN66 running, hold smouldering incense at the outlet grille: no smoke should leak into the space beside the outlet ring.</p></div></div>
-<div class="step"><div class="num">4</div><div class="body"><h4>Check Wi-Fi and light</h4><p>Check the Wi-Fi RSSI (on the mini the antenna sits 10.35 mm from the SEN66, under the 15 mm rule). Look at the light band's brightness and evenness; the ends of each band are expected to look dimmer. On the mini, no light should cross the gap between the two halves.</p></div></div>
+<div class="step"><div class="num">3</div><div class="body"><h4>Check the seal with smoke (airQ)</h4><p>With the SEN66 running, hold smouldering incense at the outlet grille: no smoke should leak into the space beside the outlet ring.</p></div></div>
+<div class="step"><div class="num">4</div><div class="body"><h4>Check Wi-Fi and light</h4><p>Check the Wi-Fi RSSI where the unit will live: the antenna sits 10.65 mm from the SEN66 in mini B and only 1.80 mm in mini A, so compare them on the shelf. Look at the light's brightness and evenness; the ends of each band are expected to look dimmer. On the minis, the CO&#8322; and PM2.5 windows should read as two distinct colours.</p></div></div>
 <div class="step"><div class="num">5</div><div class="body"><h4>Calibrate CO&#8322;</h4>
 <ul><li><b>Automatic (ASC)</b> is on by default and assumes the room is aired to fresh air regularly. In rarely ventilated rooms, turn off <b>CO2 auto-calibration</b> in Home Assistant and calibrate manually.</li>
 <li><b>Forced (FRC):</b> run the unit outdoors (e.g. from a USB power bank), wait at least <b>3 minutes</b>, then hold the button 5&ndash;15 s.</li></ul></div></div>
 <div class="step"><div class="num">6</div><div class="body"><h4>Tune temperature compensation</h4><p>The <code>temperature_compensation</code> values in <code>sensors.yaml</code> are placeholders. Compare against a reference thermometer and record the results in <code>docs/validation/results-template.md</code>.</p></div></div>
 <div class="callout info"><b>Expect high VOC readings at first</b>Fresh prints outgas. Wait several days before judging VOC (and formaldehyde) readings.</div>
 
-<div class="keep"><h2>Chapter 12 &mdash; Troubleshooting and open items</h2>
+<div class="keep"><h2>Chapter 13 &mdash; Troubleshooting and open items</h2>
 <table>
 <tr><th style="width:32%">Symptom</th><th>Check</th></tr>
 <tr><td>Unit won't flash</td><td>Hold the button while plugging in USB (download mode). Use PowerShell on Windows. Try a data-capable cable</td></tr>
 <tr><td>Random resets, brown-outs</td><td>Supply below 4.5 V at load: use a 5 V &ge; 1 A supply and a shorter, thicker cable</td></tr>
-<tr><td>Sensor values show &ldquo;--&rdquo; / unavailable</td><td>Reseat J2 (SEN66) or J4 (tongue); check the cable is not pinched in the grommets</td></tr>
+<tr><td>Sensor values show &ldquo;--&rdquo; / unavailable</td><td>Reseat J2 (SEN66) or J4 (tongue); check the cable is not pinched (airQ: in the grommets; minis: under the board or the hood)</td></tr>
 <tr><td>Blank or garbled e-ink</td><td>FFC continuity and orientation (contacts up in J7, pin 1 to pin 1); both ZIF latches closed; <code>epd_model</code> matches the panel</td></tr>
-<tr><td>Temperature reads high</td><td>Expected until compensation is tuned; check the tongue is in its pocket and the zone wall's seals are in place</td></tr>
-<tr><td>Light leaks into the wrong half (mini)</td><td><code>guide_stop</code> missing or thinner than 1.2 mm; zone wall printed in non-opaque filament</td></tr>
-<tr><td>Shell won't sit flat (mini)</td><td>Sand the four pads on the shell's underside until it sits on the floor with the screws loose</td></tr>
+<tr><td>Temperature reads high</td><td>Expected until compensation is tuned; check the tongue is home (airQ: in its pocket, zone wall seals in place; mini B: on its stops at the front wall)</td></tr>
+<tr><td>Mini B's hood stops short; snaps don't click</td><td>Lift it, stand the board upright in its slots and try again: both top corners must meet their locators. Don't force it</td></tr>
+<tr><td>Mini B's tongue loose in, or won't go into, its grooves</td><td>Report it before changing anything (holder test, Chapter 6). <code>tg_rib_i</code> (0.20 mm; 0.17&ndash;0.23 allowed) sets the crush rib's bite</td></tr>
+<tr><td>Mini B's hood won't come off</td><td>Both snaps must be freed together: one screwdriver in each floor slot at once, then lift a millimetre or two</td></tr>
 <tr><td>Button stays pressed or feels mushy</td><td>Flexure fit: check the coupon results; the face-down flexure has no coupon, so the first print is its test</td></tr>
 </table></div>
 
 <h3>Items to settle on the first print</h3>
 <ul class="check">
-<li>Shell-to-base fit (0.2 mm parting line), insert hole size, screw lengths (M2 &times; 5 vs &times; 4 rear)</li>
+<li>airQ: the latches click and hold, the <code>release_key</code> frees them, and the spring fingers hold the board without a loose corner at H1</li>
 <li>FFC: does 73 mm reach both ZIFs; how the three folds fall; adapter ZIF reachable with 12 mm lift; continuity</li>
 <li>FPC adapter size (modelled 12 &times; 20 placeholder) and that both ZIFs are on the panel side, pins 1:1</li>
 <li>airQ tongue cable route without the SFA40</li>
 <li>Light-guide print orientation: try the alternatives and keep the brightest</li>
 <li>Button crispness through the flexure and dot</li>
-<li>Mini: zone-wall pads with the 0.05 feeler; H2 (M2 &times; 3) holds and does not reach the SEN66; &ldquo;CO&#8322;&rdquo; subscript legibility; VEML7700 lux through the &oslash;2.0 window</li>
-<li>SEN66 connector position and cable lengths; USB-C overmold size through the 12.9 &times; 7.4 opening</li>
+<li>Mini B revision 2: the holder test (Chapter 6); the tongue held after shaking; both board corners located without play; the SEN66 doesn't rock; the front rim's look</li>
+<li>Minis: &ldquo;CO&#8322;&rdquo; subscript legibility; VEML7700 lux through the front; the snap after 20 open and close cycles; Wi-Fi RSSI of A against B</li>
+<li>airQ: SEN66 connector position and cable lengths; USB-C overmold size through the 12.9 &times; 7.4 opening</li>
 </ul>
-<p class="small">Fix fits by <b>changing parameters only</b>, then rebuild (<code>enclosure/build.py airq</code> or <code>airq-mini</code>) and re-export. Report results back into <code>enclosure/README.md</code>.</p>
+<p class="small">Fix fits by <b>changing parameters only</b>, then rebuild (<code>enclosure/build.py airq-snap</code>, <code>airq-mini-a</code> or <code>airq-mini-b</code>), reslice (<code>enclosure/print/slice_shape_study.py</code>) and re-export. Report results back into <code>enclosure/README.md</code>.</p>
 </section>
 
 </body>

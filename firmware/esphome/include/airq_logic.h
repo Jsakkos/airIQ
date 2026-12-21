@@ -208,4 +208,20 @@ inline bool sen6x_restart_ok(uint32_t since_start_ms) {
   return since_start_ms >= kSen6xCo2ConditioningMs + kSen6xRestartMarginMs;
 }
 
+// ---- Temperature offset calibration ----
+// Saturation vapour pressure (hPa), Magnus formula over water (Sensirion's
+// constants, valid -45..60 C).
+inline float sat_vapour_hpa(float t_c) { return 6.112f * std::exp(17.62f * t_c / (243.12f + t_c)); }
+
+// Relative humidity at the offset-corrected temperature. The sensor measured
+// rh_pct at t_c; the air's water content (vapour pressure) is the same, only the
+// temperature is wrong, so RH scales by the ratio of saturation pressures.
+// A sensor reading warm (negative offset) therefore gets a higher RH.
+// NaN in -> NaN out; result clamped to 0..100 %.
+inline float rh_at_offset(float rh_pct, float t_c, float offset_c) {
+  if (std::isnan(rh_pct) || std::isnan(t_c) || std::isnan(offset_c)) return NAN;
+  const float rh = rh_pct * sat_vapour_hpa(t_c) / sat_vapour_hpa(t_c + offset_c);
+  return rh < 0.0f ? 0.0f : (rh > 100.0f ? 100.0f : rh);
+}
+
 }  // namespace airq

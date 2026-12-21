@@ -70,10 +70,10 @@ def test_component_names_are_the_plan_interfaces():
     ref_fpc_adapter; Task 2 adds the coupons design. insert_design names the component after
     the design."""
     assert {encbuild.module(n).DESIGN for n in encbuild.DESIGNS} == {
-        "ref_sen66", "ref_epd", "ref_sfa40", "ref_main", "ref_tongue", "ref_fpc_adapter", "coupons", "airq", "airq-joint", "airq-mini-a", "airq-mini-b", "airq-mini-b-joint"}
+        "ref_sen66", "ref_epd", "ref_sfa40", "ref_main", "ref_tongue", "ref_fpc_adapter", "coupons", "airq", "airq-joint", "airq-mini-a", "airq-mini-b", "airq-mini-b-joint", "airq-mini-b-holders"}
     for name, s in SCRIPTS.items():
         assert s.commands[0] == {"command": "file.new", "params": {"name": encbuild.module(name).DESIGN}}
-        assert encbuild.module(name).OUTPUT.startswith("reference/") == (name not in ("coupons", "airq", "airq-joint", "airq-mini-a", "airq-mini-b", "airq-mini-b-joint"))
+        assert encbuild.module(name).OUTPUT.startswith("reference/") == (name not in ("coupons", "airq", "airq-joint", "airq-mini-a", "airq-mini-b", "airq-mini-b-joint", "airq-mini-b-holders"))
 
 
 @pytest.mark.parametrize("name", list(encbuild.DESIGNS))
@@ -120,6 +120,7 @@ def test_every_body_is_named(name):
     expected["airq-mini-a"] = ["shell", "base", "window_co2", "window_pm"]       # the shape study's model A
     expected["airq-mini-b"] = ["shell", "base", "window_co2", "window_pm", "label_co2", "label_pm"]   # model B, revision 1
     expected["airq-mini-b-joint"] = ["hood", "base", "grip"]                     # mini B revision 1's joint test print (Task 4 fix 1: the grip coupon)
+    expected["airq-mini-b-holders"] = ["tongue", "roof", "cradle"]               # mini B revision 2's holder test print
     assert SCRIPTS[name].bodies == expected[name]
 
 

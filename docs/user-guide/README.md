@@ -1,7 +1,8 @@
 # airQ v3 build guide
 
-`airq-v3-user-guide.pdf` is the step-by-step build guide (BOM, PCB ordering, printing, assembly of both
-models, firmware, first power-on). It is printed from `airq-v3-user-guide.html`; the pictures are in `img/`.
+`airq-v3-user-guide.pdf` is the step-by-step build guide (BOM, PCB ordering, printing, assembly of the
+airQ and of the mini's two cases, A and B, firmware, first power-on). Every build in it is fastener-free; the screwed
+builds and the old mini's form are dropped (`docs/superpowers/specs/2026-12-20-enclosure-lessons.md`). It is printed from `airq-v3-user-guide.html`; the pictures are in `img/`.
 The source READMEs (`docs/shopping-list.md`, `hardware/`, `enclosure/`, `firmware/`) stay authoritative:
 when they change, update the HTML and reprint.
 

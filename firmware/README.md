@@ -4,13 +4,13 @@ Two models share one code base: **airQ** (e-ink display) and **airQ mini** (no d
 
 ## Setup and flashing
 
-1. Copy `firmware/esphome/secrets.example.yaml` to `firmware/esphome/secrets.yaml` and fill in your values. `secrets.yaml` must sit next to the device files. It is gitignored. **Generate your own `api_key` and set your own `ap_password`.** The example `api_key` is deliberately invalid, so ESPHome won't build until you replace it; that way no two devices ever share a published key. The other example values are public placeholders, and the fallback setup hotspot and its `/update` page are protected only by `ap_password`:
+1. Copy `firmware/esphome/secrets.example.yaml` to `firmware/esphome/secrets.yaml` and fill in your values. `secrets.yaml` must sit next to the device files. It is gitignored. **Every device gets its own `api_key` and `ota_password`**: anyone holding one unit can read its keys out of the flash over USB, so a shared key would unlock every unit (and every unit you give away or sell). Set your own `ap_password` too: the fallback setup hotspot and its `/update` page are protected only by it. The example's `api_key` values are deliberately invalid, so ESPHome won't build until you replace them. Generate the values with:
 
    ```
-   python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())"   # api_key (or: openssl rand -base64 32)
-   python -c "import secrets;print(secrets.token_urlsafe(12))"                      # ap_password / ota_password
+   python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())"   # an api_key (or: openssl rand -base64 32)
+   python -c "import secrets;print(secrets.token_urlsafe(16))"                      # an ota_password / ap_password
    ```
-2. Copy an example file (e.g. to `kitchen.yaml`) and set `name` / `friendly_name`. Entity names are bare (`CO2`, `PM2.5`, ...) because Home Assistant already prefixes them with the device name, so set `friendly_name` to the room (e.g. `Kitchen`) and you get entity ids like `sensor.kitchen_co2`, matching the v2 dashboards.
+2. Copy an example file (e.g. to `kitchen.yaml`) and set `name` / `friendly_name`. Point its `api_key` and `ota_password` substitutions at a new pair of entries in `secrets.yaml` named after it (`kitchen_api_key: ...`, `kitchen_ota_password: ...`); the build fails if a device file leaves them out, and a test fails if two device files share one. Entity names are bare (`CO2`, `PM2.5`, ...) because Home Assistant already prefixes them with the device name, so set `friendly_name` to the room (e.g. `Kitchen`) and you get entity ids like `sensor.kitchen_co2`, matching the v2 dashboards. When Home Assistant asks for the device's encryption key, paste that device's `api_key`.
 3. Connect the unit over USB-C and run, from `firmware/esphome/`:
 
    ```
@@ -18,6 +18,10 @@ Two models share one code base: **airQ** (e-ink display) and **airQ mini** (no d
    ```
 
    Later updates can go over the air (OTA). On Windows, run `esphome compile` from PowerShell (Git Bash breaks the ESP-IDF install).
+
+**Changing a unit's keys.** A new `api_key` only needs a re-flash and the new key pasted into Home Assistant. A new `ota_password` is harder over the air, because the unit accepts only an upload signed with the password it runs now: flash it over USB (which needs no password), or use `packages/ota-rekey.yaml` for one upload (its header says how), then upload once more with the new password alone.
+
+The units so far: `airq-bench.yaml` (the first airQ, recreated on 2026-12-20 from ESPHome's record of its 2026-12-15 build) and `airq-mini-1.yaml`.
 
 If the unit does not enter flashing mode, hold the button while powering on: this enters download mode (GPIO9 / BOOT).
 
@@ -73,7 +77,8 @@ If a sensor stops delivering readings (for example a loose SEN66 cable) its valu
 
 - **Automatic self-calibration (ASC)** is on by default and assumes the room is ventilated to fresh air regularly. In rarely ventilated rooms turn off the **CO2 auto-calibration** switch in Home Assistant (or set `co2_asc: "false"` for the first-boot default) and calibrate manually. The sensor reads the setting only at start-up, so changing the switch restarts the unit after 2 s; the state is remembered across reboots.
 - **Forced recalibration (FRC):** power the unit outdoors (for example from a USB power bank), wait at least 3 minutes so the sensor has been measuring in fresh air, then hold the button for 5 to 15 s. The unit refuses (red ×3) if the sensor has been measuring for less than 3 minutes (since power-on or the previous recalibration).
-- **Temperature compensation:** the `temperature_compensation` values in `sensors.yaml` are placeholders. Tune them during validation against a reference thermometer (see `docs/validation/results-template.md`).
+- **Room temperature offset:** the **Temperature offset** number (Home Assistant, device page, Configuration) is added to the published **Temperature**, in °C, and is saved on the unit, so each unit is calibrated without reflashing. Humidity is recomputed for the corrected temperature at the same moisture content, so it needs no offset of its own. To find the offset, run the unit next to a reference thermometer for a few hours (on a wooden surface, reference about 20 cm away and not above it) and take the average difference once readings are steady: a unit reading 1.5 °C high gets `-1.5`. The value is a temperature *difference* in °C even if Home Assistant shows temperatures in °F: 1 °F = 0.56 °C, so a unit reading 5 °F high gets `-2.8`. New readings use it within 10 s.
+- **SEN66 temperature compensation:** the `temperature_compensation` values in `sensors.yaml` only affect the diagnostic **SEN66 Temperature/Humidity** (which the SEN66 also uses inside its VOC/NOx algorithms). They are placeholders; tune them during validation (see `docs/validation/results-template.md`).
 
 ## Display
 

@@ -21,6 +21,8 @@ on `enclosure/<mod.OUTPUT>` and returns:
   SEN66 and the tongue;
 - `board_grip` (a model with `board_bites`, B): the board's designed bites into the base's grip, going in
   (`board_in`) and at rest (`ref_main`), each in its region and within its bound (not faults);
+- `rider_grip` (a model with `rider_bites`, B revision 2): the shell's designed bites into a part that rides with it
+  (the tongue's crush ribs), at rest, inside the box round the bites' regions and within their bound (not faults);
 - `extremes`: the SEN66 20.8 and 21.8 deep (port face the datum) and its plug, against everything but the SEN66;
 - `low`: the wall slabs under the 10 mm rule that are not all material (an opening there);
 - `open_mm2`: each opening's open area, (probe volume - its overlap with the parts it is in, OPENINGS_IN) / the
@@ -53,7 +55,7 @@ The model contract (`contract_faults(mod)` lists what a module misses):
   expression) for a slab with one opening the model accounts for (B: the button shroud's rod hole; `open_mm2` and
   `open_expect` report it, `low` faults it when more is open); `board_column(s)`: the body `board_in` (and cuts of
   it); `extremes(s)`: `ext_*` boxes; `antenna_probe(s)`: the box `cl_antenna`;
-- optional `RIDES_WITH_SHELL`: REFS entries the shell carries (B: the tongue in its clip), with `rider_box(s, ref)`
+- optional `RIDES_WITH_SHELL`: REFS entries the shell carries (B: the tongue in its grooves), with `rider_box(s, ref)`
   (x0, y0, z0, x1, y1, z1 expressions, the part's envelope): the sweep raises that box with the shell
   (`ride_<ref>_up_<dz>`) and checks it like the shell's copies; the shell's copies and the riders skip the rider at
   rest and the plug rooms that mate it.
@@ -70,6 +72,9 @@ defines them all):
   snaps ride over and how much at most (default: the layout's snap strips and their ridges' bound);
 - `board_bites(s)`: ([regions], bound per bite): where the board may bite into the base by design (B's grip bump),
   going in and at rest; the hits there within the bound go to `board_grip` (default: none, every hit a fault);
+- `rider_bites(s)`: ([regions], bound for them all): where the shell may bite into a rider (RIDES_WITH_SHELL) at rest
+  by design (B's tongue ribs); the run reports one box for the shell and the rider's body, so a hit inside the box
+  round the regions and within the bound goes to `rider_grip` (default: none, every hit a fault);
 - `OPENINGS_IN`: the parts the openings and the low slabs are cut in (default ("shell",); B: the hood and the base).
 """
 from __future__ import annotations
@@ -331,12 +336,15 @@ def classify(mod, s, res: dict) -> dict:
     g = _groups(mod, s)
     regions, ride = _rides(mod, s)
     bites = mod.board_bites(s) if hasattr(mod, "board_bites") else None
+    rider = mod.rider_bites(s) if hasattr(mod, "rider_bites") else None
     inlays = _inlays(mod)
     sweep = set(g["sweep"])
     out = {"interference": [], "shell_base": [], "sweep": [], "board_in": [], "extremes": [], "flex_room": [],
            "snap_engage": False, "windows_mm3": 0.0}
     if bites is not None:
         out["board_grip"] = []
+    if rider is not None:
+        out["rider_grip"] = []
     if inlays:
         out["labels_mm3"] = dict.fromkeys(inlays, 0.0)
     for p in res["interferences"]:
@@ -368,9 +376,17 @@ def classify(mod, s, res: dict) -> dict:
             out["labels_mm3"][next(iter(pair & set(inlays)))] += vol
         elif bites is not None and pair == {"base", "ref_main"} and vol > VOL_EPS and _bitten(p, bites):
             out["board_grip"].append(_txt(p))
+        elif (rider is not None and vol > VOL_EPS and len(pair) == 2 and "shell" in pair and pair & set(_riders(mod))
+              and _inside(p["bbox"], _hull(rider[0])) and vol <= rider[1] * RIDE_MARGIN + VOL_EPS):
+            out["rider_grip"].append(_txt(p))
         elif vol > VOL_EPS:
             out["interference"].append(_txt(p))
     return out
+
+
+def _hull(regions) -> tuple:
+    """The box round boxes (x0, y0, z0, x1, y1, z1)."""
+    return (*(min(b[i] for b in regions) for i in range(3)), *(max(b[i + 3] for b in regions) for i in range(3)))
 
 
 def _snap_ride(p: dict, strips: list, ride: float) -> bool:
